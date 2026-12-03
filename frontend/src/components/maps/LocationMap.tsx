@@ -1,3 +1,12 @@
+/**
+ * Read-only location map (Leaflet / OpenStreetMap).
+ *
+ * Renders tenant locations as pins with an info popup (status, primary badge,
+ * address, Google-Maps directions link). Used by the Locations screen and the
+ * dashboard; a sibling `LocationPicker` provides the editable variant.
+ * Shows a localized configuration error when the maps env config is missing.
+ */
+
 'use client';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import { useI18n } from '@/lib/i18n';
@@ -7,6 +16,7 @@ import { useEffect } from 'react';
 import { LEAFLET_ICON_URL, getMapsConfigError } from '@/lib/constants';
 
 // Fix Leaflet default icon issue in Next.js/Webpack
+// (Leaflet resolves marker assets relative to the bundle URL otherwise.)
 const DefaultIcon = L.icon({
   iconUrl: `${LEAFLET_ICON_URL}/marker-icon.png`,
   iconRetinaUrl: `${LEAFLET_ICON_URL}/marker-icon-2x.png`,

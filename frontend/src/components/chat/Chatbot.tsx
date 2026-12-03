@@ -426,9 +426,12 @@ export default function Chatbot() {
 
       {/* Chat Window — 2.5x bigger */}
       <div
-        role="dialog"
+        role={isOpen ? 'dialog' : undefined}
         aria-label={t('chatbot.chatAssistant')}
         aria-modal="false"
+        // Closed = out of the accessibility tree (W3C ARIA: a closed dialog is
+        // not exposed; keeps role queries unambiguous while the window animates).
+        aria-hidden={isOpen ? undefined : true}
         className={`fixed bottom-4 right-4 w-[560px] h-[780px] bg-white dark:bg-surface-900 rounded-3xl shadow-2xl flex flex-col z-50 transition-all duration-300 origin-bottom-right border border-surface-200 dark:border-surface-700/80 dark:border-white/[0.06]
         ${isOpen ? 'scale-100 opacity-100' : 'scale-0 opacity-0 pointer-events-none'}`}
         style={{ maxHeight: 'calc(100vh - 32px)' }}

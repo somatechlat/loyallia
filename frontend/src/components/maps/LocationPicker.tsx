@@ -1,3 +1,13 @@
+/**
+ * Editable location picker (Leaflet / OpenStreetMap + Nominatim geocoding).
+ *
+ * Used in location/program forms: the user either searches an address
+ * (forward geocoding, debounced 400 ms) or clicks the map (reverse geocoding)
+ * to set lat/lng. Always keeps a visible pin (picked coordinates or the
+ * Ecuador default center) and reports coordinate/address changes through
+ * `onChange`. Surfaces a localized error when the maps env config is missing.
+ */
+
 'use client';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
