@@ -59,7 +59,10 @@ export default function TenantList({ tenants, loading, onOpenWizard, onOpenDetai
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-black text-surface-900 dark:text-white tracking-tight">{t('superadmin.tenants.title')}</h1>
+          {/* No <h1> here: the tenants page header (page.tsx) already owns the
+              single page <h1>. Rendering the same title twice created a
+              duplicate visible heading and an ARIA "multiple h1" violation
+              (WCAG: one h1 per page). */}
           <p className="text-surface-500 mt-1">{t('superadmin.tenants.registeredCount', { count: tenants.length })}</p>
         </div>
         <button id="btn-wizard-open" onClick={onOpenWizard} className="btn-primary flex items-center gap-2">

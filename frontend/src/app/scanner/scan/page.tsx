@@ -1,3 +1,17 @@
+/**
+ * Scanner (PWA) scan page.
+ *
+ * Staff-facing QR scanner at `/scanner/scan`: reads a customer's pass QR with
+ * the device camera (html5-qrcode) or a manual paste, then posts the scan to
+ * `scannerApi.transact` so the V2 rules engine evaluates earn/redeem intent.
+ *
+ * Flow / state machine: `idle` (form + camera) → QR accepted → confirmation
+ * screen with amount/intent/notes → `scanning` → `success` | `error` (denial
+ * reasons + evaluated rules are rendered from the 422 payload) → reset back to
+ * `idle`. Transactions are idempotent: one UUID key is minted per accepted QR
+ * and reused across retries of that same action.
+ */
+
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Html5QrcodeScanner, Html5QrcodeScanType } from 'html5-qrcode';
@@ -5,11 +19,17 @@ import { scannerApi } from '@/lib/api';
 import Cookies from 'js-cookie';
 import { useI18n } from '@/lib/i18n';
 
+/** One rule from the V2 engine evaluation, shown on denial (422 payload). */
 interface RuleEvaluated {
   rule_code: string;
   message: string;
 }
 
+/**
+ * Response of `POST /scanner/transact`.
+ * Denial payloads (`denial_reasons`, `rules_evaluated`) arrive with HTTP 422
+ * and are surfaced verbatim in the error view.
+ */
 interface ScanResult {
   success: boolean;
   transaction_id: string;
@@ -20,12 +40,14 @@ interface ScanResult {
   customer_name?: string;
   new_balance?: string;
   transaction_type?: string;
+  /** Action the engine actually performed for `intent: 'auto'`. */
   intent_resolved?: string;
   remaining_uses?: number;
   denial_reasons?: string[];
   rules_evaluated?: RuleEvaluated[];
 }
 
+/** Entry of the local "recent scans" list (client-side, last 5, not persisted). */
 interface RecentScan {
   id: string;
   customer_name: string;
@@ -35,12 +57,27 @@ interface RecentScan {
   success: boolean;
 }
 
+/**
+ * Fresh idempotency key for one logical scan action.
+ * Minted when a QR is accepted and reused by every retry of that action so the
+ * backend can deduplicate repeated submissions of the same scan.
+ */
 function generateIdempotencyKey(): string {
   return crypto.randomUUID();
 }
 
+/**
+ * Requested scan intent. `auto` lets the backend decide between earning and
+ * redeeming; the other values force a single action.
+ */
 type ScanIntent = 'auto' | 'earn' | 'redeem';
 
+/**
+ * @description Scanner page component (default export of `/scanner/scan`).
+ * Handles camera setup, manual QR entry, transaction confirmation and the
+ * success/error result views.
+ * @returns JSX.Element
+ */
 export default function ScannerPage() {
   const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
@@ -58,8 +95,14 @@ export default function ScannerPage() {
   // One idempotency key per logical scan action (the accepted QR session),
   // reused on any retry of that action — never a fresh UUID per call.
   const idempotencyKeyRef = useRef<string | null>(null);
+  /** DOM id of the element html5-qrcode mounts the camera widget into. */
   const scannerDivId = 'qr-reader';
 
+  /**
+   * Translate a backend denial reason code into a localized message.
+   * Falls back to the raw code so unknown/new codes stay visible instead of
+   * rendering as an empty string.
+   */
   function formatDenialReason(code: string): string {
     const map: Record<string, string> = {
       usage_limit_exceeded: t('scanner.errors.denial.usageLimitExceeded'),
@@ -91,11 +134,20 @@ export default function ScannerPage() {
     setIsAuthenticated(!!Cookies.get('access_token'));
   }, []);
 
+  /**
+   * Stage an accepted QR for confirmation: mint the idempotency key for this
+   * logical action and hold the code until the user confirms or cancels.
+   */
   const acceptQr = useCallback((qrCode: string) => {
     idempotencyKeyRef.current = generateIdempotencyKey();
     setPendingQr(qrCode);
   }, []);
 
+  /**
+   * POST the staged scan to the rules engine and render the outcome.
+   * Retries reuse the key minted in `acceptQr`; on success the key is cleared
+   * so the next QR starts a fresh logical action.
+   */
   const processTransaction = useCallback(async (qrCode: string) => {
     setStatus('scanning');
     try {
@@ -158,6 +210,10 @@ export default function ScannerPage() {
     }
   }, [amount, notes, intent, t]);
 
+  /**
+   * Mount the camera scanner once authenticated (post-mount only, to avoid a
+   * hydration mismatch — `Html5QrcodeScanner` touches the DOM).
+   */
   useEffect(() => {
     if (!isAuthenticated || !mounted) return;
 
@@ -188,10 +244,15 @@ export default function ScannerPage() {
     };
   }, [isAuthenticated, mounted, acceptQr]);
 
+  /** Confirm the staged QR: run the transaction with amount/intent/notes. */
   const handleConfirm = () => {
     if (pendingQr) processTransaction(pendingQr);
   };
 
+  /**
+   * Return to the idle view: clear the result, form values and idempotency
+   * key, then remount the camera scanner after the DOM has settled.
+   */
   const reset = () => {
     setStatus('idle');
     setResult(null);

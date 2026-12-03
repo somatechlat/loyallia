@@ -2401,7 +2401,6 @@
   "automation.action.deactivate": "Deactivate",
   "automation.list.executions": "executions",
   "automation.list.lastExecution": "Last executed {date}",
-  "automation.modal.button.create": "Create",
   "automation.modal.button.next": "Next",
   "automation.modal.button.previous": "Previous",
   "automation.modal.deleteConfirm": "Are you sure you want to delete this automation?",
