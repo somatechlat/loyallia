@@ -34,7 +34,6 @@ from decimal import Decimal
 from typing import Any, Literal, cast
 
 from django.db.models import Q
-from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 from pydantic import BaseModel
@@ -46,6 +45,7 @@ from apps.transactions.models import Transaction
 from common.messages import get_message
 from common.permissions import is_manager_or_owner, is_scanner_operator, jwt_auth
 from common.request import TenantRequest, require_tenant
+from common.shortcuts import get_object_or_404
 
 logger = logging.getLogger(__name__)
 router = Router()

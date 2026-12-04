@@ -1,10 +1,9 @@
 """Push notification device management endpoints."""
 
-from django.shortcuts import get_object_or_404
-
 from apps.notifications.models import PushDevice
 from common.messages import get_message_for_request
 from common.permissions import jwt_auth
+from common.shortcuts import get_object_or_404
 
 from .base import PushDeviceSchema, _get_customer_or_403, router
 

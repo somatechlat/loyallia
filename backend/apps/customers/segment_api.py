@@ -206,7 +206,9 @@ def apply_campaign_filters(
     return audience
 
 
-@router.get("/segments/", auth=jwt_auth, summary="Listar segmentos de clientes")
+# Routes are relative to the router mount (/api/v1/customers/segments/). The
+# mount already declares the "/segments/" prefix — do not repeat it here.
+@router.get("/", auth=jwt_auth, summary="Listar segmentos de clientes")
 def list_segments(request):
     """List all available customer segments with their current member count. MANAGER+ only.
 
@@ -291,7 +293,7 @@ def list_segments(request):
     return {"segments": results}
 
 
-@router.post("/segments/", auth=jwt_auth, summary="Crear segmento personalizado")
+@router.post("/", auth=jwt_auth, summary="Crear segmento personalizado")
 def create_segment(request):
     """Phase 9: Custom segments require a Segment model (not yet implemented). MANAGER+ only."""
     if not is_manager_or_owner(request):
@@ -304,7 +306,7 @@ def create_segment(request):
 
 
 @router.get(
-    "/segments/{segment_id}/members/", auth=jwt_auth, summary="Miembros del segmento"
+    "/{segment_id}/members/", auth=jwt_auth, summary="Miembros del segmento"
 )
 def segment_members(request, segment_id: str, limit: int = 50, offset: int = 0):
     """Returns members of a segment with pagination. MANAGER+ only."""
@@ -328,7 +330,7 @@ def segment_members(request, segment_id: str, limit: int = 50, offset: int = 0):
 
 
 @router.get(
-    "/segments/{segment_id}/export/", auth=jwt_auth, summary="Exportar segmento a CSV"
+    "/{segment_id}/export/", auth=jwt_auth, summary="Exportar segmento a CSV"
 )
 def export_segment(request, segment_id: str):
     """CSV export of segment members. OWNER only."""

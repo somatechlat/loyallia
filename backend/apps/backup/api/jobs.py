@@ -5,7 +5,6 @@ Backup job endpoints: list, status, trigger, detail, verify, restore, cleanup.
 from typing import Any, cast
 
 from django.http import HttpRequest
-from django.shortcuts import get_object_or_404
 from ninja.errors import HttpError
 
 from apps.audit.models import AuditAction
@@ -26,6 +25,7 @@ from apps.backup.tasks import (
 )
 from common.messages import get_message
 from common.permissions import jwt_auth, require_role
+from common.shortcuts import get_object_or_404
 
 from .core import _audit, _job_to_schema, logger, router
 

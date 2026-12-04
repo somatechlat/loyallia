@@ -6,7 +6,6 @@ Phase 3 implementation of all program CRUD endpoints.
 import logging
 
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 from pydantic import BaseModel, Field, field_validator
@@ -21,6 +20,7 @@ from common.permissions import is_manager_or_owner, is_owner, jwt_auth
 from common.plan_enforcement import check_plan_limit, require_active_subscription
 from common.request import TenantRequest, require_tenant
 from common.schemas import MessageOut  # noqa: F401 -- re-exported for other modules
+from common.shortcuts import get_object_or_404
 
 logger = logging.getLogger(__name__)
 

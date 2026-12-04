@@ -11,7 +11,6 @@ import time
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest
-from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
@@ -28,6 +27,7 @@ from common.messages import get_message
 from common.permissions import jwt_auth, require_role
 from common.rate_limit import rate_limit
 from common.request import require_tenant
+from common.shortcuts import get_object_or_404
 
 logger = logging.getLogger("loyallia.billing")
 

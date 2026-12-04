@@ -6,7 +6,6 @@ Campaign automation and workflow management.
 import logging
 
 from django.db.models import Count
-from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 from pydantic import BaseModel
@@ -25,6 +24,7 @@ from common.plan_enforcement import (
     check_plan_limit,
     require_active_subscription,
 )
+from common.shortcuts import get_object_or_404
 
 logger = logging.getLogger(__name__)
 

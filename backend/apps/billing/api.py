@@ -33,7 +33,6 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import transaction
 from django.http import HttpRequest
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
@@ -63,6 +62,7 @@ from common.messages import get_message, get_message_for_request
 from common.permissions import jwt_auth, require_role
 from common.plan_enforcement import get_current_usage, resolve_limit, usage_pct
 from common.request import require_tenant
+from common.shortcuts import get_object_or_404
 
 logger = logging.getLogger("loyallia.billing")
 

@@ -1,7 +1,6 @@
 """Business owner notification send and statistics endpoints."""
 
 from django.db.models import Count, Q
-from django.shortcuts import get_object_or_404
 from ninja.errors import HttpError
 
 from apps.customers.models import Customer
@@ -9,6 +8,7 @@ from apps.notifications.models import Notification, NotificationType
 from apps.notifications.service import NotificationService
 from common.messages import get_message, get_message_for_request
 from common.permissions import is_owner, jwt_auth
+from common.shortcuts import get_object_or_404
 
 from .base import SendNotificationSchema, router
 
