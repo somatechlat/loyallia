@@ -5,7 +5,6 @@ import io
 
 from django.db.models import Count
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
 from ninja.errors import HttpError
 from pydantic import BaseModel
 
@@ -16,6 +15,7 @@ from apps.notifications.models import (
 )
 from common.messages import get_message
 from common.permissions import is_owner, jwt_auth
+from common.shortcuts import get_object_or_404
 
 from .base import router
 

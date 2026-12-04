@@ -10,7 +10,6 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema
 from ninja.errors import HttpError
@@ -19,6 +18,7 @@ from apps.wallet.models import WalletPassOperationLog, WalletTemplate
 from common.messages import get_message
 from common.permissions import jwt_auth
 from common.plan_enforcement import enforce_limit, require_feature
+from common.shortcuts import get_object_or_404
 
 router = Router(tags=["wallet-templates"])
 

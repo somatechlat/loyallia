@@ -9,7 +9,6 @@ from datetime import timedelta
 from typing import cast
 
 from django.db.models import Count
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
@@ -28,6 +27,7 @@ from apps.authentication.models import User
 from common.messages import get_message
 from common.permissions import is_owner, jwt_auth, require_role
 from common.request import TenantRequest, require_tenant
+from common.shortcuts import get_object_or_404
 
 logger = logging.getLogger("loyallia.audit")
 

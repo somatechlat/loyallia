@@ -216,7 +216,7 @@ def get_customer_detail_analytics(request, customer_id: str):
         from ninja.errors import HttpError
 
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    from django.shortcuts import get_object_or_404
+    from common.shortcuts import get_object_or_404
 
     customer = get_object_or_404(Customer, id=customer_id, tenant=request.tenant)
 
@@ -334,7 +334,7 @@ def get_program_detail_analytics(request, program_id: str):
         from ninja.errors import HttpError
 
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    from django.shortcuts import get_object_or_404
+    from common.shortcuts import get_object_or_404
 
     card = get_object_or_404(Card, id=program_id, tenant=request.tenant)
 

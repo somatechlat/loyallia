@@ -7,7 +7,6 @@ import logging
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.files import UploadedFile
@@ -32,6 +31,7 @@ from common.permissions import is_manager_or_owner, is_owner, jwt_auth
 from common.plan_enforcement import check_plan_limit, require_active_subscription
 from common.rate_limit import check_rate_limit, get_client_ip
 from common.request import require_tenant
+from common.shortcuts import get_object_or_404
 
 logger = logging.getLogger(__name__)
 router = Router()

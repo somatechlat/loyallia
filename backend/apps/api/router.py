@@ -8,7 +8,8 @@ import logging
 from typing import Any
 
 from django.conf import settings
-from django.http import HttpRequest, JsonResponse
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import Http404, HttpRequest, JsonResponse
 from ninja import NinjaAPI
 from ninja.errors import HttpError, ValidationError
 
@@ -160,8 +161,11 @@ api.add_router(
 )
 api.add_router("/programs/", cards_router, tags=["Loyalty Programs"])
 api.add_router("/customers/export/", customer_export_router, tags=["Customer Export"])
-api.add_router("/customers/", customers_router, tags=["Customers"])
+# `/customers/segments/*` BEFORE `/customers/` — the latter's `/{customer_id}/`
+# route would otherwise shadow the static `segments/` prefix (same precedence
+# rule as the `/customers/export/` mount above).
 api.add_router("/customers/segments/", segment_router, tags=["Customer Segments"])
+api.add_router("/customers/", customers_router, tags=["Customers"])
 api.add_router("/scanner/", scanner_router, tags=["Scanner"])
 api.add_router("/scanner/v2/", redemption_router, tags=["Scanner V2"])
 api.add_router("/transactions/", transactions_router, tags=["Transactions"])
@@ -268,4 +272,38 @@ def http_error_handler(request: HttpRequest, exc: HttpError) -> JsonResponse:
     return JsonResponse(
         {"success": False, "error": str(exc.message)},
         status=exc.status_code,
+    )
+
+
+@api.exception_handler(Http404)
+def http404_handler(request: HttpRequest, exc: Http404) -> JsonResponse:
+    """`get_object_or_404` / `Http404` → JSON 404.
+
+    Without this the exception falls through to Django's default handler and
+    the client receives a bare HTML error body instead of the API error shape.
+    """
+    return JsonResponse(
+        {"success": False, "error": "NOT_FOUND", "detail": str(exc)},
+        status=404,
+    )
+
+
+@api.exception_handler(DjangoValidationError)
+def django_validation_error_handler(
+    request: HttpRequest, exc: DjangoValidationError
+) -> JsonResponse:
+    """Django-level validation errors (e.g. model `full_clean`) → 422.
+
+    These are request-data problems, not server faults: without this mapping
+    they surface as 500s to the client.
+    """
+    return JsonResponse(
+        {
+            "success": False,
+            "error": "VALIDATION_ERROR",
+            "detail": exc.message_dict
+            if hasattr(exc, "message_dict")
+            else exc.messages,
+        },
+        status=422,
     )
