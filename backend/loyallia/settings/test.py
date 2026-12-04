@@ -50,6 +50,12 @@ CACHES = {
     }
 }
 
+# Rate limits pinned (not env-read): tests assert exact 429 thresholds
+# (e.g. 11th public enroll → 429). An ambient dev .env raising the enroll
+# budget must never change test semantics.
+ENROLL_RATE_LIMIT_MAX_REQUESTS = 10
+ENROLL_RATE_LIMIT_WINDOW_SECONDS = 3_600
+
 # Disable Sentry in tests to avoid polluting error tracking
 SENTRY_DSN = None
 
