@@ -115,6 +115,33 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
     setWalletDesign(createDefaultState());
   };
 
+  /** Map designer images to legacy program fields for backward compat. */
+  const mapLegacyImages = (state: WalletPassStudioState) => {
+    const clean = (url: string) => url.startsWith('blob:') || url.startsWith('data:') ? '' : url;
+    const isApple = state.ui.platformView !== 'google';
+    return {
+      logo_url: clean(isApple ? (state.images.logo?.url ?? '') : (state.images.logo?.url ?? '')),
+      strip_image_url: clean(isApple ? (state.images.strip?.url ?? '') : (state.images.heroImage?.url ?? '')),
+      icon_url: clean(isApple ? (state.images.icon?.url ?? '') : (state.images.logo?.url ?? '')),
+    };
+  };
+
+  /**
+   * Persist the wallet design to the server (studio "Guardar") and keep the
+   * in-memory program metadata fresh so a later page save cannot roll the
+   * design back. Errors propagate to the studio, which keeps the crash draft
+   * and reports them — the design is never silently lost.
+   */
+  const persistWalletDesign = async (state: WalletPassStudioState) => {
+    if (!program) return;
+    const walletMeta = buildWalletDesignMetadata(state);
+    await programsApi.update(program.id, {
+      ...mapLegacyImages(state),
+      metadata: { ...program.metadata, ...walletMeta },
+    });
+    setProgram(prev => (prev ? { ...prev, metadata: { ...prev.metadata, ...walletMeta } } : prev));
+  };
+
   const saveEdit = async () => {
     if (!program) return;
 
@@ -128,17 +155,9 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
     setEditSaving(true);
     try {
       const walletMeta = buildWalletDesignMetadata(walletDesign);
-      // Map designer images to legacy fields for backward compat
-      const clean = (url: string) => url.startsWith('blob:') || url.startsWith('data:') ? '' : url;
-      const isApple = walletDesign.ui.platformView !== 'google';
-      const legacyImages = {
-        logo_url: clean(isApple ? (walletDesign.images.logo?.url ?? '') : (walletDesign.images.logo?.url ?? '')),
-        strip_image_url: clean(isApple ? (walletDesign.images.strip?.url ?? '') : (walletDesign.images.heroImage?.url ?? '')),
-        icon_url: clean(isApple ? (walletDesign.images.icon?.url ?? '') : (walletDesign.images.logo?.url ?? '')),
-      };
       await programsApi.update(program.id, {
         ...editForm,
-        ...legacyImages,
+        ...mapLegacyImages(walletDesign),
         metadata: { ...program.metadata, ...walletMeta },
       });
       toast.success(t('programs.updated'));
@@ -480,7 +499,11 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
                 externalName={editForm.name}
                 externalDescription={editForm.description}
                 onChange={(state) => setWalletDesign(state)}
-                onSave={(state) => setWalletDesign(state)}
+                onSave={async (state) => {
+                  // Studio "Guardar": persist to the server, designer stays open.
+                  setWalletDesign(state);
+                  await persistWalletDesign(state);
+                }}
               />
             </div>
             <div className="sticky top-24 self-start bg-gradient-to-b from-surface-100 to-surface-200 dark:from-surface-800 dark:to-surface-900 rounded-2xl p-6 shadow-inner">

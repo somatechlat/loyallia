@@ -88,11 +88,19 @@ function parseV2(
   const rawCardTypeConfig = v2.cardTypeConfig as WalletPassStudioState['cardTypeConfig'] | undefined;
   // Defensive repair: a legacy wizard bug set `cardType` without rebuilding
   // `cardTypeConfig`, so cashback (and other) cards were stored with a stamp
-  // config. Rebuild whenever the discriminant does not match.
-  const cardTypeConfig =
-    rawCardTypeConfig && rawCardTypeConfig.cardType === cardType
-      ? rawCardTypeConfig
-      : getDefaultCardTypeConfig(cardType);
+  // config. Migrate instead of discarding: only a config that provably belongs
+  // to a DIFFERENT known card type is rebuilt. Anything else (missing or
+  // unknown discriminant) keeps the user's saved values over fresh defaults —
+  // the old hard reset silently wiped design changes the user had saved.
+  const mappedCfgType = rawCardTypeConfig
+    ? CARD_TYPE_MAP[String(rawCardTypeConfig.cardType)]
+    : undefined;
+  const cardTypeConfig: WalletPassStudioState['cardTypeConfig'] =
+    rawCardTypeConfig && mappedCfgType !== undefined && mappedCfgType !== cardType
+      ? getDefaultCardTypeConfig(cardType)
+      : rawCardTypeConfig
+        ? { ...getDefaultCardTypeConfig(cardType), ...rawCardTypeConfig, cardType } as WalletPassStudioState['cardTypeConfig']
+        : getDefaultCardTypeConfig(cardType);
 
   return {
     version: 2,

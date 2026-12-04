@@ -231,8 +231,17 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
       sessionRecovery.clearRecovery();
       setLastSavedAt(new Date());
       toast.success(t('wallet.studio.save.success'));
-    } catch {
+    } catch (err) {
       toast.error(t('wallet.studio.save.error'));
+      // Surface the server's validation detail (e.g. metadata size) as a
+      // second toast so the user knows WHY the save failed — the generic
+      // error alone made failed saves look like silent data loss.
+      const data = (err as { response?: { data?: { detail?: unknown; message?: unknown } } })?.response?.data;
+      const detailMsg =
+        typeof data?.detail === 'string' ? data.detail
+        : typeof data?.message === 'string' ? data.message
+        : null;
+      if (detailMsg && detailMsg !== t('wallet.studio.save.error')) toast.error(detailMsg);
       // Failed persist — make sure the work is still snapshotted locally.
       persistSessionState(displayState);
     }

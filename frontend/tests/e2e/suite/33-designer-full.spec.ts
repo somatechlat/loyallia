@@ -58,7 +58,8 @@ async function createProgram(request: APIRequestContext): Promise<string> {
 
 /** Open the live designer for a program via the toolbar-less route. */
 async function openDesigner(page: Page, programId: string): Promise<void> {
-  await page.goto(`/programs/${programId}/design`, { waitUntil: 'networkidle' });
+  // domcontentloaded + explicit UI waits (background polling makes networkidle flaky).
+  await page.goto(`/programs/${programId}/design`, { waitUntil: 'domcontentloaded' });
   // Designer header
   await expect(page.getByText(/Design Studio|Estudio de Diseño/i).first()).toBeVisible({ timeout: 20000 });
   // First panel (Imágenes) is active by default
@@ -197,19 +198,23 @@ test.describe('Designer — Fields @designer', () => {
       await openDesigner(page, programId);
       await clickTab(page, 'Campos');
 
-      // Add Field button opens the editor modal
-      const addBtn = page.getByRole('button', { name: /agregar campo/i }).first();
+      // Fields are added INLINE (no modal): the group CTA appends an editable
+      // FieldCard. Primary group holds exactly 1 field and starts empty.
+      const addBtn = page.getByTestId('add-field-primary');
       await expect(addBtn).toBeVisible({ timeout: 10000 });
       await addBtn.click();
-      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10000 });
 
-      // Label
-      const labelInput = page.locator('input[placeholder*="Etiqueta"]').first();
+      // The new card exposes a label input ("Etiqueta") — edit it and verify.
+      const labelInput = page.locator('input[placeholder="Etiqueta"]').first();
+      await expect(labelInput).toBeVisible({ timeout: 10000 });
       await labelInput.fill('Fecha de nacimiento');
-      // Submit
-      await page.getByRole('button', { name: /agregar$/i }).click();
-      await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 5000 });
-      await expect(page.getByText('Fecha de nacimiento')).toBeVisible({ timeout: 10000 });
+      await expect(labelInput).toHaveValue('Fecha de nacimiento');
+
+      // Delete the field card and verify it is gone.
+      const deleteBtn = page.getByTestId('field-delete-btn').first();
+      await expect(deleteBtn).toBeVisible({ timeout: 5000 });
+      await deleteBtn.click();
+      await expect(page.locator('input[placeholder="Etiqueta"]')).toHaveCount(0, { timeout: 5000 });
     } finally {
       await page.request.delete(`${BASE_API}/api/v1/programs/${programId}/`, {
         headers: { Authorization: `Bearer ${await getOwnerToken(page.request)}` },
@@ -255,10 +260,11 @@ test.describe('Designer — Barcode @designer', () => {
       await openDesigner(page, programId);
       await clickTab(page, 'Código');
 
-      const aztec = page.getByText(/aztec/i).first();
+      const aztec = page.getByRole('button', { name: /aztec/i }).first();
       await expect(aztec).toBeVisible({ timeout: 10000 });
       await aztec.click();
-      await expect(aztec).toHaveClass(/border-blue-500|bg-blue/);
+      // Selected state is exposed as aria-pressed on the format button.
+      await expect(aztec).toHaveAttribute('aria-pressed', 'true');
     } finally {
       await page.request.delete(`${BASE_API}/api/v1/programs/${programId}/`, {
         headers: { Authorization: `Bearer ${await getOwnerToken(page.request)}` },
@@ -277,10 +283,13 @@ test.describe('Designer — Back design @designer', () => {
       await openDesigner(page, programId);
       await clickTab(page, 'Reverso');
 
-      const addDetail = page.getByRole('button', { name: /agregar/i }).first();
+      // BackDesignTab's CTA adds an editable field row inline (aria-label i18n).
+      const addDetail = page.getByRole('button', { name: /añadir campo|add field/i }).first();
       await expect(addDetail).toBeVisible({ timeout: 10000 });
       await addDetail.click();
-      await expect(page.getByRole('button', { name: /agregar/i }).first()).toBeVisible();
+      const labelInput = page.locator('[data-testid^="back-field-label-"]').first();
+      await expect(labelInput).toBeVisible({ timeout: 10000 });
+      await expect(labelInput).toBeEditable();
     } finally {
       await page.request.delete(`${BASE_API}/api/v1/programs/${programId}/`, {
         headers: { Authorization: `Bearer ${await getOwnerToken(page.request)}` },
@@ -298,16 +307,14 @@ test.describe('Designer — Platform toggle @designer', () => {
     try {
       await openDesigner(page, programId);
 
-      const apple = page.getByRole('button', { name: 'Apple', exact: true }).first();
-      const google = page.getByRole('button', { name: 'Google', exact: true }).first();
-      const both = page.getByRole('button', { name: 'Ambos', exact: true }).first();
-
-      await apple.click();
-      await expect(apple).toBeVisible();
-      await google.click();
-      await expect(google).toBeVisible();
-      await both.click();
-      await expect(both).toBeVisible();
+      // Platform toggle lives in the toolbar with stable testids; each button
+      // exposes its active state as aria-checked.
+      for (const platform of ['apple', 'google', 'both'] as const) {
+        const btn = page.locator(`[data-testid="toolbar-platform-${platform}"]`);
+        await expect(btn).toBeVisible({ timeout: 10000 });
+        await btn.click();
+        await expect(btn).toHaveAttribute('aria-checked', 'true');
+      }
     } finally {
       await page.request.delete(`${BASE_API}/api/v1/programs/${programId}/`, {
         headers: { Authorization: `Bearer ${await getOwnerToken(page.request)}` },
@@ -334,12 +341,22 @@ test.describe('Designer — Save persistence @designer', () => {
 
       const saveBtn = page.getByRole('button', { name: 'Guardar', exact: true }).first();
       await expect(saveBtn).toBeVisible({ timeout: 10000 });
+
+      // Wait for the save PATCH itself (a GET right after the click races it).
+      const saveResp = page.waitForResponse(
+        (r) => r.url().includes(`/api/v1/programs/${programId}/`) && r.request().method() === 'PATCH',
+        { timeout: 15000 }
+      );
       await saveBtn.click();
+      const patch = await saveResp;
+      expect(patch.ok(), `save PATCH must succeed (got ${patch.status()})`).toBe(true);
 
       // Auto-save indicator confirms persistence
       await expect(page.getByText(/guardado|saved/i).first()).toBeVisible({ timeout: 15000 }).catch(() => {});
 
-      // Verify via API the program still exists and returns metadata (design round-trips)
+      // Verify via API that the design actually round-tripped: the color that
+      // was edited in the studio must be persisted in wallet_studio metadata.
+      // (Asserting only `metadata` is defined let a real save bug ship green.)
       const getResp = await page.request.get(`${BASE_API}/api/v1/programs/${programId}/`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -347,6 +364,8 @@ test.describe('Designer — Save persistence @designer', () => {
       const prog = await getResp.json();
       expect(prog.id).toBe(programId);
       expect(prog.metadata).toBeDefined();
+      const savedBg = (prog.metadata?.wallet_studio?.colors?.background ?? '') as string;
+      expect(savedBg.toLowerCase(), 'saved design must round-trip through the API').toBe('#0b3d91');
     } finally {
       await page.request.delete(`${BASE_API}/api/v1/programs/${programId}/`, {
         headers: { Authorization: `Bearer ${token}` },
