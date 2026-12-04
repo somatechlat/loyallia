@@ -42,10 +42,28 @@ except Exception:
     print("")'
 }
 
+# LYL-M-INFRA-022: Vault can be unreachable or sealed during cluster/VM
+# startup (observed 2026-12-04: a compose-wide restart left vault sealed and
+# this entrypoint crash-looped on its hard FATAL). Retry the fetch with a
+# bounded budget instead: waiting ~3 min for Vault is far cheaper than a
+# restart loop. fetch_vault_key prints "" on failure, so gate on non-empty.
+# Only fall through to the FATAL below when the budget is exhausted (the
+# container restart policy then takes over).
 if [ -z "${A0_SET_MCP_SERVER_TOKEN:-}" ]; then
-    if KEY="$(fetch_vault_key)"; then
-        A0_SET_MCP_SERVER_TOKEN="$KEY"
-    fi
+    a0_attempt=1
+    a0_max_attempts=36
+    while [ "$a0_attempt" -le "$a0_max_attempts" ]; do
+        KEY="$(fetch_vault_key || true)"
+        if [ -n "$KEY" ]; then
+            A0_SET_MCP_SERVER_TOKEN="$KEY"
+            break
+        fi
+        if [ $((a0_attempt % 6)) -eq 0 ]; then
+            echo "loyallia-entrypoint: waiting for Vault (attempt ${a0_attempt}/${a0_max_attempts})" >&2
+        fi
+        a0_attempt=$((a0_attempt + 1))
+        sleep 5
+    done
 fi
 
 if [ -z "${A0_SET_MCP_SERVER_TOKEN:-}" ]; then
