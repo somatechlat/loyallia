@@ -110,17 +110,34 @@ export async function login(page: Page, creds: Credentials): Promise<void> {
     creds.password,
   );
 
-  const responsePromise = page.waitForResponse(
-    (r) =>
-      r.request().method() === 'POST' &&
-      /\/api\/(v1\/)?auth\/login\/?$/.test(new URL(r.url()).pathname),
-    { timeout: 30_000 },
-  );
+  const isLoginPost = (r: import('@playwright/test').Response) =>
+    r.request().method() === 'POST' &&
+    /\/api\/(v1\/)?auth\/login\/?$/.test(new URL(r.url()).pathname);
+
   const submit = page.getByRole('button', { name: /iniciar sesión|ingresar/i }).first();
   await humanMove(page, submit);
-  await submit.click();
 
-  const response = await responsePromise;
+  // Dev-mode hydration race: the first click can land before react-hook-form is
+  // interactive and no request fires at all. A person would shrug and press
+  // Enter / click again — so does this helper (max 3 submit attempts).
+  let response: import('@playwright/test').Response | null = null;
+  for (let attempt = 1; attempt <= 3 && !response; attempt++) {
+    const responsePromise = page.waitForResponse(isLoginPost, { timeout: 8_000 }).catch(() => null);
+    await expect(submit, 'el botón de inicio de sesión debe estar habilitado').toBeEnabled({
+      timeout: 5_000,
+    });
+    if (attempt === 2) {
+      await password.press('Enter');
+    } else {
+      await submit.click();
+    }
+    response = await responsePromise;
+    if (!response && (await page.url()).includes('/login') === false) break; // redirect happened anyway
+  }
+  if (!response) {
+    throw new Error(`Login: el formulario no envió POST /api/v1/auth/login/ para ${creds.email}`);
+  }
+
   if (!response.ok()) {
     const body = await response.text().catch(() => '');
     throw new Error(`Login HTTP ${response.status()} for ${creds.email}: ${body.slice(0, 200)}`);

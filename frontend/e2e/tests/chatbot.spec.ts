@@ -64,7 +64,7 @@ test.describe('Chatea con AiGi — caracterización del chatbot con IA', () => {
       'debe existir un primer envío',
     ).toBeGreaterThan(requestsBefore1);
     expect(
-      traffic.chatRequests[requestsBefore1].body?.context_id ?? null,
+      traffic.chatRequests[requestsBefore1]?.body?.context_id ?? null,
       'el primer turno debe ir sin context_id',
     ).toBeNull();
     expect(ctx, 'el asistente debe devolver un context_id').toBeTruthy();
@@ -83,7 +83,7 @@ test.describe('Chatea con AiGi — caracterización del chatbot con IA', () => {
       'debe existir un segundo envío',
     ).toBeGreaterThan(requestsBefore2);
     expect(
-      traffic.chatRequests[requestsBefore2].body?.context_id,
+      traffic.chatRequests[requestsBefore2]?.body?.context_id,
       'el segundo turno debe reutilizar el MISMO context_id',
     ).toBe(ctx);
 
