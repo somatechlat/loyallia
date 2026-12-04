@@ -75,23 +75,14 @@ const StampConfig = React.memo(function StampConfig({ meta, setMeta }: ConfigPro
           <Tooltip text={t('programs.stampConfig.stampsRequiredTooltip')} />
         </div>
         <p className="text-xs text-surface-400 italic mb-3">{t('programs.stampConfig.stampsRequiredSubtitle')}</p>
-        {stampType === 'visit' ? (
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-surface-100 dark:bg-surface-700 rounded-lg px-3 py-2">
-              <span className="text-sm font-medium text-surface-700 dark:text-surface-300">1</span>
-              <span className="text-xs text-surface-500">{t('programs.stampConfig.visitLabel')}</span>
-            </div>
-            <span className="text-lg font-bold text-surface-400">=</span>
-            <div className="flex items-center gap-2">
-              <NumberInput integer min={1} max={99} className="input w-20" value={meta.stamps_required as number ?? 10}
-                onValueChange={v => set('stamps_required', v ?? 10)} />
-              <span className="text-xs text-surface-500">{t('programs.stampConfig.stampsLabel')}</span>
-            </div>
-          </div>
-        ) : (
-          <NumberInput integer min={1} max={99} className="input" value={meta.stamps_required as number ?? 10}
+        {/* stamps_required is the TOTAL needed for the reward in every mode
+            (pass builders render it as the goal; the earn strategy triggers
+            REWARD_READY at this count) — one goal input, no per-visit equation. */}
+        <div className="flex items-center gap-2">
+          <NumberInput integer min={1} max={99} className="input w-20" value={meta.stamps_required as number ?? 10}
             onValueChange={v => set('stamps_required', v ?? 10)} />
-        )}
+          <span className="text-xs text-surface-500">{t('programs.stampConfig.stampsLabel')}</span>
+        </div>
       </div>
 
       {/* Reward Section */}

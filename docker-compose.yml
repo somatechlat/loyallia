@@ -47,6 +47,11 @@ x-common-env: &common-env
   # Then set in your local .env or Vault: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET
   # Local development redirect URI (production override in docker-compose.prod.yml)
   GOOGLE_OAUTH_REDIRECT_URI: ${GOOGLE_OAUTH_REDIRECT_URI:-http://localhost:33905/api/v1/auth/google/callback/}
+  # Public enrollment rate limit (env-tunable by design; prod keeps the strict
+  # default). Dev/test stacks raise this via .env so repeated E2E runs are not
+  # locked out by the per-IP budget.
+  LOYALLIA_ENROLL_RATE_LIMIT_MAX_REQUESTS: ${LOYALLIA_ENROLL_RATE_LIMIT_MAX_REQUESTS:-10}
+  LOYALLIA_ENROLL_RATE_LIMIT_WINDOW_SECONDS: ${LOYALLIA_ENROLL_RATE_LIMIT_WINDOW_SECONDS:-3600}
   # Sentry error tracking (B-013)
   SENTRY_DSN: ${SENTRY_DSN:-}
   # WhatsApp Bridge (LYL-SRS-006)
