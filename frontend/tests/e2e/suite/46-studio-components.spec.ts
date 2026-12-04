@@ -72,7 +72,9 @@ async function createProgram(
 }
 
 async function openDesigner(page: Page, programId: string): Promise<void> {
-  await page.goto(`/programs/${programId}/design`, { waitUntil: 'networkidle', timeout: 30000 });
+  // domcontentloaded + explicit UI waits: the page keeps background requests
+  // alive (plan usage polling), so 'networkidle' is a flake generator here.
+  await page.goto(`/programs/${programId}/design`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await expect(page.getByText(UI.designStudio).first()).toBeVisible({ timeout: 25000 });
   await expect(page.getByRole('button', { name: TAB.images })).toBeVisible({ timeout: 15000 });
   await expect(canvasArea(page)).toBeVisible({ timeout: 15000 });
@@ -694,10 +696,12 @@ test.describe('Studio — Notification canvas overlay @studio', () => {
           await page.waitForTimeout(500);
         }
 
-        // Enable Apple notifications
+        // Enable Apple notifications. The visible toggle is the sr-only
+        // checkbox's styled sibling (peer), which intercepts plain clicks —
+        // force the interaction on the input itself.
         const appleToggle = page.locator('input[type="checkbox"]').first();
         if (await appleToggle.isVisible().catch(() => false)) {
-          await appleToggle.click();
+          await appleToggle.click({ force: true });
           await page.waitForTimeout(300);
         }
 
