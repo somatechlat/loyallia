@@ -85,6 +85,11 @@ def update_profile(request, payload: ProfileUpdateIn):
 def change_password(request, payload: ChangePasswordIn):
     """Change the authenticated user's password."""
     u = request.user
+    # Defense in depth: ChangePasswordIn enforces the policy at the schema
+    # level, but the enforcement site must never accept a short password
+    # either (AUTH_PASSWORD_MIN_LENGTH_12 matches AUTH_PASSWORD_VALIDATORS).
+    if len(payload.new_password) < 12:
+        raise HttpError(400, get_message("AUTH_PASSWORD_MIN_LENGTH_12"))
     if not u.check_password(payload.current_password):
         raise HttpError(400, get_message("AUTH_PASSWORD_WRONG"))
     u.set_password(payload.new_password)

@@ -151,6 +151,14 @@ class ChangePasswordIn(BaseModel):
     current_password: str
     new_password: str
 
+    @field_validator("new_password")
+    @classmethod
+    def password_min_length(cls, v: str) -> str:
+        """Ensure the new password has at least 12 characters (matches Django AUTH_PASSWORD_VALIDATORS)."""
+        if len(v) < 12:
+            raise ValueError(get_message("AUTH_PASSWORD_MIN_LENGTH_12"))
+        return v
+
 
 class ForgotPasswordIn(BaseModel):
     """Schema for requesting a password reset link."""
