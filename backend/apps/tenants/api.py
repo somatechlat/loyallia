@@ -104,6 +104,9 @@ def get_plan_features(request):
             "sms_today": get_current_usage(tenant, "sms_day"),
             "wallet_pushes_this_month": get_current_usage(tenant, "wallet_pushes_month"),
             "customers": get_current_usage(tenant, "customers"),
+            # Locations feed the plan-limit upgrade prompt on the locations
+            # surfaces (sites page + card-creation locations step).
+            "locations": get_current_usage(tenant, "locations"),
         }
 
     return {

@@ -25,9 +25,12 @@ import { UserRole } from '@/types';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useI18n } from '@/lib/i18n';
+import { usePlan } from '@/hooks/usePlan';
+import { locationPlanState } from '@/lib/location-plan';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import LocationCard from '@/components/locations/LocationCard';
 import LocationForm from '@/components/locations/LocationForm';
+import LocationPlanNotice from '@/components/locations/LocationPlanNotice';
 import type { LocationData, LocationFormData } from '@/components/locations/types';
 import { emptyLocation } from '@/components/locations/types';
 
@@ -52,6 +55,7 @@ export default function LocationsPage() {
   const tRef = useRef(t);
   tRef.current = t;
   const { user } = useAuth();
+  const { limits } = usePlan();
   const [locations, setLocations] = useState<LocationData[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedLoc, setSelectedLoc] = useState<LocationData | null>(null);
@@ -166,8 +170,15 @@ export default function LocationsPage() {
       await loadLocations();
     } catch (e: unknown) {
       // LYL-M-FE-021: User-friendly error messages
-      const msg = e instanceof Error ? e.message : t('locations.saveError');
-      toast.error(msg);
+      // The plan limit can also be hit server-side (stale tab, plan change):
+      // surface the upgrade path instead of a generic failure.
+      const status = (e as { response?: { status?: number } })?.response?.status;
+      if (showCreate && (status === 402 || status === 403)) {
+        toast.error(t('locations.plan.saveBlocked'));
+      } else {
+        const msg = e instanceof Error ? e.message : t('locations.saveError');
+        toast.error(msg);
+      }
     } finally {
       setSaving(false);
     }
@@ -238,6 +249,10 @@ export default function LocationsPage() {
   const activeCount = locations.filter(l => l.is_active).length;
   const primaryLoc = locations.find(l => l.is_primary);
   const cities = [...new Set(locations.map(l => l.city).filter(Boolean))];
+  // Plan limit (STP-03): the backend rejects location creation at the limit
+  // (check_plan_limit), so the create button and an upgrade prompt agree with
+  // it before the request is made.
+  const planState = locationPlanState(locations.length, limits['locations']);
 
   return (
     <div className="space-y-6">
@@ -250,8 +265,9 @@ export default function LocationsPage() {
           </p>
         </div>
         {user?.role === UserRole.OWNER && (
-          <button onClick={openCreate}
-            className="bg-brand-500 hover:bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-brand-200 dark:shadow-none hover:shadow-brand-300 flex items-center gap-2">
+          <button onClick={openCreate} disabled={planState.atLimit}
+            title={planState.atLimit ? t('locations.plan.saveBlocked') : undefined}
+            className="bg-brand-500 hover:bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-lg shadow-brand-200 dark:shadow-none hover:shadow-brand-300 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-brand-500 disabled:hover:shadow-brand-200">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
@@ -259,6 +275,8 @@ export default function LocationsPage() {
           </button>
         )}
       </header>
+
+      <LocationPlanNotice used={locations.length} />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[

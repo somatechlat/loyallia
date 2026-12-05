@@ -1417,6 +1417,10 @@
     "longitude": "Longitud",
     "longitudePlaceholder": "-79.8963"
   },
+  "locations.plan.limitReached": "Has alcanzado el límite de {limit} ubicaciones de tu plan ({used} de {limit}).",
+  "locations.plan.notIncluded": "Tu plan actual no incluye ubicaciones. Mejora tu plan para añadir ubicaciones.",
+  "locations.plan.upgrade": "Actualizar plan",
+  "locations.plan.saveBlocked": "Tu plan no permite añadir más ubicaciones. Actualiza tu plan para continuar.",
   "analytics": {
     "subtitle": "Métricas de rendimiento del negocio",
     "loadError": "Error al cargar analytics",

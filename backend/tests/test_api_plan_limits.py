@@ -404,6 +404,52 @@ class LocationLimitTest(TestCase):
         self.assertEqual(resp.status_code, 403)
 
 
+class PlanFeaturesLocationsUsageTest(TestCase):
+    """/me/plan-features/ must expose the locations limit and usage.
+
+    The frontend upgrade prompt (sites page + card-creation locations step)
+    reads these numbers through the plan context to show "X of Y locations"
+    before the backend rejects the next create.
+    """
+
+    def setUp(self):
+        self.tenant = make_tenant()
+        self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        self.header = _get_auth_header(self.user)
+
+    def test_plan_features_includes_locations_limit_and_usage(self):
+        plan = make_plan(max_locations=5, features=["geo_fencing", "data_export"])
+        make_subscription(self.tenant, plan=plan)
+        make_location(self.tenant)
+        make_location(self.tenant)
+
+        resp = self.client.get(
+            "/api/v1/tenants/me/plan-features/",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["limits"]["locations"], 5)
+        self.assertEqual(data["usage"]["locations"], 2)
+
+    def test_plan_features_locations_usage_tracks_creates(self):
+        plan = make_plan(max_locations=5, features=["geo_fencing", "data_export"])
+        make_subscription(self.tenant, plan=plan)
+
+        resp = self.client.get(
+            "/api/v1/tenants/me/plan-features/",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertEqual(resp.json()["usage"]["locations"], 0)
+
+        make_location(self.tenant)
+        resp = self.client.get(
+            "/api/v1/tenants/me/plan-features/",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertEqual(resp.json()["usage"]["locations"], 1)
+
+
 class TeamMemberLimitTest(TestCase):
     """Tests for team member creation blocked by plan limit."""
 
