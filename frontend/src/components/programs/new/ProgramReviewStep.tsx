@@ -3,6 +3,7 @@ import { useI18n } from '@/lib/i18n';
 import { CardTypeIcon, BARCODE_TYPE_LABEL_KEYS, CARD_TYPE_LABEL_KEYS } from '@/components/programs/constants';
 import { formatCardDisplayName } from '@/lib/card-display-name';
 import { isLinkedCardMetaKey, linkedCardDisplayName, parseLinkedCard } from '@/lib/linked-card';
+import { resolveCreditExpiryMode } from '@/lib/credit-expiry';
 import WalletCardPreview from '@/components/programs/WalletCardPreview';
 import { APPLE_FIELD_GROUPS } from '@/components/programs/constants';
 import type { WalletPassStudioState } from '@/components/wallet/types/unified-state';
@@ -188,6 +189,14 @@ export default function ProgramReviewStep({
     ? linkedCardDisplayName(linkedCard, t(CARD_TYPE_LABEL_KEYS[linkedCard.cardType]?.labelKey ?? ''))
     : '';
   const metaEntries = Object.entries(meta).filter(([key]) => !isLinkedCardMetaKey(key));
+  // Credit-expiry review semantics (MEDIUM-3): "unlimited" is fully described
+  // by its mode row — the days row (stored as 0) is noise and reads like a bug.
+  // For "defined_at_issue" the day count means "days after issuance", so the
+  // row label carries that context.
+  const creditExpiryMode = resolveCreditExpiryMode(meta.credit_expiry_days, meta.credit_expiry_mode);
+  const visibleMetaEntries = metaEntries.filter(
+    ([key]) => !(key === 'credit_expiry_days' && creditExpiryMode === 'unlimited')
+  );
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
@@ -242,11 +251,15 @@ export default function ProgramReviewStep({
               <span className="text-sm font-semibold" data-testid="review-linked-card">{linkedCardLabel}</span>
             </div>
           )}
-          {metaEntries.map(([key, value]) => {
+          {visibleMetaEntries.map(([key, value]) => {
             const valueLabelKey = META_VALUE_LABEL_KEYS[key]?.[String(value)];
+            const labelKey =
+              key === 'credit_expiry_days' && creditExpiryMode === 'defined_at_issue'
+                ? 'programs.metaLabels.creditExpiryDaysAfterIssue'
+                : META_LABEL_KEYS[key];
             return (
               <div key={key} className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
-                <span className="text-sm text-surface-500">{META_LABEL_KEYS[key] ? t(META_LABEL_KEYS[key]) : key.replace(/_/g, ' ')}</span>
+                <span className="text-sm text-surface-500">{labelKey ? t(labelKey) : key.replace(/_/g, ' ')}</span>
                 <span className="text-sm font-medium">
                   {value === null || value === undefined
                     ? '—'

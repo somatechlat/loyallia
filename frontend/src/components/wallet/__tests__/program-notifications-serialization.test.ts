@@ -65,14 +65,55 @@ describe('programNotifications serialization', () => {
   });
 
   it('writes wallet_settings.notifications for the backend', () => {
-    const custom = getDefaultProgramNotifications();
+    const custom: ProgramNotificationSettings = {
+      onEnroll: {
+        enabled: true,
+        requireConsent: false,
+        apple: true,
+        google: false,
+        message: 'Bienvenido al club',
+      },
+      onRedeem: {
+        enabled: true,
+        apple: true,
+        google: true,
+        header: 'Canje',
+        body: 'Listo',
+      },
+      onValueChange: { enabled: false },
+    };
     const metadata = buildWalletDesignMetadata(minimalState(custom));
     const settings = metadata.wallet_settings as {
-      notifications: ProgramNotificationSettings;
+      notifications: Record<string, Record<string, unknown>>;
     };
-    expect(settings.notifications.onEnroll).toEqual(custom.onEnroll);
+    // Literal copy passes through unchanged; onEnroll gains the `header`
+    // consumed by `_schedule_enroll_notification`.
+    expect(settings.notifications.onEnroll).toEqual({
+      enabled: true,
+      requireConsent: false,
+      apple: true,
+      google: false,
+      header: '',
+      message: 'Bienvenido al club',
+    });
     expect(settings.notifications.onRedeem).toEqual(custom.onRedeem);
     expect(settings.notifications.onValueChange).toEqual(custom.onValueChange);
+  });
+
+  it('normalizes catalog-key copy defaults to empty strings (no raw key push)', () => {
+    const defaults = getDefaultProgramNotifications();
+    const metadata = buildWalletDesignMetadata(minimalState(defaults));
+    const settings = metadata.wallet_settings as {
+      notifications: { onEnroll: { message: string }; onRedeem: { header: string; body: string } };
+    };
+    // Catalog keys are display-only placeholders; exporting them raw would
+    // push "wallet.studio.programNotifications.defaultEnrollMessage" verbatim
+    // to customers. Empty copy makes the backend fall back to its own
+    // localized templates (WALLET_NOTIF_ENROLL_* / WALLET_NOTIF_REDEEM_*).
+    expect(settings.notifications.onEnroll.message).toBe('');
+    expect(settings.notifications.onRedeem.header).toBe('');
+    expect(settings.notifications.onRedeem.body).toBe('');
+    expect(JSON.stringify(settings)).not.toContain('wallet.studio.programNotifications');
   });
 
   it('stores programNotifications under wallet_studio too', () => {

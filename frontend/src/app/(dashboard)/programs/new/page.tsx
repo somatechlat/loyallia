@@ -21,6 +21,7 @@ import WalletPreviewContent, { type PreviewWalletDesign } from '@/components/pro
 import { WalletDesignerOverlay } from '@/components/wallet/studio/WalletDesignerOverlay';
 import type { WalletPassStudioState, CardType } from '@/components/wallet/types/unified-state';
 import { createDefaultState, makeDefaultStateFor } from '@/hooks/useWalletStudio';
+import { mergeWizardMetaIntoCardTypeConfig, wizardMetaFromCardTypeConfig } from '@/components/wallet/serialization';
 import { buildProgramCreatePayload } from '@/components/programs/createPayload';
 import FormBuilder, { type FormField } from '@/components/programs/FormBuilder';
 import StepBar from '@/components/programs/new/StepBar';
@@ -142,6 +143,22 @@ export default function NewProgramPage() {
     pristineRef.current = JSON.stringify(stateRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Config step ↔ studio write-through for the mirrored settings (credit
+  // expiry, coupon push): both editing surfaces stay in sync so whichever the
+  // user touched last wins and the designer/preview never show stale values.
+  useEffect(() => {
+    setWalletDesign(design => mergeWizardMetaIntoCardTypeConfig(design, meta));
+  }, [meta]);
+
+  /** Studio edits flow back into the wizard metadata mirrors (last-edit-wins). */
+  const handleDesignChange = (state: WalletPassStudioState) => {
+    setWalletDesign(state);
+    const mirrors = wizardMetaFromCardTypeConfig(state);
+    if (Object.keys(mirrors).length > 0) {
+      setMeta(prev => ({ ...prev, ...mirrors }));
+    }
+  };
 
   useEffect(() => {
     const persistIfDirty = () => {
@@ -679,14 +696,14 @@ export default function NewProgramPage() {
       <WalletDesignerOverlay
         open={designerOpen}
         onClose={() => setDesignerOpen(false)}
-        onChange={(state) => setWalletDesign(state)}
+        onChange={handleDesignChange}
         onSave={(state) => {
           // Guardar: persist live design, designer stays open.
-          setWalletDesign(state);
+          handleDesignChange(state);
         }}
         onSaveAndClose={(state) => {
           // Listo: persist then close.
-          setWalletDesign(state);
+          handleDesignChange(state);
           setDesignerOpen(false);
         }}
         initialState={walletDesign}

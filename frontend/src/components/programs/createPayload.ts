@@ -4,7 +4,7 @@
  * persist the exact same shape so a draft resumed later keeps its design,
  * enrollment fields and type config.
  */
-import { buildWalletDesignMetadata } from '@/components/wallet/serialization';
+import { buildWalletDesignMetadata, mergeWizardMetaIntoCardTypeConfig } from '@/components/wallet/serialization';
 import { ensurePersistedFormFields } from '@/components/enroll/enrollFormFields';
 import { normalizeCreditExpiryMeta } from '@/lib/credit-expiry';
 import { CARD_TYPE_LABEL_KEYS } from '@/components/programs/constants';
@@ -51,7 +51,12 @@ export function buildProgramCreatePayload(args: {
   t: CreateTranslateFn;
 }): ProgramCreatePayloadResult {
   const { form, meta, walletDesign, t } = args;
-  const walletMetadata = buildWalletDesignMetadata(walletDesign);
+  // Fold the wizard config-step metadata into the studio card config so
+  // `buildWalletDesignMetadata` persists one canonical copy of the mirrored
+  // settings (credit expiry, coupon push) to the metadata-root contract keys.
+  const walletMetadata = buildWalletDesignMetadata(
+    mergeWizardMetaIntoCardTypeConfig(walletDesign, meta)
+  );
   // Map designer images to legacy fields for backward compat. Only strip
   // blob:/data: URLs that were never uploaded to storage — permanent URLs
   // (/assets/..., https://...) are preserved as-is.
@@ -71,11 +76,16 @@ export function buildProgramCreatePayload(args: {
       icon_url: clean(walletDesign.images.icon?.url ?? ''),
       metadata: {
         ...meta,
-        // CBK-01: persist the explicit credit-expiry mode next to the legacy
-        // days field (legacy rows without a mode keep working via days mapping).
+        // CBK-01 base: cashback payloads must always carry the explicit
+        // `credit_expiry_mode`, even when the wallet design state is not (yet)
+        // a cashback design. When it is, the canonical studio config written
+        // below overrides these keys with the same normalized pair.
         ...(form.card_type === 'cashback' ? normalizeCreditExpiryMeta(meta) : {}),
         // R9a: always persist form_fields (defaults when the user accepted them).
         form_fields: ensurePersistedFormFields(meta, (key: string) => t(key)),
+        // Mirrored settings (credit expiry, coupon push) and the derived
+        // backend contract keys are written from the canonical studio config
+        // assembled above, so the wallet metadata wins over raw meta here.
         ...walletMetadata,
       },
     },
