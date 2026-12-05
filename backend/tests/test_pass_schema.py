@@ -242,3 +242,30 @@ def test_google_v2_resolve_passes_unknown_tokens_through():
     assert out == "Hi Ana! {{unknown.token}} Ana Smith"
     assert "Hi }!" not in out
     assert "{{unknown.token}}" in out
+
+
+def test_google_v2_resolve_handles_missing_customer_and_pass():
+    """Customer tokens must resolve to "" when the caller has no customer.
+
+    The card-info links module resolves templates with customer_pass=None,
+    customer=None (audit MEDIUM-5): the legacy customer keys used to raise
+    AttributeError and crash the whole Google pass build.
+    """
+    from apps.customers.pass_engine.builders.base import _resolve_v2_dynamic_value
+
+    class _Obj:
+        pass
+
+    card, tenant = _Obj(), _Obj()
+    card.name = "Round Trip"
+    card.metadata = {}
+    tenant.name = "Cafe Central"
+
+    assert _resolve_v2_dynamic_value("{customer_name}", card, None, None, tenant) == ""
+    assert _resolve_v2_dynamic_value("{first_name}", card, None, None, tenant) == ""
+    assert _resolve_v2_dynamic_value("{last_name}", card, None, None, tenant) == ""
+    assert _resolve_v2_dynamic_value("{email}", card, None, None, tenant) == ""
+    assert _resolve_v2_dynamic_value("{account_id}", card, None, None, tenant) == ""
+    # Non-customer tokens keep resolving from card/tenant data.
+    assert _resolve_v2_dynamic_value("{program_name}", card, None, None, tenant) == "Round Trip"
+    assert _resolve_v2_dynamic_value("{business_name}", card, None, None, tenant) == "Cafe Central"
