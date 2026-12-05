@@ -4,6 +4,7 @@
  * LYL-M-FE-020: Client-side validation with zod
  */
 import { z } from 'zod';
+import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 
 export const loginSchema = z.object({
@@ -37,7 +38,7 @@ export const registerSchema = z.object({
     .email('Ingresa un correo electrónico válido'),
   password: z
     .string()
-    .min(8, 'La contraseña debe tener al menos 8 caracteres')
+    .min(PASSWORD_MIN_LENGTH, `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres`)
     .max(128, 'Máximo 128 caracteres'),
   phone_number: z.string().optional(),
 });
@@ -94,6 +95,7 @@ export const programWizardStep0Schema = z.object({
 
 export const programWizardStep2Schema = z.object({
   name: z.string().min(1, 'El nombre del programa es obligatorio').max(200, 'Máximo 200 caracteres'),
+  internal_name: z.string().max(100, 'Máximo 100 caracteres').optional().default(''),
   description: z.string().max(1000, 'Máximo 1000 caracteres').optional().default(''),
   background_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color inválido').default('#1a1a2e'),
   text_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color inválido').default('#ffffff'),
@@ -109,7 +111,7 @@ export const passwordChangeSchema = z
     current_password: z.string().min(1, 'La contraseña actual es obligatoria'),
     new_password: z
       .string()
-      .min(8, 'La nueva contraseña debe tener al menos 8 caracteres')
+      .min(PASSWORD_MIN_LENGTH, `La nueva contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres`)
       .max(128, 'Máximo 128 caracteres'),
     confirm_password: z.string().min(1, 'Confirma la nueva contraseña'),
   })

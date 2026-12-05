@@ -29,9 +29,24 @@ router = Router()
 # SCHEMAS
 
 
+def _normalize_internal_name(v: str | None) -> str | None:
+    """Merchant-only program label: trimmed, at most 100 characters.
+
+    Mirrors the `Card.internal_name` column; the value never reaches customer
+    surfaces (passes, enrollment, portal), so it may repeat across programs.
+    """
+    if v is None:
+        return None
+    v = v.strip()
+    if len(v) > 100:
+        raise ValueError("internal_name must be at most 100 characters")
+    return v
+
+
 class CardCreateIn(BaseModel):
     name: str
     description: str | None = ""
+    internal_name: str | None = ""
     card_type: CardType
     barcode_type: str | None = "qr_code"
     logo_url: str | None = ""
@@ -97,6 +112,11 @@ class CardCreateIn(BaseModel):
             raise ValueError("Program name must be at least 2 characters")
         return v.strip()
 
+    @field_validator("internal_name")
+    @classmethod
+    def validate_internal_name(cls, v: str | None) -> str | None:
+        return _normalize_internal_name(v)
+
     @field_validator("background_color", "text_color")
     @classmethod
     def validate_hex_color(cls, v: str) -> str:
@@ -112,6 +132,7 @@ class CardCreateIn(BaseModel):
 class CardUpdateIn(BaseModel):
     name: str | None = None
     description: str | None = None
+    internal_name: str | None = None
     barcode_type: str | None = None
     logo_url: str | None = None
     background_color: str | None = None
@@ -178,6 +199,11 @@ class CardUpdateIn(BaseModel):
             raise ValueError("Program name must be at least 2 characters")
         return v.strip() if v else v
 
+    @field_validator("internal_name")
+    @classmethod
+    def validate_internal_name(cls, v: str | None) -> str | None:
+        return _normalize_internal_name(v)
+
 
 class CardOut(BaseModel):
     id: str
@@ -186,6 +212,7 @@ class CardOut(BaseModel):
     barcode_type: str
     name: str
     description: str
+    internal_name: str
     logo_url: str
     background_color: str
     text_color: str
@@ -208,6 +235,7 @@ class CardOut(BaseModel):
             barcode_type=card.barcode_type,
             name=card.name,
             description=card.description,
+            internal_name=card.internal_name,
             logo_url=card.logo_url,
             background_color=card.background_color,
             text_color=card.text_color,

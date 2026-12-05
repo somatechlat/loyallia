@@ -65,6 +65,7 @@ def create_program(tenant, data: dict) -> Card:
         barcode_type=data.get("barcode_type", "qr_code"),
         name=data["name"],
         description=data.get("description", ""),
+        internal_name=data.get("internal_name", "") or "",
         logo_url=data.get("logo_url", ""),
         background_color=data.get("background_color", "#1a1a2e"),
         text_color=data.get("text_color", "#ffffff"),
@@ -99,6 +100,10 @@ def update_program(card: Card, data: dict, tenant) -> Card:
     if data.get("description") is not None:
         card.description = data["description"]
         update_fields.append("description")
+
+    if data.get("internal_name") is not None:
+        card.internal_name = data["internal_name"]
+        update_fields.append("internal_name")
 
     if data.get("logo_url") is not None:
         card.logo_url = data["logo_url"]

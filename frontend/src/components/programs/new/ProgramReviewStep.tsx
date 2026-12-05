@@ -71,6 +71,7 @@ const META_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
  */
 type ProgramForm = {
   name: string;
+  internal_name?: string;
   card_type: string;
   description: string;
   background_color: string;
@@ -202,6 +203,13 @@ export default function ProgramReviewStep({
             {/* CPN-05 naming convention is display-only — form.name stays as typed. */}
             <span className="text-sm font-semibold">{formatCardDisplayName(selectedType?.value ?? 'stamp', form.name, typeLabel)}</span>
           </div>
+          {form.internal_name && (
+            <div className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
+              <span className="text-sm text-surface-500">{t('programs.metaLabels.internalName')}</span>
+              {/* Merchant-only label — never shown on passes or to customers. */}
+              <span className="text-sm font-semibold" data-testid="review-internal-name">{form.internal_name}</span>
+            </div>
+          )}
           <div className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
             <span className="text-sm text-surface-500">{t('programs.review.code')}</span>
             <span className="text-sm font-semibold">{barcodeLabel}</span>

@@ -34,6 +34,7 @@ interface ProgramData {
   id: string;
   name: string;
   description: string;
+  internal_name: string;
   card_type: string;
   background_color: string;
   text_color: string;
@@ -94,6 +95,7 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
     setEditForm({
       name: program.name,
       description: program.description,
+      internal_name: program.internal_name,
       background_color: program.background_color,
       text_color: program.text_color,
       logo_url: stripLocalMinioUrl(program.logo_url),
@@ -460,6 +462,17 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
                   value={editForm.name || ''}
                   onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
                 />
+              </div>
+              <div>
+                <label className="label text-xs">{t('programs.internalName')}</label>
+                <input
+                  className="input"
+                  maxLength={100}
+                  value={editForm.internal_name || ''}
+                  onChange={e => setEditForm(f => ({ ...f, internal_name: e.target.value }))}
+                  aria-describedby="edit-internal-name-hint"
+                />
+                <p id="edit-internal-name-hint" className="text-[10px] text-surface-400 mt-1">{t('programs.internalNameHint')}</p>
               </div>
               <div>
                 <label className="label text-xs">{t('programs.description')}</label>
