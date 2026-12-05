@@ -286,6 +286,10 @@ class SuperAdminTempPasswordExposureTest(TestCase):
         self.assertEqual(password, response.temp_password)
 
     def test_temp_password_can_be_stopped_in_responses_but_still_emailed(self):
+        # PlatformSetting values are Redis-cached (60s TTL) and survive the
+        # test transaction rollback: restore the cache explicitly so later
+        # tests in this process keep seeing the default exposure behavior.
+        self.addCleanup(PlatformSetting.invalidate_cache, "super_admin_expose_temp_password")
         PlatformSetting.set("super_admin_expose_temp_password", "false")
 
         response = self._create_tenant("owner-r7-b@test.com")
