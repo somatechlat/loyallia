@@ -133,7 +133,6 @@ def get_current_usage(tenant, resource: str) -> int:
         "exports_month": lambda: _count_exports_month(tenant, month_start),
         "wallet_templates": lambda: _count_wallet_templates(tenant),
         "wallet_pass_updates_month": lambda: _count_wallet_pass_updates_month(tenant),
-        "wallet_ai_designs_month": lambda: _count_wallet_ai_designs_month(tenant),
     }
 
     counter = usage_map.get(resource)
@@ -317,27 +316,6 @@ def _count_wallet_pass_updates_month(tenant) -> int:
         ).count()
     except (ImportError, ProgrammingError):
         logger.warning("WalletPassOperationLog model unavailable; returning usage=0.")
-        return 0
-
-
-def _count_wallet_ai_designs_month(tenant) -> int:
-    """Count AI-generated wallet designs this month.
-
-    PERF: Single COUNT query on WalletAIDesignLog filtered by tenant + date.
-    """
-    from django.db import ProgrammingError
-
-    now = timezone.now()
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    try:
-        from apps.wallet.models import WalletAIDesignLog
-
-        return WalletAIDesignLog.objects.filter(
-            tenant=tenant,
-            created_at__gte=month_start,
-        ).count()
-    except (ImportError, ProgrammingError):
-        logger.warning("WalletAIDesignLog model unavailable; returning usage=0.")
         return 0
 
 
