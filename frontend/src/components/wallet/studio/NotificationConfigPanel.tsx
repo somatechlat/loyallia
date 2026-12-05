@@ -14,6 +14,8 @@
 import React, { useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { NumberInput } from '@/components/ui/NumberInput';
+import { CharCounter } from '@/components/wallet/studio/CharCounter';
+import { PUSH_TITLE_MAX_LENGTH, PUSH_MESSAGE_MAX_LENGTH } from '@/lib/push-notification-limits';
 import type { FieldNotifications, GoogleMessageConfig } from '@/components/wallet/types/unified-field';
 import {
   AppleNotificationPreview,
@@ -304,9 +306,10 @@ export function NotificationConfigPanel({ notifications, onChange }: Notificatio
                   onChange={(e) => handleGoogleChange({ header: e.target.value })}
                   className="w-full px-3 py-2 text-sm rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   placeholder={t('wallet.studio.notifications.googleHeaderPlaceholder')}
-                  maxLength={50}
+                  maxLength={PUSH_TITLE_MAX_LENGTH}
                   data-testid="google-notification-header"
                 />
+                <CharCounter count={google.header.length} max={PUSH_TITLE_MAX_LENGTH} testId="google-notification-header-count" />
               </div>
               <div>
                 <label
@@ -322,9 +325,10 @@ export function NotificationConfigPanel({ notifications, onChange }: Notificatio
                   className="w-full px-3 py-2 text-sm rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
                   rows={2}
                   placeholder={t('wallet.studio.notifications.googleBodyPlaceholder')}
-                  maxLength={200}
+                  maxLength={PUSH_MESSAGE_MAX_LENGTH}
                   data-testid="google-notification-body"
                 />
+                <CharCounter count={google.body.length} max={PUSH_MESSAGE_MAX_LENGTH} testId="google-notification-body-count" />
               </div>
 
               <fieldset className="space-y-1.5">

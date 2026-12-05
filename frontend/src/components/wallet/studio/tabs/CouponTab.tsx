@@ -4,9 +4,13 @@
 
 'use client';
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CouponCardConfig } from '@/components/wallet/types/card-type-config';
 import { NumberInput } from '@/components/ui/NumberInput';
+import EmojiPickerButton from '@/components/ui/EmojiPickerButton';
+import InfoTooltip from '@/components/ui/InfoTooltip';
+import { CharCounter } from '@/components/wallet/studio/CharCounter';
+import { PUSH_MESSAGE_MAX_LENGTH } from '@/lib/push-notification-limits';
 import { useI18n } from '@/lib/i18n';
 
 export interface CouponTabProps {
@@ -81,6 +85,36 @@ export function CouponTab({ config, onChange }: CouponTabProps) {
     },
     [onChange]
   );
+
+  /* Push notification module — draft/commit so the explicit "Guardar" button
+     reflects a real state change (client spec: certainty that the push text
+     was saved). The draft is committed to the card config only on save. */
+  const [pushDraft, setPushDraft] = useState(config.pushMessage);
+  const [pushCommitted, setPushCommitted] = useState(config.pushMessage);
+  const [pushSaved, setPushSaved] = useState(false);
+  const pushDirty = pushDraft !== pushCommitted;
+
+  useEffect(() => {
+    // External config updates (e.g. template presets) win over the draft.
+    setPushDraft(config.pushMessage);
+    setPushCommitted(config.pushMessage);
+  }, [config.pushMessage]);
+
+  const handlePushDraftChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setPushDraft(e.target.value.slice(0, PUSH_MESSAGE_MAX_LENGTH));
+    setPushSaved(false);
+  }, []);
+
+  const handlePushEmoji = useCallback((emoji: string) => {
+    setPushDraft((d) => (d + emoji).slice(0, PUSH_MESSAGE_MAX_LENGTH));
+    setPushSaved(false);
+  }, []);
+
+  const handlePushSave = useCallback(() => {
+    onChange({ pushMessage: pushDraft });
+    setPushCommitted(pushDraft);
+    setPushSaved(true);
+  }, [onChange, pushDraft]);
 
   const validationErrors = useMemo(() => {
     const errors: string[] = [];
@@ -183,18 +217,65 @@ export function CouponTab({ config, onChange }: CouponTabProps) {
         />
       </div>
 
-      <div className="space-y-0.5">
-        <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
-          {t('wallet.studio.coupon.pushMessage')}
-        </label>
-        <input
-          type="text"
-          value={config.pushMessage}
-          onChange={handleTextChange('pushMessage')}
-          placeholder={t('wallet.studio.coupon.pushPlaceholder')}
-          maxLength={200} className="w-full px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          data-testid="push-message-input"
-        />
+      {/* Push module — "Notificación automática al guardar el cupón":
+          message sent automatically when the customer saves the coupon. */}
+      <div className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/40 p-2.5 space-y-2" data-testid="coupon-push-module">
+        <div className="flex items-center gap-1.5">
+          <h4 className="text-[11px] font-semibold text-neutral-800 dark:text-neutral-100">
+            {t('wallet.studio.coupon.pushModuleTitle')}
+          </h4>
+          <InfoTooltip explanation={t('wallet.studio.coupon.pushSectionHelp')} label="wallet.studio.coupon.pushModuleTitle" />
+        </div>
+        <p className="text-[10px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
+          {t('wallet.studio.coupon.pushModuleDescription')}
+        </p>
+
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="coupon-push-message" className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
+              {t('wallet.studio.coupon.pushMessage')}
+            </label>
+            <span className="text-[9px] font-medium text-neutral-400 dark:text-neutral-500 uppercase">
+              {t('wallet.studio.coupon.pushOptional')}
+            </span>
+            <InfoTooltip explanation={t('wallet.studio.coupon.pushFieldHelp')} label="wallet.studio.coupon.pushMessage" />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              id="coupon-push-message"
+              type="text"
+              value={pushDraft}
+              onChange={handlePushDraftChange}
+              placeholder={t('wallet.studio.coupon.pushPlaceholder')}
+              maxLength={PUSH_MESSAGE_MAX_LENGTH}
+              className="flex-1 px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              data-testid="push-message-input"
+            />
+            <EmojiPickerButton onEmojiSelect={handlePushEmoji} className="shrink-0" />
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <CharCounter count={pushDraft.length} max={PUSH_MESSAGE_MAX_LENGTH} testId="push-message-count" />
+            <button
+              type="button"
+              onClick={handlePushSave}
+              disabled={!pushDirty}
+              className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[10px] font-medium transition-colors"
+              data-testid="push-message-save"
+            >
+              {t('wallet.studio.coupon.pushSave')}
+            </button>
+            {pushSaved && !pushDirty && (
+              <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400" data-testid="push-message-saved">
+                ✓ {t('wallet.studio.coupon.pushSaved')}
+              </span>
+            )}
+            {pushDirty && (
+              <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400" data-testid="push-message-dirty">
+                {t('wallet.studio.coupon.pushUnsaved')}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="space-y-0.5">

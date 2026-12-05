@@ -104,6 +104,40 @@ test.describe('Dashboard KPIs — OWNER @owner @analytics', () => {
     await page.locator('#chart-tab-revenue').click();
     await expect(page.locator('.page-title')).toBeVisible();
   });
+
+  test('Date filter sits above the 4 KPI cards and today label matches "Hoy - DD Mes YYYY" @owner', async ({ page }) => {
+    const loaded = await gotoLoadedDashboard(page);
+    expect(loaded, 'Dashboard API did not load in time').toBe(true);
+
+    // Exact client format: "Hoy - 08 Abril 2026"
+    await expect(page.locator('#current-date')).toHaveText(/^Hoy - \d{2} [A-Za-zÁÉÍÓÚáéíóúñÑ]+ \d{4}$/);
+
+    // The date filter must be positioned above the KPI stats grid.
+    const selector = page.locator('#date-range-selector');
+    const firstCard = page.locator('.stat-card').first();
+    const selectorBox = await selector.boundingBox();
+    const cardBox = await firstCard.boundingBox();
+    expect(selectorBox, 'date filter must be visible').not.toBeNull();
+    expect(cardBox, 'KPI cards must be visible').not.toBeNull();
+    expect(selectorBox!.y + selectorBox!.height).toBeLessThanOrEqual(cardBox!.y);
+  });
+
+  test('Visitas tab exposes the active-program filter @owner', async ({ page }) => {
+    const loaded = await gotoLoadedDashboard(page);
+    expect(loaded, 'Dashboard API did not load in time').toBe(true);
+
+    await page.locator('#dash-tab-visitas').click();
+    const filter = page.locator('#visit-program-filter');
+    await expect(filter).toBeVisible({ timeout: 5000 });
+    await expect(filter.locator('option').first()).toHaveText(/Todos los programas/);
+
+    // Selecting a specific program (when one exists) keeps the metrics visible.
+    const options = filter.locator('option:not([value=""])');
+    if ((await options.count()) > 0) {
+      await filter.selectOption({ index: 1 });
+      await expect(page.getByText('Visitas totales').first()).toBeVisible({ timeout: 5000 });
+    }
+  });
 });
 
 test.describe('Dashboard API Endpoints @analytics', () => {
@@ -154,5 +188,30 @@ test.describe('Dashboard API Endpoints @analytics', () => {
     expect(body).toHaveProperty('loyalty');
     expect(body).toHaveProperty('referral');
     expect(body).toHaveProperty('non_loyalty');
+  });
+
+  test('Revenue breakdown API returns real referrals and finance segments', async ({ request }) => {
+    const access_token = await loginRole(request, 'owner');
+    const resp = await request.get(`${BASE_API}/api/v1/analytics/revenue-breakdown/?days=30`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+    });
+    expect(resp.status()).toBe(200);
+    const body = await resp.json();
+    expect(body).toHaveProperty('referrals');
+    expect(typeof body.referrals).toBe('number');
+    expect(body).toHaveProperty('segment_new');
+    expect(body).toHaveProperty('segment_recurring');
+    expect(body).toHaveProperty('segment_unknown');
+  });
+
+  test('Visit metrics API accepts a program_id filter', async ({ request }) => {
+    const access_token = await loginRole(request, 'owner');
+    const resp = await request.get(`${BASE_API}/api/v1/analytics/visits/?days=30&program_id=nonexistent`, {
+      headers: { Authorization: `Bearer ${access_token}` },
+    });
+    expect(resp.status()).toBe(200);
+    const body = await resp.json();
+    expect(body).toHaveProperty('program_id');
+    expect(body.program_id).toBe('nonexistent');
   });
 });

@@ -18,7 +18,7 @@ from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
 
-from apps.customers.models import Customer
+from apps.customers.models import Customer, CustomerPass
 from apps.transactions.models import Transaction
 from common.messages import get_message
 from common.permissions import is_manager_or_owner, jwt_auth
@@ -40,7 +40,7 @@ def get_revenue_breakdown(request, days: int = DEFAULT_PERIOD_DAYS):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
     tenant = request.tenant
 
-    cache_key = f"analytics:revenue:{tenant.id}:{days}"
+    cache_key = f"analytics:revenue:v2:{tenant.id}:{days}"
     cached = cache.get(cache_key)
     if cached:
         return cached
@@ -57,7 +57,8 @@ def get_revenue_breakdown(request, days: int = DEFAULT_PERIOD_DAYS):
     ]
     loyalty_rev = txns.filter(transaction_type__in=loyalty_types).aggregate(Sum("amount"))["amount__sum"] or 0
 
-    referral_rev = txns.filter(transaction_type="referral_reward").aggregate(Sum("amount"))["amount__sum"] or 0
+    referral_type = "referral_reward"
+    referral_rev = txns.filter(transaction_type=referral_type).aggregate(Sum("amount"))["amount__sum"] or 0
 
     non_loyalty_types = [
         "coupon_redeemed",
@@ -68,6 +69,33 @@ def get_revenue_breakdown(request, days: int = DEFAULT_PERIOD_DAYS):
 
     total = float(loyalty_rev) + float(referral_rev) + float(non_loyalty_rev)
 
+    # Real referral activity: each referral_reward transaction records one
+    # successful referral (ReferralTrackStrategy).
+    referrals_count = txns.filter(transaction_type=referral_type).count()
+
+    # "Finanzas" revenue segments — mutually exclusive buckets that sum to
+    # `total`: referral rewards first, then unattributed transactions, then by
+    # customer acquisition age (new = first seen within the period).
+    counted_txns = txns.filter(transaction_type__in=loyalty_types + [referral_type] + non_loyalty_types)
+    segment_new = (
+        counted_txns.filter(customer_pass__customer__created_at__gte=start_date)
+        .exclude(transaction_type=referral_type)
+        .aggregate(Sum("amount"))["amount__sum"]
+        or 0
+    )
+    segment_recurring = (
+        counted_txns.filter(customer_pass__customer__created_at__lt=start_date)
+        .exclude(transaction_type=referral_type)
+        .aggregate(Sum("amount"))["amount__sum"]
+        or 0
+    )
+    segment_unknown = (
+        counted_txns.filter(Q(customer_pass__isnull=True) | Q(customer_pass__customer__isnull=True))
+        .exclude(transaction_type=referral_type)
+        .aggregate(Sum("amount"))["amount__sum"]
+        or 0
+    )
+
     result = {
         "period_days": days,
         "total_revenue": total,
@@ -77,6 +105,10 @@ def get_revenue_breakdown(request, days: int = DEFAULT_PERIOD_DAYS):
         "loyalty_pct": (float(loyalty_rev) / total * 100) if total > 0 else 0,
         "referral_pct": (float(referral_rev) / total * 100) if total > 0 else 0,
         "non_loyalty_pct": (float(non_loyalty_rev) / total * 100) if total > 0 else 0,
+        "referrals": referrals_count,
+        "segment_new": float(segment_new),
+        "segment_recurring": float(segment_recurring),
+        "segment_unknown": float(segment_unknown),
     }
     cache.set(cache_key, result, timeout=CACHE_TTL_SECONDS)
     return result
@@ -84,32 +116,33 @@ def get_revenue_breakdown(request, days: int = DEFAULT_PERIOD_DAYS):
 
 # Visit Metrics
 @router.get("/visits/", auth=jwt_auth, summary="Get visit metrics")
-def get_visit_metrics(request, days: int = DEFAULT_PERIOD_DAYS):
-    """Detailed visit metrics for the dashboard. Cached 5min. MANAGER+ only."""
+def get_visit_metrics(request, days: int = DEFAULT_PERIOD_DAYS, program_id: str | None = None):
+    """Detailed visit metrics for the dashboard. Cached 5min. MANAGER+ only.
+
+    When ``program_id`` is set, every metric is scoped to that program's
+    transactions and enrolled customers (dashboard Visitas filter).
+    """
     if not is_manager_or_owner(request):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
     tenant = request.tenant
 
-    cache_key = f"analytics:visits:{tenant.id}:{days}"
+    cache_key = f"analytics:visits:v2:{tenant.id}:{days}:{program_id or 'all'}"
     cached = cache.get(cache_key)
     if cached:
         return cached
 
     start_date = timezone.now() - timedelta(days=days)
 
-    total_visits = Transaction.objects.filter(tenant=tenant, created_at__gte=start_date).count()
+    txns = Transaction.objects.filter(tenant=tenant, created_at__gte=start_date)
+    if program_id:
+        txns = txns.filter(customer_pass__card_id=program_id)
 
-    unique_customers = (
-        Transaction.objects.filter(tenant=tenant, created_at__gte=start_date)
-        .values("customer_pass__customer")
-        .distinct()
-        .count()
-    )
+    total_visits = txns.count()
+
+    unique_customers = txns.values("customer_pass__customer").distinct().count()
 
     new_visitors = (
-        Transaction.objects.filter(
-            tenant=tenant,
-            created_at__gte=start_date,
+        txns.filter(
             customer_pass__customer__created_at__gte=start_date,
         )
         .values("customer_pass__customer")
@@ -118,20 +151,22 @@ def get_visit_metrics(request, days: int = DEFAULT_PERIOD_DAYS):
     )
 
     recurring_visitors = (
-        Transaction.objects.filter(tenant=tenant, created_at__gte=start_date)
-        .values("customer_pass__customer")
-        .annotate(visit_count=Count("id"))
-        .filter(visit_count__gt=1)
-        .count()
+        txns.values("customer_pass__customer").annotate(visit_count=Count("id")).filter(visit_count__gt=1).count()
     )
 
-    total_all_customers = Customer.objects.filter(tenant=tenant).count()
+    if program_id:
+        total_all_customers = (
+            CustomerPass.objects.filter(tenant=tenant, card_id=program_id).values("customer").distinct().count()
+        )
+    else:
+        total_all_customers = Customer.objects.filter(tenant=tenant).count()
     non_returning = total_all_customers - unique_customers
 
     retention_rate = (recurring_visitors / unique_customers * 100) if unique_customers > 0 else 0
 
     result = {
         "period_days": days,
+        "program_id": program_id or "",
         "total_visits": total_visits,
         "unique_customers": unique_customers,
         "new_visitors": new_visitors,
