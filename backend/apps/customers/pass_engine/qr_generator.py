@@ -87,7 +87,10 @@ def verify_qr_token(
 
         return True, serial
 
-    except (ValueError, AttributeError, Exception) as exc:
+    except (ValueError, AttributeError, TypeError) as exc:
+        # Malformed token shapes only: bad timestamp (ValueError), non-string
+        # input (AttributeError), non-ASCII signature compare (TypeError from
+        # hmac.compare_digest). Real bugs must propagate (audit LOW-9).
         logger.warning("QR token verification failed: %s", exc)
         return False, None
 

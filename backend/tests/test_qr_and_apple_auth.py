@@ -6,6 +6,7 @@ token. Apple's authenticationToken must match what the web service accepts.
 """
 
 import json
+from typing import cast
 
 import pytest
 from django.test import RequestFactory
@@ -291,3 +292,41 @@ class TestListUpdatedContract:
             plus_form = tag.replace("Z", "+00:00")
             again2 = client.get(self._url() + "?passesUpdatedSince=" + quote(plus_form, safe=""))
             assert again2.status_code == 204
+
+
+class TestQrTokenMalformedHandling:
+    """Audit LOW-9: verify_qr_token fails closed on malformed tokens but no
+    longer swallows unexpected errors behind a catch-all ``Exception``."""
+
+    def test_non_ascii_signature_fails_closed(self):
+        # hmac.compare_digest raises TypeError on non-ASCII str compares;
+        # that is a malformed token, not a crash.
+        from apps.customers.pass_engine.qr_generator import generate_qr_token, verify_qr_token
+
+        token = generate_qr_token("ABCDEF0123456789", secret="s3cret")
+        tampered = token[:-1] + "\u00f1"
+        assert verify_qr_token(tampered, secret="s3cret") == (False, None)
+
+    def test_garbage_tokens_fail_closed(self):
+        from apps.customers.pass_engine.qr_generator import verify_qr_token
+
+        for token in ("not-a-token", "a:b", "a:b:c:d", "serial:NaN:sig", "serial: 1 :sig", ""):
+            assert verify_qr_token(token, secret="s3cret") == (False, None), token
+        # Non-string inputs are malformed tokens too.
+        for token in (None, 12345, b"serial:1:sig"):
+            assert verify_qr_token(cast(str, token), secret="s3cret") == (False, None), token
+
+    def test_unexpected_errors_propagate(self, monkeypatch):
+        """The old ``except (ValueError, AttributeError, Exception)`` hid real
+        bugs; anything outside the malformed-token set must surface."""
+        import hmac as hmac_mod
+
+        from apps.customers.pass_engine.qr_generator import generate_qr_token, verify_qr_token
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("unexpected failure")
+
+        monkeypatch.setattr(hmac_mod, "compare_digest", boom)
+        token = generate_qr_token("ABCDEF0123456789", secret="s3cret")
+        with pytest.raises(RuntimeError):
+            verify_qr_token(token, secret="s3cret")
