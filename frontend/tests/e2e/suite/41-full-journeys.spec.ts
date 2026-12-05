@@ -584,8 +584,8 @@ test.describe('Full Journey — SuperAdmin @superadmin @full-journey', () => {
     await page.waitForURL('/', { timeout: 15000 });
 
     // Should show impersonation banner
-    await page.getByText('Modo impersonacion activo').waitFor({ state: 'visible', timeout: 15000 });
-    await expect(page.getByText('Modo impersonacion activo')).toBeVisible({ timeout: 15000 });
+    await page.getByText('Modo impersonación activo').waitFor({ state: 'visible', timeout: 15000 });
+    await expect(page.getByText('Modo impersonación activo')).toBeVisible({ timeout: 15000 });
 
     // Should see owner navigation
     await expect(page.locator('nav, aside').getByText(/Resumen|Programas|Clientes/).first())
