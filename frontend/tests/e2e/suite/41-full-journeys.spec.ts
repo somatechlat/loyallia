@@ -149,8 +149,24 @@ test.describe('Full Journey — Owner @owner @full-journey', () => {
 test.describe('Full Journey — Customer @customer @full-journey', () => {
 
   let programId = '';
-  let passId = '';
-  let walletUrls: { apple: string; google: string; status: string } = { apple: '', google: '', status: '' };
+
+  // NOTE: Playwright restarts the worker after a failed test, which
+  // re-evaluates this module and wipes describe-scoped variables (and re-runs
+  // beforeAll with a fresh UNIQUE_PREFIX). Cross-test handoff of passId /
+  // walletUrls is therefore unreliable — every test below enrolls its own
+  // customer against the program created by beforeAll.
+  async function enrollJourneyCustomer(
+    request: APIRequestContext,
+    tag: string,
+  ): Promise<{ id: string; qr_code: string; already_enrolled?: boolean; wallet_urls: { apple: string; google: string; status: string } }> {
+    const email = `e2e-journey-${tag}-${Date.now()}-${Math.floor(Math.random() * 10000)}@loyallia.com`;
+    const resp = await request.post(
+      `${BASE_API}/api/v1/customers/enroll/?card_id=${programId}`,
+      { data: { first_name: 'E2E', last_name: `Journey ${tag}`, email, phone: '+593999000111' } },
+    );
+    expect(resp.status()).toBe(200);
+    return resp.json();
+  }
 
   test.beforeAll(async ({ request }) => {
     const token = await loginRole(request, 'owner');
@@ -215,18 +231,18 @@ test.describe('Full Journey — Customer @customer @full-journey', () => {
     expect(pass.wallet_urls).toBeDefined();
     expect(pass.wallet_urls.apple).toBeTruthy();
     expect(pass.wallet_urls.google).toBeTruthy();
-
-    passId = pass.id;
-    walletUrls = pass.wallet_urls;
+    expect(pass.wallet_urls.status).toBeTruthy();
   });
 
-  test('Customer: View pass page', async ({ page }) => {
-    expect(passId).toBeTruthy();
+  test('Customer: View pass page', async ({ page, request }) => {
+    const pass = await enrollJourneyCustomer(request, 'viewpass');
+    expect(pass.id).toBeTruthy();
 
-    await page.goto(`/pass/${passId}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/pass/${pass.id}`, { waitUntil: 'domcontentloaded' });
 
-    // Should show program name
-    await expect(page.getByText(`${UNIQUE_PREFIX} Customer Journey`)).toBeVisible({ timeout: 15000 });
+    // Should show program name — rendered in both the hero heading and the
+    // member card, so scope to the first match.
+    await expect(page.getByText(`${UNIQUE_PREFIX} Customer Journey`).first()).toBeVisible({ timeout: 15000 });
 
     // Should show member card with QR code
     await expect(page.getByText('Miembro')).toBeVisible({ timeout: 10000 });
@@ -241,13 +257,15 @@ test.describe('Full Journey — Customer @customer @full-journey', () => {
   });
 
   test('Customer: Wallet endpoints respond', async ({ request }) => {
+    const pass = await enrollJourneyCustomer(request, 'wallet');
+    const walletUrls = pass.wallet_urls;
     expect(walletUrls.status).toBeTruthy();
 
     // Wallet status
     const statusResp = await request.get(`${BASE_API}${walletUrls.status}`);
     expect(statusResp.status()).toBe(200);
     const status = await statusResp.json();
-    expect(status.pass_id).toBe(passId);
+    expect(status.pass_id).toBe(pass.id);
 
     // Apple wallet
     const appleResp = await request.get(`${BASE_API}${walletUrls.apple}`);
@@ -556,7 +574,7 @@ test.describe('Full Journey — SuperAdmin @superadmin @full-journey', () => {
     // Open impersonation form
     await page.getByRole('button', { name: 'Acciones' }).click();
     await page.getByLabel('PIN del propietario').fill(testPin);
-    await page.getByLabel('Justificacion').fill('Full journey E2E impersonation test');
+    await page.locator('#impersonation-justification').fill('Full journey E2E impersonation test');
 
     // Confirm dialog
     page.once('dialog', (dialog) => dialog.accept());
