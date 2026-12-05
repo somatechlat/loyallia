@@ -22,10 +22,11 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from django.utils.dateparse import parse_datetime
-
+from apps.cards.models import coerce_int, resolve_usage_limit_per_customer
 from apps.transactions.models import Transaction, TransactionType
 from common.messages import get_message
+
+from .rule_datetime import parse_rule_datetime
 
 if TYPE_CHECKING:
     from apps.redemption.context import RedemptionContext
@@ -81,8 +82,15 @@ class UsageLimitValidator(RuleValidator):
         """Check per-customer and global usage limits."""
         violations: list[RuleViolation] = []
 
-        # Per-customer limit
-        per_customer_limit = rules.get("usage_limit_per_customer")
+        # Per-customer limit: canonical source shared with Card config
+        # validation (``redemption_rules`` first, legacy ``metadata`` keys as
+        # fallback), so the value accepted at save time is the value enforced
+        # here. Invalid config resolves to 0 = deny every use (fail closed).
+        per_customer_limit = resolve_usage_limit_per_customer(
+            rules,
+            context.card.redemption_rules,
+            context.card.metadata,
+        )
         if per_customer_limit is not None:
             redeemed_count = Transaction.objects.filter(
                 customer_pass=context.customer_pass,
@@ -100,14 +108,19 @@ class UsageLimitValidator(RuleValidator):
                     )
                 )
 
-        # Global limit
-        global_limit = rules.get("usage_limit_global")
-        if global_limit is not None:
+        # Global limit (invalid config fails closed: deny every use rather
+        # than silently granting an unlimited global budget).
+        global_limit_raw = rules.get("usage_limit_global")
+        if global_limit_raw is not None:
+            global_limit = coerce_int(global_limit_raw)
+            if global_limit is None or global_limit < 1:
+                logger.warning("Invalid usage_limit_global config: %r", global_limit_raw)
+                global_limit = 0
             global_count = Transaction.objects.filter(
                 customer_pass__card=context.card,
                 transaction_type__in=_REDEEMED_TYPES,
             ).count()
-            if global_count >= int(global_limit):
+            if global_count >= global_limit:
                 violations.append(
                     RuleViolation(
                         rule_code="usage_limit_global",
@@ -127,7 +140,11 @@ class TimeWindowValidator(RuleValidator):
 
     Supports:
     * ``valid_from`` / ``valid_until`` — absolute datetimes
-    * ``allowed_days_of_week`` — list of weekday integers (0=Mon … 6=Sun)
+    * ``allowed_days_of_week`` — list of weekday integers (0=Mon … 6=Sun),
+      i.e. Python's ``datetime.weekday()``. NOTE: this is the OPPOSITE
+      convention from the cashback ``happy_hours[].days`` config
+      (``apps/cards/rewards.py``), which is 0=Sunday … 6=Saturday to match
+      JavaScript's ``Date.getDay()``. Do not copy values between the two.
     * ``allowed_hours`` — dict ``{"start": "HH:MM", "end": "HH:MM"}``
     """
 
@@ -136,11 +153,16 @@ class TimeWindowValidator(RuleValidator):
         violations: list[RuleViolation] = []
         scanned = context.scanned_at
 
-        # Absolute date range
+        # Absolute date range. Naive rule datetimes are localized to the
+        # active timezone by parse_rule_datetime so they always compare safely
+        # against the aware scanned_at (a bare parse_datetime used to leave
+        # them naive and blow up with TypeError on comparison).
         valid_from = rules.get("valid_from")
         if valid_from is not None:
-            dt_from = parse_datetime(str(valid_from)) if isinstance(valid_from, str) else valid_from
-            if dt_from is not None and scanned < dt_from:
+            dt_from = parse_rule_datetime(valid_from)
+            if dt_from is None:
+                logger.warning("Invalid valid_from config: %r", valid_from)
+            elif scanned < dt_from:
                 violations.append(
                     RuleViolation(
                         rule_code="valid_from",
@@ -153,8 +175,10 @@ class TimeWindowValidator(RuleValidator):
 
         valid_until = rules.get("valid_until")
         if valid_until is not None:
-            dt_until = parse_datetime(str(valid_until)) if isinstance(valid_until, str) else valid_until
-            if dt_until is not None and scanned > dt_until:
+            dt_until = parse_rule_datetime(valid_until)
+            if dt_until is None:
+                logger.warning("Invalid valid_until config: %r", valid_until)
+            elif scanned > dt_until:
                 violations.append(
                     RuleViolation(
                         rule_code="valid_until",

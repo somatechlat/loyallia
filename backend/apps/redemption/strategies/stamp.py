@@ -18,6 +18,25 @@ from .base import BaseRedemptionStrategy, PassStateMutation
 logger = logging.getLogger(__name__)
 
 
+def _pending_rewards(customer_pass: "CustomerPass") -> int:
+    """Rewards earned but not yet redeemed on this pass.
+
+    The explicit ``rewards_pending`` counter is authoritative when present;
+    otherwise a legacy ``reward_ready`` flag / ``REWARD_READY`` lifecycle
+    state means exactly one unclaimed reward.
+    """
+    raw = customer_pass.pass_data.get("rewards_pending")
+    if raw is not None:
+        try:
+            return max(int(raw), 0)
+        except (TypeError, ValueError):
+            return 0
+    ready = customer_pass.lifecycle_state == CustomerPass.LifecycleState.REWARD_READY or customer_pass.pass_data.get(
+        "reward_ready", False
+    )
+    return 1 if ready else 0
+
+
 class StampEarnStrategy(BaseRedemptionStrategy):
     """Earn stamps toward a reward on a stamp card.
 
@@ -62,6 +81,16 @@ class StampEarnStrategy(BaseRedemptionStrategy):
             reward_description = get_message("TRANSACTION_REWARD_READY", reward=reward_label)
             updates["reward_ready"] = True
             updates["lifecycle_state"] = CustomerPass.LifecycleState.REWARD_READY
+            # A single scan can cross the threshold more than once (quantity
+            # bundles): bank every earned reward and keep only the remainder
+            # as the new stamp balance. One reward used to be the hard cap
+            # regardless of how many thresholds were crossed.
+            rewards_earned = new_stamps // stamps_required
+            pending = _pending_rewards(locked_pass) + rewards_earned
+            if pending > 1 or "rewards_pending" in locked_pass.pass_data:
+                # The counter is only written once more than one reward is at
+                # stake so legacy single-reward passes keep their pass shape.
+                updates["rewards_pending"] = pending
             new_stamps = new_stamps % stamps_required
         else:
             reward_description = get_message(
@@ -112,7 +141,12 @@ class StampRedeemStrategy(BaseRedemptionStrategy):
         return violations
 
     def _compute_mutation(self, locked_pass: "CustomerPass", context: RedemptionContext) -> PassStateMutation:
-        """Compute the reward consumption and state reset."""
+        """Compute the reward consumption and state reset.
+
+        Consumes exactly one earned reward. When more rewards are pending
+        (multi-threshold earns) the pass stays ``REWARD_READY`` until the
+        last one is redeemed.
+        """
         if not self._is_reward_ready(locked_pass):
             return PassStateMutation(
                 is_valid=False,
@@ -120,13 +154,21 @@ class StampRedeemStrategy(BaseRedemptionStrategy):
             )
 
         reward_description = get_message("TRANSACTION_REWARD_REDEEMED")
+        pending = max(_pending_rewards(locked_pass), 1)
+        remaining = pending - 1
         updates = {
-            "reward_ready": False,
-            "lifecycle_state": CustomerPass.LifecycleState.ACTIVE,
+            "reward_ready": remaining > 0,
+            "lifecycle_state": (
+                CustomerPass.LifecycleState.REWARD_READY if remaining > 0 else CustomerPass.LifecycleState.ACTIVE
+            ),
             # Visible field so the pass.json diff is non-empty on redeem even
             # though stamp_count is intentionally left untouched.
             "last_message": reward_description,
         }
+        if "rewards_pending" in locked_pass.pass_data:
+            # Only tracked passes keep the counter (legacy pass shape and its
+            # field_keys contract stay untouched).
+            updates["rewards_pending"] = remaining
 
         return PassStateMutation(
             is_valid=True,
