@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { analyticsApi, notificationsApi, programsApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme';
-import { useI18n } from '@/lib/i18n';
+import { useI18n, type SupportedLocale } from '@/lib/i18n';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import InfoTooltip from '@/components/ui/InfoTooltip';
 import { GananciaTab, VisitasTab, type DashboardTab, type CampaignStats, type ProgramOption, type RevenueBreakdown } from '@/components/dashboard/DashboardTabs';
@@ -44,11 +44,12 @@ function resolveDays(range: DateRange): number {
   return 30; // fallback for 'custom'
 }
 
-/** Today's date as "08 Abril 2026" (A.2 — matches the reference platform). */
-function formatTodayLabel(): string {
+/** Today's date as "08 Abril 2026" / "08 April 2026" (A.2 — matches the reference platform). */
+function formatTodayLabel(locale: SupportedLocale): string {
   const now = new Date();
   const day = String(now.getDate()).padStart(2, '0');
-  const month = now.toLocaleDateString('es-EC', { month: 'long' });
+  // Locale-aware month name: Spanish labels use es-EC, English falls back to en-US.
+  const month = now.toLocaleDateString(locale === 'en' ? 'en-US' : 'es-EC', { month: 'long' });
   return `${day} ${month.charAt(0).toUpperCase()}${month.slice(1)} ${now.getFullYear()}`;
 }
 
@@ -89,7 +90,7 @@ const STAT_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>>
 export default function DashboardPage() {
   const { user } = useAuth();
   const { theme } = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const isDark = theme === 'dark';
   const gridColor = isDark ? 'rgba(255,255,255,0.06)' : '#f1f3f7';
   const tickColor = isDark ? '#6b7280' : '#9ca3af';
@@ -283,7 +284,7 @@ export default function DashboardPage() {
           <p className="page-subtitle">{t('dashboard.subtitle')}</p>
           {/* A.2: today's date at the top so the user sees it on entry */}
           <p className="text-sm text-surface-500 dark:text-surface-400 mt-1" id="current-date">
-            {t('dashboard.todayDate', { date: formatTodayLabel() })}
+            {t('dashboard.todayDate', { date: formatTodayLabel(locale) })}
           </p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">

@@ -22,6 +22,7 @@ const DYNAMIC_KEY_FAMILIES: Record<string, string[]> = {
     'wallet.studio.cashback.expiryAtIssue',
     'wallet.studio.cashback.expiryType',
     'wallet.studio.cashback.expiryDays',
+    'wallet.studio.cashback.expiryDaysAfterIssue',
   ],
   'programs.cardTypes.*': [
     'programs.cardTypes.stamp',
@@ -142,6 +143,65 @@ describe('i18n dynamic key families', () => {
         .filter(([k, v]) => k.startsWith('wallet.studio.') && (v === k || v === ''))
         .map(([k]) => k);
       expect(leaked).toEqual([]);
+    });
+  }
+});
+
+/* ── Locale parity (MEDIUM-1) ─────────────────────────────────────────── */
+
+/**
+ * Flatten a locale file into its leaf paths. The files mix flat dotted keys
+ * ("a.b.c": "...") and nested objects ({ a: { b: { c: "..." } } }); both are
+ * valid for `getNestedValue`, so parity is checked on the resolved paths.
+ */
+function leafPaths(obj: Record<string, unknown>, prefix = '', out = new Set<string>()): Set<string> {
+  for (const [key, value] of Object.entries(obj)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      leafPaths(value as Record<string, unknown>, path, out);
+    } else {
+      out.add(path);
+    }
+  }
+  return out;
+}
+
+describe('i18n locale parity', () => {
+  const esPaths = leafPaths(es as Record<string, unknown>);
+  const enPaths = leafPaths(en as Record<string, unknown>);
+
+  it('en has every es leaf key', () => {
+    const missing = [...esPaths].filter((k) => !enPaths.has(k)).sort();
+    expect(missing, `missing in en: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('es has every en leaf key', () => {
+    const missing = [...enPaths].filter((k) => !esPaths.has(k)).sort();
+    expect(missing, `missing in es: ${missing.join(', ')}`).toEqual([]);
+  });
+});
+
+/* ── Password policy copy (MEDIUM-2) ──────────────────────────────────── */
+
+/**
+ * Password minimum-length copy must interpolate `{min}` (fed from
+ * `PASSWORD_MIN_LENGTH`) so the UI can never advertise a stale minimum
+ * (it previously hard-coded 12 in some strings and 8 in others while the
+ * enforced policy is 12 everywhere).
+ */
+describe('i18n password minimum copy', () => {
+  const MIN_LENGTH_KEYS = [
+    'auth.resetPassword.newPasswordPlaceholder',
+    'dashboard.profile.newPasswordPlaceholder',
+    'superadmin.tenants.detail.newPasswordPlaceholder',
+  ];
+
+  for (const [lang, dict] of locales) {
+    it(`${lang} interpolates {min} in password minimum copy`, () => {
+      for (const key of MIN_LENGTH_KEYS) {
+        expect(typeof dict[key], `missing in ${lang}: ${key}`).toBe('string');
+        expect(dict[key], `${lang}:${key} must interpolate {min}`).toContain('{min}');
+      }
     });
   }
 });
