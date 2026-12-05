@@ -6,9 +6,11 @@ top buyers, demographics, and program-type analysis.
 Performance notes:
   - All endpoints use aggregate SQL queries (no Python iteration over rows).
   - Analytics endpoints are cached in Redis (5-minute TTL, tenant-scoped keys).
-  - Cache is invalidated on transaction creation via cache.delete_pattern().
+  - The caches are read-through with that TTL: nothing invalidates them on
+    transaction creation, so a write is reflected within at most 5 minutes.
 """
 
+import uuid
 from datetime import date, timedelta
 
 from django.core.cache import cache
@@ -30,6 +32,19 @@ CACHE_TTL_SECONDS = 300
 DEFAULT_PERIOD_DAYS = 30
 DEFAULT_TOP_BUYERS_LIMIT = 15
 NOTIFY_TOP_BUYERS_COUNT = 15
+
+
+def _is_valid_program_id(program_id: str) -> bool:
+    """True when program_id can match a Card.id (UUID column).
+
+    Anything else is a client-side id we cannot filter by: the endpoint must
+    answer with empty scoped metrics, not a database error.
+    """
+    try:
+        uuid.UUID(program_id)
+    except ValueError:
+        return False
+    return True
 
 
 # Revenue Breakdown
@@ -135,11 +150,23 @@ def get_visit_metrics(request, days: int = DEFAULT_PERIOD_DAYS, program_id: str 
 
     txns = Transaction.objects.filter(tenant=tenant, created_at__gte=start_date)
     if program_id:
-        txns = txns.filter(customer_pass__card_id=program_id)
+        if _is_valid_program_id(program_id):
+            txns = txns.filter(customer_pass__card_id=program_id)
+        else:
+            # Malformed program id: no program can match, so the scoped
+            # metrics are empty (and the id is echoed) instead of a 500.
+            txns = txns.none()
 
     total_visits = txns.count()
 
-    unique_customers = txns.values("customer_pass__customer").distinct().count()
+    # Visits with no registered customer behind them (orphan transaction or a
+    # pass whose customer was deleted). They are visits, but never customers.
+    unregistered_visits = txns.filter(Q(customer_pass=None) | Q(customer_pass__customer=None)).count()
+
+    # Aggregates count DISTINCT non-NULL customers; a
+    # .values("customer_pass__customer").distinct().count() would count the
+    # NULL group as one extra "customer" (off-by-one).
+    unique_customers = txns.aggregate(n=Count("customer_pass__customer", distinct=True))["n"] or 0
 
     new_visitors = (
         txns.filter(
@@ -151,15 +178,25 @@ def get_visit_metrics(request, days: int = DEFAULT_PERIOD_DAYS, program_id: str 
     )
 
     recurring_visitors = (
-        txns.values("customer_pass__customer").annotate(visit_count=Count("id")).filter(visit_count__gt=1).count()
+        txns.exclude(customer_pass__customer=None)
+        .values("customer_pass__customer")
+        .annotate(visit_count=Count("id"))
+        .filter(visit_count__gt=1)
+        .count()
     )
 
-    if program_id:
+    if not program_id:
+        total_all_customers = Customer.objects.filter(tenant=tenant).count()
+    elif _is_valid_program_id(program_id):
         total_all_customers = (
-            CustomerPass.objects.filter(tenant=tenant, card_id=program_id).values("customer").distinct().count()
+            CustomerPass.objects.filter(tenant=tenant, card_id=program_id)
+            .exclude(customer=None)
+            .values("customer")
+            .distinct()
+            .count()
         )
     else:
-        total_all_customers = Customer.objects.filter(tenant=tenant).count()
+        total_all_customers = 0
     non_returning = total_all_customers - unique_customers
 
     retention_rate = (recurring_visitors / unique_customers * 100) if unique_customers > 0 else 0
@@ -172,7 +209,7 @@ def get_visit_metrics(request, days: int = DEFAULT_PERIOD_DAYS, program_id: str 
         "new_visitors": new_visitors,
         "recurring_visitors": recurring_visitors,
         "non_returning": non_returning,
-        "unregistered_visits": 0,
+        "unregistered_visits": unregistered_visits,
         "retention_rate": round(retention_rate, 1),
     }
     cache.set(cache_key, result, timeout=CACHE_TTL_SECONDS)
@@ -241,26 +278,27 @@ def notify_top_buyers(request):
         .order_by("-period_spent")[:NOTIFY_TOP_BUYERS_COUNT]
     )
 
-    from apps.notifications.models import Notification, NotificationType
+    from apps.notifications.models import NotificationType
+    from apps.notifications.service import NotificationService
 
-    # PERF-F6: bulk_create instead of N individual INSERT statements
-    notifications_to_create = [
-        Notification(
-            tenant=tenant,
-            customer=customer,
-            notification_type=NotificationType.SPECIAL_OFFER,
-            channel="push",
-            title="¡Gracias por tu preferencia!",
-            message="Eres uno de nuestros mejores clientes. Te tenemos una sorpresa especial.",
-        )
-        for customer in top
-    ]
-    Notification.objects.bulk_create(notifications_to_create)
+    customers = list(top)
+
+    # Real dispatch (audit MEDIUM-6): send_bulk_notifications creates the
+    # Notification row AND pushes it through the configured push channel for
+    # every customer. The reported count is what was actually dispatched —
+    # the endpoint used to claim "enviada" while only writing rows.
+    sent_count = NotificationService.send_bulk_notifications(
+        customers=customers,
+        title="¡Gracias por tu preferencia!",
+        message="Eres uno de nuestros mejores clientes. Te tenemos una sorpresa especial.",
+        notification_type=NotificationType.SPECIAL_OFFER,
+        tenant=tenant,
+    )
 
     return {
         "success": True,
-        "message": f"Notificación enviada a {len(notifications_to_create)} clientes top.",
-        "count": len(notifications_to_create),
+        "message": f"Notificación enviada a {sent_count} clientes top.",
+        "count": sent_count,
     }
 
 
