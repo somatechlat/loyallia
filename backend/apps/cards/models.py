@@ -261,10 +261,31 @@ class Card(TimestampedModel):
         if not isinstance(min_purchase, int | float | Decimal) or min_purchase < 0:
             raise ValueError("minimum_purchase must be non-negative decimal")
 
-        expiry_days = self.credit_expiry_days or self.get_metadata_field(
-            "credit_expiry_days", 365
-        )
-        if not isinstance(expiry_days, int) or expiry_days < 1:
+        # Credit expiry (CBK-01): rows may carry an explicit 'credit_expiry_mode'
+        # ('unlimited' | 'defined_period' | 'defined_at_issue') next to
+        # 'credit_expiry_days'. 'unlimited' persists days as 0 and
+        # 'defined_at_issue' keeps days meaning "days after issuance". Legacy
+        # rows have no mode and map: days 0 => unlimited, days > 0 => defined_period.
+        expiry_days = self.get_metadata_field("credit_expiry_days")
+        if expiry_days is None:
+            expiry_days = (
+                365 if self.credit_expiry_days is None else self.credit_expiry_days
+            )
+        mode = self.get_metadata_field("credit_expiry_mode")
+        if mode is None:
+            mode = "unlimited" if expiry_days == 0 else "defined_period"
+        elif mode not in ("unlimited", "defined_period", "defined_at_issue"):
+            raise ValueError(
+                "credit_expiry_mode must be 'unlimited', 'defined_period'"
+                " or 'defined_at_issue'"
+            )
+        if mode == "unlimited":
+            meta_days = self.get_metadata_field("credit_expiry_days", 0)
+            if not isinstance(meta_days, int) or meta_days != 0:
+                raise ValueError(
+                    "credit_expiry_days must be 0 when credit_expiry_mode is 'unlimited'"
+                )
+        elif not isinstance(expiry_days, int) or expiry_days < 1:
             raise ValueError("credit_expiry_days must be positive integer")
 
     def validate_coupon_config(self) -> None:

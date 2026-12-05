@@ -76,6 +76,92 @@ class CardModelTest(TestCase):
         with self.assertRaises(ValueError):
             card.validate_cashback_config()
 
+    def test_validate_cashback_config_unlimited_mode(self):
+        t = make_tenant()
+        card = make_card(
+            t,
+            card_type=CardType.CASHBACK,
+            metadata={
+                "cashback_percentage": 5,
+                "minimum_purchase": 0,
+                "credit_expiry_days": 0,
+                "credit_expiry_mode": "unlimited",
+            },
+        )
+        card.validate_cashback_config()  # Should not raise
+
+    def test_validate_cashback_config_defined_at_issue_mode(self):
+        t = make_tenant()
+        card = make_card(
+            t,
+            card_type=CardType.CASHBACK,
+            metadata={
+                "cashback_percentage": 5,
+                "minimum_purchase": 0,
+                "credit_expiry_days": 30,
+                "credit_expiry_mode": "defined_at_issue",
+            },
+        )
+        card.validate_cashback_config()  # Should not raise
+
+    def test_validate_cashback_config_invalid_mode(self):
+        t = make_tenant()
+        card = make_card(
+            t,
+            card_type=CardType.CASHBACK,
+            metadata={
+                "cashback_percentage": 5,
+                "minimum_purchase": 0,
+                "credit_expiry_days": 30,
+                "credit_expiry_mode": "bogus",
+            },
+        )
+        with self.assertRaises(ValueError):
+            card.validate_cashback_config()
+
+    def test_validate_cashback_config_unlimited_requires_zero_days(self):
+        t = make_tenant()
+        card = make_card(
+            t,
+            card_type=CardType.CASHBACK,
+            metadata={
+                "cashback_percentage": 5,
+                "minimum_purchase": 0,
+                "credit_expiry_days": 30,
+                "credit_expiry_mode": "unlimited",
+            },
+        )
+        with self.assertRaises(ValueError):
+            card.validate_cashback_config()
+
+    def test_validate_cashback_config_defined_period_requires_positive_days(self):
+        t = make_tenant()
+        card = make_card(
+            t,
+            card_type=CardType.CASHBACK,
+            metadata={
+                "cashback_percentage": 5,
+                "minimum_purchase": 0,
+                "credit_expiry_days": 0,
+                "credit_expiry_mode": "defined_period",
+            },
+        )
+        with self.assertRaises(ValueError):
+            card.validate_cashback_config()
+
+    def test_validate_cashback_config_legacy_zero_days_is_unlimited(self):
+        t = make_tenant()
+        card = make_card(
+            t,
+            card_type=CardType.CASHBACK,
+            metadata={
+                "cashback_percentage": 5,
+                "minimum_purchase": 0,
+                "credit_expiry_days": 0,
+            },
+        )
+        card.validate_cashback_config()  # Should not raise (0 days = unlimited)
+
     def test_validate_coupon_config_valid(self):
         t = make_tenant()
         card = make_card(t, card_type=CardType.COUPON)

@@ -10,6 +10,8 @@ import React from 'react';
 import { useI18n } from '@/lib/i18n';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { CARD_TYPE_LABEL_KEYS } from '@/components/programs/constants';
+import { formatCardDisplayName } from '@/lib/card-display-name';
 import { LockedFeature } from './LockedFeature';
 import { LimitReached } from './LimitReached';
 
@@ -18,6 +20,8 @@ export interface SaveTemplateModalProps {
   onClose: () => void;
   onSave: (name: string, description: string) => void;
   defaultName?: string;
+  /** Card type used for the "Card Type — Custom Name" display convention (CPN-05). */
+  cardType?: string;
 }
 
 /* ── Inline icons ────────────────────────────────────────────────── */
@@ -43,12 +47,14 @@ function SaveIcon({ className }: { className?: string }) {
 
 /* ── Component ───────────────────────────────────────────────────── */
 
-export function SaveTemplateModal({ isOpen, onClose, onSave, defaultName = '' }: SaveTemplateModalProps) {
+export function SaveTemplateModal({ isOpen, onClose, onSave, defaultName = '', cardType }: SaveTemplateModalProps) {
   const { t } = useI18n();
   const planFeatures = usePlanFeatures();
   const [name, setName] = React.useState(defaultName);
   const [description, setDescription] = React.useState('');
   const dialogRef = React.useRef<HTMLDivElement>(null);
+  // CPN-05: display-only naming convention — the saved name stays as typed.
+  const typeLabel = cardType ? t(CARD_TYPE_LABEL_KEYS[cardType]?.labelKey ?? '') : '';
 
   useFocusTrap({
     isOpen,
@@ -141,6 +147,11 @@ export function SaveTemplateModal({ isOpen, onClose, onSave, defaultName = '' }:
               data-testid="template-name-input"
               autoFocus
             />
+            {typeLabel ? (
+              <p className="text-xs text-neutral-500 mt-1.5" data-testid="template-display-name">
+                {formatCardDisplayName(cardType ?? '', name, typeLabel)}
+              </p>
+            ) : null}
           </div>
 
           <div>

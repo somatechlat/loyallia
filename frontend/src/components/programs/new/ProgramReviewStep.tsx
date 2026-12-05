@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { CardTypeIcon, BARCODE_TYPE_LABEL_KEYS, CARD_TYPE_LABEL_KEYS } from '@/components/programs/constants';
+import { formatCardDisplayName } from '@/lib/card-display-name';
 import WalletCardPreview from '@/components/programs/WalletCardPreview';
 import { APPLE_FIELD_GROUPS } from '@/components/programs/constants';
 import type { WalletPassStudioState } from '@/components/wallet/types/unified-state';
@@ -35,6 +36,7 @@ const META_LABEL_KEYS: Record<string, string> = {
   cashback_percentage: 'programs.metaLabels.cashbackPercentage',
   minimum_purchase: 'programs.metaLabels.minimumPurchase',
   credit_expiry_days: 'programs.metaLabels.creditExpiryDays',
+  credit_expiry_mode: 'programs.metaLabels.creditExpiryMode',
   // Discount
   tiers: 'programs.metaLabels.tiers',
   // Gift
@@ -52,6 +54,15 @@ const META_LABEL_KEYS: Record<string, string> = {
   // Multipass
   bundle_size: 'programs.metaLabels.bundleSize',
   bundle_price: 'programs.metaLabels.bundlePrice',
+};
+
+/** Translation keys for enum-like metadata values (explicit keys — never built dynamically). */
+const META_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
+  credit_expiry_mode: {
+    unlimited: 'programs.cashbackConfig.creditExpiryUnlimited',
+    defined_period: 'programs.cashbackConfig.creditExpiryDefined',
+    defined_at_issue: 'programs.cashbackConfig.creditExpiryAtIssue',
+  },
 };
 
 /**
@@ -166,6 +177,7 @@ export default function ProgramReviewStep({
   const googleRowCount = walletDesign ? walletDesign.fields.filter(f => f.showOnGoogle).length : 0;
 
   const barcodeLabel = t(BARCODE_TYPE_LABEL_KEYS[form.barcode_type]?.labelKey ?? 'programs.barcodeTypes.qrCode');
+  const typeLabel = t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? 'stamp']?.labelKey ?? '');
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
@@ -174,11 +186,12 @@ export default function ProgramReviewStep({
         <div className="space-y-3">
           <div className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
             <span className="text-sm text-surface-500">{t('common.type')}</span>
-            <span className="text-sm font-semibold"><CardTypeIcon icon={selectedType?.icon || 'stamp'} className="w-4 h-4 inline-block mr-1" /> {t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? 'stamp']?.labelKey ?? '')}</span>
+            <span className="text-sm font-semibold"><CardTypeIcon icon={selectedType?.icon || 'stamp'} className="w-4 h-4 inline-block mr-1" /> {typeLabel}</span>
           </div>
           <div className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
             <span className="text-sm text-surface-500">{t('common.name')}</span>
-            <span className="text-sm font-semibold">{form.name}</span>
+            {/* CPN-05 naming convention is display-only — form.name stays as typed. */}
+            <span className="text-sm font-semibold">{formatCardDisplayName(selectedType?.value ?? 'stamp', form.name, typeLabel)}</span>
           </div>
           <div className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
             <span className="text-sm text-surface-500">{t('programs.review.code')}</span>
@@ -206,22 +219,27 @@ export default function ProgramReviewStep({
               <span className="text-sm font-medium text-right max-w-[60%]">{form.description}</span>
             </div>
           )}
-          {Object.entries(meta).map(([key, value]) => (
-            <div key={key} className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
-              <span className="text-sm text-surface-500">{META_LABEL_KEYS[key] ? t(META_LABEL_KEYS[key]) : key.replace(/_/g, ' ')}</span>
-              <span className="text-sm font-medium">
-                {value === null || value === undefined
-                  ? '—'
-                  : typeof value === 'object'
-                    ? Array.isArray(value)
-                      ? t('programs.review.itemsCount', { count: value.length })
-                      : Object.entries(value as Record<string, unknown>)
-                          .map(([k, v]) => `${k}: ${v}`)
-                          .join(', ')
-                    : String(value)}
-              </span>
-            </div>
-          ))}
+          {Object.entries(meta).map(([key, value]) => {
+            const valueLabelKey = META_VALUE_LABEL_KEYS[key]?.[String(value)];
+            return (
+              <div key={key} className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
+                <span className="text-sm text-surface-500">{META_LABEL_KEYS[key] ? t(META_LABEL_KEYS[key]) : key.replace(/_/g, ' ')}</span>
+                <span className="text-sm font-medium">
+                  {value === null || value === undefined
+                    ? '—'
+                    : valueLabelKey
+                      ? t(valueLabelKey)
+                      : typeof value === 'object'
+                        ? Array.isArray(value)
+                          ? t('programs.review.itemsCount', { count: value.length })
+                          : Object.entries(value as Record<string, unknown>)
+                              .map(([k, v]) => `${k}: ${v}`)
+                              .join(', ')
+                        : String(value)}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {/* Wallet Design Summary */}

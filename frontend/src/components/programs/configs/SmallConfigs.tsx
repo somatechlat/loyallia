@@ -8,14 +8,43 @@
 import React, { useCallback } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { NumberInput } from '@/components/ui/NumberInput';
+import {
+  creditExpiryMeta,
+  resolveCreditExpiryMode,
+  CREDIT_EXPIRY_DEFAULT_DAYS,
+  type CreditExpiryMode,
+} from '@/lib/credit-expiry';
 import type { ConfigProps } from './types';
 
 const setMetaHelper = (k: string, v: unknown) => (prev: Record<string, unknown>) => ({ ...prev, [k]: v });
+
+/** Credit-expiry options (CBK-01) — explicit label keys, never built dynamically. */
+const CREDIT_EXPIRY_OPTIONS: ReadonlyArray<{ value: CreditExpiryMode; labelKey: string }> = [
+  { value: 'unlimited', labelKey: 'programs.cashbackConfig.creditExpiryUnlimited' },
+  { value: 'defined_period', labelKey: 'programs.cashbackConfig.creditExpiryDefined' },
+  { value: 'defined_at_issue', labelKey: 'programs.cashbackConfig.creditExpiryAtIssue' },
+];
 
 /** Cashback card configuration. */
 export const CashbackConfig = React.memo(function CashbackConfig({ meta, setMeta }: ConfigProps) {
   const { t } = useI18n();
   const set = useCallback((k: string, v: unknown) => setMeta(setMetaHelper(k, v)), [setMeta]);
+  // Legacy rows store only credit_expiry_days: 0 => 'unlimited', > 0 => 'defined_period'.
+  const expiryMode = resolveCreditExpiryMode(meta.credit_expiry_days, meta.credit_expiry_mode);
+  const expiryDays = typeof meta.credit_expiry_days === 'number'
+    ? meta.credit_expiry_days
+    : CREDIT_EXPIRY_DEFAULT_DAYS;
+  // Persist mode + days together: 'unlimited' forces days to 0; 'defined_at_issue'
+  // keeps days meaning "days after issuance"; a defined mode never persists < 1 day.
+  const setExpiryMode = useCallback((mode: CreditExpiryMode) => {
+    setMeta(prev => ({
+      ...prev,
+      ...creditExpiryMeta(
+        mode,
+        typeof prev.credit_expiry_days === 'number' ? prev.credit_expiry_days : undefined
+      ),
+    }));
+  }, [setMeta]);
   return (
     <div className="space-y-4">
       <div>
@@ -29,9 +58,34 @@ export const CashbackConfig = React.memo(function CashbackConfig({ meta, setMeta
           onValueChange={v => set('minimum_purchase', v ?? 0)} />
       </div>
       <div>
-        <label className="label">{t('programs.cashbackConfig.creditExpiryDays')}</label>
-        <NumberInput integer min={1} className="input" value={meta.credit_expiry_days as number ?? 365}
-          onValueChange={v => set('credit_expiry_days', v ?? 365)} />
+        <label className="label">{t('programs.cashbackConfig.creditExpiry')}</label>
+        <div className="space-y-2">
+          {CREDIT_EXPIRY_OPTIONS.map(opt => (
+            <label key={opt.value} className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
+              expiryMode === opt.value
+                ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
+                : 'border-surface-200 dark:border-surface-700'
+            }`}>
+              <input type="radio" name="credit_expiry_mode" value={opt.value}
+                checked={expiryMode === opt.value}
+                onChange={() => setExpiryMode(opt.value)} className="accent-brand-500"
+                data-testid={`credit-expiry-mode-${opt.value}`} />
+              <span className="text-sm text-surface-900 dark:text-white font-medium">{t(opt.labelKey)}</span>
+            </label>
+          ))}
+        </div>
+        {expiryMode !== 'unlimited' && (
+          <div className="mt-3">
+            <label className="label">
+              {expiryMode === 'defined_at_issue'
+                ? t('programs.cashbackConfig.creditExpiryDaysAfterIssue')
+                : t('programs.cashbackConfig.creditExpiryDays')}
+            </label>
+            <NumberInput integer min={1} className="input" value={expiryDays}
+              onValueChange={v => set('credit_expiry_days', v ?? CREDIT_EXPIRY_DEFAULT_DAYS)}
+              data-testid="credit-expiry-days-input" />
+          </div>
+        )}
       </div>
     </div>
   );
