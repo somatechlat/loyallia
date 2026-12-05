@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { useI18n } from '@/lib/i18n';
+import { PassRewards } from '@/components/pass/PassRewards';
+import type { RewardsPayload } from '@/lib/cashback-rewards';
 
 interface PassData {
   pass_id: string;
@@ -16,6 +18,8 @@ interface PassData {
   strip_image_url: string;
   qr_code: string;
   member_name: string;
+  /** CBK-02/03/04 rewards block; empty/absent when the program has none. */
+  rewards?: RewardsPayload | null;
   wallet_urls: {
     apple: string;
     google: string;
@@ -160,6 +164,9 @@ export default function PassPage() {
               </div>
             </div>
           </div>
+
+          {/* Rewards — CBK-02/03/04 (points lifetime, happy hours, tiers) */}
+          <PassRewards rewards={pass.rewards} />
 
           {/* Wallet Buttons */}
           <div className="space-y-2.5">

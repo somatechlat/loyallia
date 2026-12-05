@@ -239,6 +239,81 @@ class CardModelTest(TestCase):
             make_card(t, name="Unique Card")
 
 
+class CashbackRewardsConfigTest(TestCase):
+    """Wire-up tests: Card.validate_cashback_config delegates to apps.cards.rewards.
+
+    The rule coverage itself lives in tests/models/test_rewards.py; these
+    tests prove the model and the save() path enforce it.
+    """
+
+    @staticmethod
+    def _cashback_card(tenant, extra):
+        metadata = {"cashback_percentage": 5, "minimum_purchase": 0, "credit_expiry_days": 365}
+        metadata.update(extra)
+        return make_card(tenant, card_type=CardType.CASHBACK, metadata=metadata)
+
+    def test_valid_rewards_config_passes(self):
+        t = make_tenant()
+        card = self._cashback_card(
+            t,
+            {
+                "points_lifetime_mode": "permanent",
+                "happy_hours": [{"days": [1, 2, 3], "start": "18:00", "end": "20:00", "multiplier": 2, "label": "2x"}],
+                "cashback_tiers": [
+                    {"name": f"Tier {i}", "threshold": i * 100, "multiplier": 1 + i * 0.25} for i in range(4)
+                ],
+            },
+        )
+        card.validate_cashback_config()  # Should not raise
+
+    def test_invalid_points_lifetime_is_rejected(self):
+        t = make_tenant()
+        card = self._cashback_card(t, {"points_lifetime_mode": "limited", "points_lifetime_value": 30})
+        with self.assertRaises(ValueError):
+            card.validate_cashback_config()
+
+    def test_invalid_happy_hours_are_rejected(self):
+        t = make_tenant()
+        card = self._cashback_card(
+            t,
+            {
+                "happy_hours": [
+                    {"days": [1], "start": "18:00", "end": "20:00", "multiplier": 2},
+                    {"days": [1], "start": "19:00", "end": "21:00", "multiplier": 3},
+                ]
+            },
+        )
+        with self.assertRaises(ValueError):
+            card.validate_cashback_config()
+
+    def test_non_monotonic_tiers_are_rejected(self):
+        t = make_tenant()
+        card = self._cashback_card(
+            t,
+            {
+                "cashback_tiers": [
+                    {"name": "Bronce", "threshold": 0, "multiplier": 1},
+                    {"name": "Plata", "threshold": 500, "multiplier": 1.5},
+                    {"name": "Oro", "threshold": 400, "multiplier": 2},
+                    {"name": "Platino", "threshold": 900, "multiplier": 3},
+                ]
+            },
+        )
+        with self.assertRaises(ValueError):
+            card.validate_cashback_config()
+
+    def test_save_enforces_rewards_config(self):
+        t = make_tenant()
+        card = self._cashback_card(t, {"points_lifetime_mode": "bogus"})
+        with self.assertRaises(ValueError):
+            card.save()
+
+    def test_legacy_metadata_without_rewards_keys_still_validates(self):
+        t = make_tenant()
+        card = make_card(t, card_type=CardType.CASHBACK)
+        card.validate_cashback_config()  # Should not raise
+
+
 # Customer Model Tests
 
 

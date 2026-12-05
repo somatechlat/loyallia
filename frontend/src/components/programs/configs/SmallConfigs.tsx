@@ -15,6 +15,7 @@ import {
   type CreditExpiryMode,
 } from '@/lib/credit-expiry';
 import type { ConfigProps } from './types';
+import { CashbackRewardsConfig } from './CashbackRewardsConfig';
 
 const setMetaHelper = (k: string, v: unknown) => (prev: Record<string, unknown>) => ({ ...prev, [k]: v });
 
@@ -87,6 +88,9 @@ export const CashbackConfig = React.memo(function CashbackConfig({ meta, setMeta
           </div>
         )}
       </div>
+
+      {/* CBK-02 / CBK-03 / CBK-04: points lifetime, happy hours and tier ladder. */}
+      <CashbackRewardsConfig meta={meta} setMeta={setMeta} />
     </div>
   );
 });
