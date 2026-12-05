@@ -587,6 +587,7 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
           onClose={() => setIsSaveTemplateModalOpen(false)}
           onSave={handleConfirmSaveTemplate}
           defaultName={displayState.name}
+          cardType={displayState.cardType}
         />
 
         {/* Design Score detail panel */}

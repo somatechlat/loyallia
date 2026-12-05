@@ -25,6 +25,7 @@ import FormBuilder, { type FormField } from '@/components/programs/FormBuilder';
 import StepBar from '@/components/programs/new/StepBar';
 import ProgramReviewStep from '@/components/programs/new/ProgramReviewStep';
 import { programWizardStep0Schema, programWizardStep2Schema } from '@/lib/validations';
+import { normalizeCreditExpiryMeta } from '@/lib/credit-expiry';
 import type { ZodError } from 'zod';
 
 /** Convert a WalletPassStudioState into the flat preview shape WalletPreviewContent expects. */
@@ -270,6 +271,9 @@ export default function NewProgramPage() {
         ...legacyImages,
         metadata: {
           ...meta,
+          // CBK-01: persist the explicit credit-expiry mode next to the legacy
+          // days field (legacy rows without a mode keep working via days mapping).
+          ...(form.card_type === 'cashback' ? normalizeCreditExpiryMeta(meta) : {}),
           // R9a: always persist form_fields (defaults when the user accepted them).
           form_fields: ensurePersistedFormFields(meta, t),
           ...walletMetadata,
