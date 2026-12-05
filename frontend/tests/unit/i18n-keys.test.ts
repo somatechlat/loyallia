@@ -93,6 +93,37 @@ const DYNAMIC_KEY_FAMILIES: Record<string, string[]> = {
     'wallet.studio.summary.customized',
     'wallet.studio.summary.platform',
   ],
+  // CashbackRewardsConfig + cashback-rewards.ts build these keys dynamically
+  // (`DISPLAY_PREFIX + \`pointsLifetime.${unit}\``, `ERRORS_PREFIX + error.key`).
+  'programs.cashbackRewards.pointsLifetime.*': [
+    'programs.cashbackRewards.pointsLifetime.permanent',
+    'programs.cashbackRewards.pointsLifetime.days',
+    'programs.cashbackRewards.pointsLifetime.months',
+    'programs.cashbackRewards.pointsLifetime.years',
+    'programs.cashbackRewards.happyHour.active',
+    'programs.cashbackRewards.tier.multiplier',
+  ],
+  'programs.cashbackRewards.errors.*': [
+    'programs.cashbackRewards.errors.pointsLifetime.valueRequired',
+    'programs.cashbackRewards.errors.pointsLifetime.unitRequired',
+    'programs.cashbackRewards.errors.happyHours.daysRequired',
+    'programs.cashbackRewards.errors.happyHours.daysUnique',
+    'programs.cashbackRewards.errors.happyHours.daysRange',
+    'programs.cashbackRewards.errors.happyHours.timeFormat',
+    'programs.cashbackRewards.errors.happyHours.timeOrder',
+    'programs.cashbackRewards.errors.happyHours.multiplierRange',
+    'programs.cashbackRewards.errors.happyHours.labelTooLong',
+    'programs.cashbackRewards.errors.happyHours.tooMany',
+    'programs.cashbackRewards.errors.happyHours.overlap',
+    'programs.cashbackRewards.errors.tiers.count',
+    'programs.cashbackRewards.errors.tiers.nameRequired',
+    'programs.cashbackRewards.errors.tiers.nameTooLong',
+    'programs.cashbackRewards.errors.tiers.nameUnique',
+    'programs.cashbackRewards.errors.tiers.thresholdInvalid',
+    'programs.cashbackRewards.errors.tiers.thresholdOrder',
+    'programs.cashbackRewards.errors.tiers.multiplierRange',
+    'programs.cashbackRewards.errors.tiers.benefitsTooLong',
+  ],
 };
 
 describe('i18n dynamic key families', () => {

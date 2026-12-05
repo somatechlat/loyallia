@@ -269,6 +269,13 @@ class Card(TimestampedModel):
         elif not isinstance(expiry_days, int) or expiry_days < 1:
             raise ValueError("credit_expiry_days must be positive integer")
 
+        # CBK-02/03/04: points lifetime, happy hours and the cashback tier
+        # ladder live in the same metadata block. Kept in apps/cards/rewards.py
+        # so the rules are unit-testable without a model instance.
+        from apps.cards.rewards import validate_rewards_config
+
+        validate_rewards_config(self.metadata)
+
     def validate_coupon_config(self) -> None:
         """Validate coupon card configuration."""
         discount_type = self.get_metadata_field("discount_type")

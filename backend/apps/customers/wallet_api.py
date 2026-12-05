@@ -18,6 +18,7 @@ from django.http import HttpResponse
 from ninja import Router, Schema
 from ninja.errors import HttpError
 
+from apps.cards.rewards import build_rewards_payload
 from common.messages import get_message
 from common.permissions import jwt_auth
 from common.platform_config import get_platform_config
@@ -316,6 +317,10 @@ class PublicPassOut(Schema):
     qr_code: str
     member_name: str
     wallet_urls: dict
+    # Rewards display block (CBK-02/03/04): merchant config + accumulated
+    # spend. Empty when the program has no rewards configured. Rendering and
+    # progress maths stay on the client — see apps/cards/rewards.py.
+    rewards: dict = {}
 
 
 @router.get(
@@ -362,6 +367,10 @@ def get_public_pass(request, pass_id: str):
         strip_image_url=card.strip_image_url or "",
         qr_code=customer_pass.qr_code,
         member_name=f"{customer.first_name} {customer.last_name}".strip(),
+        # Tier progress is measured against the customer's accumulated spend
+        # at the business (Customer.total_spent), which every redemption keeps
+        # up to date. Per-program spend tracking belongs to the accrual epic.
+        rewards=build_rewards_payload(card.metadata, accumulated_spend=customer.total_spent),
         wallet_urls={
             "apple": f"/api/v1/wallet/apple/{pass_id}/" if apple_available else "",
             "google": f"/api/v1/wallet/google/{pass_id}/" if google_available else "",
