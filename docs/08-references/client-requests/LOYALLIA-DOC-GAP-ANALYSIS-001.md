@@ -301,11 +301,11 @@ parent_document: "N/A"
 | Stamps at issuance | ✅ `stampsAtIssue` | Present |
 | Daily stamp limit | ✅ `dailyStampLimit` | Present |
 | Birthday stamps | ✅ `birthdayStamps` | Present |
-| Program name (public + internal) | ⚠️ Only `name` field exists | **GAP** — No separate internal name field |
+| Program name (public + internal) | ✅ `name` + `internal_name` (merchant-only, never shown to customers) | Closed 2026-12-05 |
 | Card name (visible on card) | ⚠️ Only program name | **PARTIAL** — No separate "card display name" |
-| Activate / Draft / Disable | ⚠️ Publish/suspend exists but no "save as draft" from config | **GAP** — Draft save should be available from configuration |
+| Activate / Draft / Disable | ✅ Publish/suspend + "Guardar como borrador" from the wizard config step | Closed 2026-12-05 |
 
-**Verdict:** ~70% implemented. Missing QR/barcode selector, info tooltips, internal name, and draft save from config step.
+**Verdict (updated 2026-12-05):** ~70% implemented. Missing QR/barcode selector and info tooltips. Internal name and draft save from config step were added 2026-12-05 (rows above).
 
 **Gap Size:** MEDIUM
 
@@ -407,9 +407,9 @@ parent_document: "N/A"
 | Image upload with specs | ❌ Image upload in config section, not design | **GAP** — Should be in Design section, needs dimension specs |
 | Expiry: Unlimited | ✅ `couponExpiry: 'unlimited'` | Present |
 | Expiry: Date range | ✅ `couponStartDate` / `couponEndDate` | Present |
-| Date validation (end >= start) | ⚠️ Not validated in frontend | **GAP** — Needs validation |
+| Date validation (end >= start) | ✅ Inline field errors + wizard step gate (`lib/coupon-dates.ts`) mirrored in `Card.validate_coupon_config` (end >= start, no new/changed date in the past) | Closed 2026-12-05 |
 
-**Verdict:** ~60% implemented. Missing: special promotion as clear 3rd option, decimals, help texts, QR/barcode selector, image in design section.
+**Verdict (updated 2026-12-05):** ~60% implemented. Missing: special promotion as clear 3rd option, decimals, help texts, QR/barcode selector, image in design section. Date validation closed 2026-12-05 (row above).
 
 **Gap Size:** MEDIUM
 

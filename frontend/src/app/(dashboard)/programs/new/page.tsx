@@ -27,6 +27,7 @@ import StepBar from '@/components/programs/new/StepBar';
 import ProgramReviewStep from '@/components/programs/new/ProgramReviewStep';
 import LocationPlanNotice from '@/components/locations/LocationPlanNotice';
 import { programDraftSaveSchema, programWizardStep0Schema, programWizardStep2Schema } from '@/lib/validations';
+import { couponDateIssues } from '@/lib/coupon-dates';
 import type { ZodError } from 'zod';
 
 /** Convert a WalletPassStudioState into the flat preview shape WalletPreviewContent expects. */
@@ -217,6 +218,9 @@ export default function NewProgramPage() {
         programWizardStep0Schema.parse({ card_type: form.card_type });
       } else if (targetStep === 2) {
         programWizardStep2Schema.parse(form);
+        // Coupon date fields carry their own inline errors (gap §12); block
+        // the step while any of them is invalid.
+        if (couponDateIssues(meta).length > 0) return false;
       }
       return true;
     } catch (err) {
@@ -239,7 +243,7 @@ export default function NewProgramPage() {
     if (step === 1) return true;
     if (step === 2) {
       const result = programWizardStep2Schema.safeParse(form);
-      return result.success;
+      return result.success && couponDateIssues(meta).length === 0;
     }
     return true;
   };

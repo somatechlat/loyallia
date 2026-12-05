@@ -2969,6 +2969,7 @@
   "programs.couponConfig.discountType": "Discount type",
   "programs.couponConfig.discountTypeTooltip": "Choose how the coupon discount is calculated.",
   "programs.couponConfig.endDateBeforeStart": "End date must be after the start date.",
+  "programs.couponConfig.dateInPast": "The date cannot be in the past.",
   "programs.couponConfig.expiryReminder": "Expiry reminder",
   "programs.couponConfig.expiryReminderTooltip": "Send a reminder before the coupon expires.",
   "programs.couponConfig.fixedAmount": "Fixed amount",

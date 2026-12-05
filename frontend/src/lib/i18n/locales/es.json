@@ -2638,6 +2638,7 @@
   "programs.couponConfig.discountType": "Tipo de descuento",
   "programs.couponConfig.discountTypeTooltip": "Elige cómo se calcula el descuento del cupón.",
   "programs.couponConfig.endDateBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
+  "programs.couponConfig.dateInPast": "La fecha no puede estar en el pasado.",
   "programs.couponConfig.expiryReminder": "Recordatorio de vencimiento",
   "programs.couponConfig.expiryReminderTooltip": "Envía un recordatorio antes de que venza el cupón.",
   "programs.couponConfig.fixedAmount": "Monto fijo",
