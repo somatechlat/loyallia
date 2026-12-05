@@ -73,6 +73,12 @@ _MESSAGES_EN: dict[str, str] = {
 }
 
 _MESSAGES_FR: dict[str, str] = {
+    "TRANSACTION_MEMBERSHIP_VALIDATED": "Adhésion validée avec succès.",
+    "TRANSACTION_CORPORATE_VALIDATED": "Accès professionnel validé.",
+    "TRANSACTION_MULTIPASS_USED": "Utilisations restantes : {remaining}.",
+    "TRANSACTION_REFERRAL_RECORDED": "Parrainage enregistré. Total : {count}.",
+    "TRANSACTION_DISCOUNT_PROGRESS": "Achats cumulés : {total}. Niveau : {tier}.",
+    "TRANSACTION_DISCOUNT_TIER_UPGRADED": "Nouveau niveau ! {tier} ({discount}%).",
     "REDEMPTION_COOLDOWN_ACTIVE": "You must wait {cooldown_hours} hour(s) between redemptions. Remaining time: {remaining_minutes} minute(s).",
     "REDEMPTION_DAY_NOT_ALLOWED": "This benefit cannot be redeemed today ({day}).",
     "REDEMPTION_EXPIRED": "This benefit has expired. Valid until {valid_until}.",
@@ -100,6 +106,12 @@ _MESSAGES_FR: dict[str, str] = {
 }
 
 _MESSAGES_DE: dict[str, str] = {
+    "TRANSACTION_MEMBERSHIP_VALIDATED": "Mitgliedschaft erfolgreich bestätigt.",
+    "TRANSACTION_CORPORATE_VALIDATED": "Firmenzugang bestätigt.",
+    "TRANSACTION_MULTIPASS_USED": "Verbleibende Nutzungen: {remaining}.",
+    "TRANSACTION_REFERRAL_RECORDED": "Empfehlung erfasst. Gesamt: {count}.",
+    "TRANSACTION_DISCOUNT_PROGRESS": "Kumulierter Einkauf: {total}. Stufe: {tier}.",
+    "TRANSACTION_DISCOUNT_TIER_UPGRADED": "Neue Stufe! {tier} ({discount}%).",
     "REDEMPTION_COOLDOWN_ACTIVE": "You must wait {cooldown_hours} hour(s) between redemptions. Remaining time: {remaining_minutes} minute(s).",
     "REDEMPTION_DAY_NOT_ALLOWED": "This benefit cannot be redeemed today ({day}).",
     "REDEMPTION_EXPIRED": "This benefit has expired. Valid until {valid_until}.",

@@ -48,6 +48,46 @@ def test_all_get_message_codes_exist_in_catalog():
     assert not missing, f"get_message() codes missing from the catalog: {missing}"
 
 
+def _merged_catalogs() -> dict[str, dict[str, str]]:
+    """Merged runtime catalogs exactly as get_message() sees them."""
+    from common.messages import _MESSAGES_DE, _MESSAGES_EN, _MESSAGES_ES, _MESSAGES_FR
+
+    return {"es": _MESSAGES_ES, "en": _MESSAGES_EN, "fr": _MESSAGES_FR, "de": _MESSAGES_DE}
+
+
+def test_every_language_has_every_key():
+    """Parity guard (audit LOW-6): a key added to ES but not to EN/FR/DE
+    silently falls back to Spanish for those users. All four catalogs must
+    carry the same keys (FR/DE may share English text where a module seeds
+    them from EN, but never be absent)."""
+    catalogs = _merged_catalogs()
+    es = set(catalogs["es"])
+    assert es, "ES catalog is empty"
+    for lang in ("en", "fr", "de"):
+        missing = sorted(es - set(catalogs[lang]))
+        extra = sorted(set(catalogs[lang]) - es)
+        assert not missing, f"{lang} catalog is missing keys: {missing}"
+        assert not extra, f"{lang} catalog has keys absent from ES: {extra}"
+
+
+_PLACEHOLDER = re.compile(r"\{(\w+)\}")
+
+
+def test_placeholders_match_across_languages():
+    """A translation must use the same {placeholder} set as the ES original:
+    a dropped or renamed token breaks str.format() interpolation at runtime
+    (or silently drops data)."""
+    catalogs = _merged_catalogs()
+    problems: list[str] = []
+    for code, es_text in catalogs["es"].items():
+        expected = set(_PLACEHOLDER.findall(es_text))
+        for lang in ("en", "fr", "de"):
+            got = set(_PLACEHOLDER.findall(catalogs[lang][code]))
+            if got != expected:
+                problems.append(f"{code} ({lang}): expected {sorted(expected)}, got {sorted(got)}")
+    assert not problems, "placeholder mismatches across languages:\n" + "\n".join(problems)
+
+
 @pytest.mark.parametrize("lang", ["es", "en", "fr", "de"])
 def test_password_min_length_12_message_exists(lang):
     assert "12" in get_message("AUTH_PASSWORD_MIN_LENGTH_12", lang=lang)
