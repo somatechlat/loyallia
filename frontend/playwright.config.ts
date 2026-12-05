@@ -104,8 +104,11 @@ export default defineConfig({
       use: { storageState: '.auth/owner.json' },
     },
     {
+      // Suite 20 (plan rate limits) self-authenticates per role and is
+      // partitioned across settings-billing / superadmin / security by its
+      // describe tags (@settings / @superadmin / @security).
       name: 'settings-billing',
-      testMatch: /suite\/09-.*\.spec\.ts/,
+      testMatch: /suite\/(09|20)-.*\.spec\.ts/,
       dependencies: ['setup'],
       grep: /@settings/,
       use: { storageState: '.auth/owner.json' },
@@ -119,7 +122,7 @@ export default defineConfig({
     },
     {
       name: 'superadmin',
-      testMatch: /suite\/(11|26|27|28|29|30|31)-.*\.spec\.ts/,
+      testMatch: /suite\/(11|20|26|27|28|29|30|31)-.*\.spec\.ts/,
       dependencies: ['setup'],
       grep: /@superadmin/,
       use: { storageState: '.auth/superadmin.json' },
@@ -139,21 +142,21 @@ export default defineConfig({
     },
     {
       name: 'designer',
-      testMatch: /suite\/(24|33|34|35|36|42|43|45|46|47|48|49)-.*\.spec\.ts/,
+      testMatch: /suite\/(24|33|34|35|36|42|43|45|46|47|48|49|50|51|52)-.*\.spec\.ts/,
       dependencies: ['setup'],
       grep: /@designer|@designerV|@designerWorkbench|@preview|@studio|@cardConfig|@advanced|@corrections|@cardCreation/,
       use: { storageState: '.auth/owner.json' },
     },
     {
       name: 'security',
-      testMatch: /suite\/16-.*\.spec\.ts/,
+      testMatch: /suite\/(16|20)-.*\.spec\.ts/,
       dependencies: ['setup'],
       grep: /@security/,
       use: { storageState: '.auth/owner.json' },
     },
     {
       name: 'whatsapp',
-      testMatch: /suite\/(17|18|31)-.*\.spec\.ts/,
+      testMatch: /suite\/(17|18|31|39)-.*\.spec\.ts/,
       dependencies: ['setup'],
       grep: /@whatsapp/,
       use: { storageState: '.auth/owner.json' },
@@ -166,10 +169,11 @@ export default defineConfig({
       use: { storageState: '.auth/owner.json' },
     },
     {
+      // Suite 32 self-contained: no test carries an @billing tag (they are
+      // tagged @owner @settings), so a grep filter here silently ran nothing.
       name: 'billing',
       testMatch: /suite\/32-.*\.spec\.ts/,
       dependencies: ['setup'],
-      grep: /@billing/,
       use: { storageState: '.auth/owner.json' },
     },
     // --- New comprehensive suites (37–41) ---
@@ -202,6 +206,24 @@ export default defineConfig({
       testMatch: /suite\/41-.*\.spec\.ts/,
       dependencies: ['setup'],
       grep: /@full-journey/,
+      use: { storageState: '.auth/owner.json' },
+    },
+    // --- Role/navigation and visual-capture suites ---
+    {
+      // Suite 25 — owner full-menu page-load smoke. Untagged per-test role
+      // sweep, so it runs whole under the owner session.
+      name: 'owner',
+      testMatch: /suite\/25-.*\.spec\.ts/,
+      dependencies: ['setup'],
+      use: { storageState: '.auth/owner.json' },
+    },
+    {
+      // Suite 44 — visual audit screenshots of every card type. No role tags,
+      // so it needs a project without a grep filter (it used to run only
+      // inside `full`).
+      name: 'visual-audit',
+      testMatch: /suite\/44-.*\.spec\.ts/,
+      dependencies: ['setup'],
       use: { storageState: '.auth/owner.json' },
     },
     // --- Full suite ---
