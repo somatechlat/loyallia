@@ -494,17 +494,26 @@ class Subscription(TimestampedModel):
 
         Trial plan = generous finite limits (C4/H4 fix) during trial period.
         Paid plans = from SubscriptionPlan model, even during trial.
+
+        Raises:
+            ValueError: if ``resource`` is not a known plan resource. The
+                previous silent 0 made "unknown resource" indistinguishable
+                from "not allowed" (audit MEDIUM-3).
         """
         plan = self.subscription_plan
+        known_resources = set(TRIAL_LIMITS) | (set(plan.limits) if plan else set())
+        if resource not in known_resources:
+            raise ValueError(f"Unknown plan resource: {resource!r}")
+
         is_trial_plan = (plan.slug == "trial") if plan else (self.plan == "trial")
 
         if self.status == SubscriptionStatus.TRIALING and self.is_trial_active and is_trial_plan:
-            return TRIAL_LIMITS.get(resource, 0)
+            return TRIAL_LIMITS[resource]
 
         if not plan:
             return 0  # No plan = no access
 
-        return plan.limits.get(resource, 0)
+        return plan.limits[resource]
 
     def has_feature(self, feature: str) -> bool:
         """Check if current plan includes a feature."""

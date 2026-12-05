@@ -13,7 +13,7 @@ from ninja.errors import HttpError
 
 from common.messages import get_message
 from common.permissions import is_owner, jwt_auth
-from common.plan_enforcement import check_plan_limit
+from common.plan_enforcement import plan_limit_guard
 
 logger = logging.getLogger(__name__)
 
@@ -87,25 +87,28 @@ def export_tenant_data(request):
     if not is_owner(request):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
 
-    check_plan_limit(request.tenant, "exports_month", write=True)
-
     from apps.tenants.data_export_service import generate_tenant_export
 
-    buf = generate_tenant_export(request.tenant)
+    # Limit check + the export audit record (the row the quota counts) are
+    # atomic under the Subscription row lock (plan_limit_guard). The ZIP build
+    # runs inside the guard: exports are rare admin operations and serializing
+    # them per tenant is the cost of an exact quota.
+    with plan_limit_guard(request.tenant, "exports_month"):
+        buf = generate_tenant_export(request.tenant)
 
-    try:
-        from apps.audit.models import AuditAction
-        from apps.audit.service import log_action
+        try:
+            from apps.audit.models import AuditAction
+            from apps.audit.service import log_action
 
-        log_action(
-            request=request,
-            action=AuditAction.EXPORT,
-            resource_type="tenant_data",
-            resource_id=str(request.tenant.id),
-            details={"type": "full_data_export", "format": "zip"},
-        )
-    except Exception as e:
-        logger.warning("Failed to log data export audit: %s", e, exc_info=True)
+            log_action(
+                request=request,
+                action=AuditAction.EXPORT,
+                resource_type="tenant_data",
+                resource_id=str(request.tenant.id),
+                details={"type": "full_data_export", "format": "zip"},
+            )
+        except Exception as e:
+            logger.warning("Failed to log data export audit: %s", e, exc_info=True)
 
     date_str = timezone.now().strftime("%Y-%m-%d")
     response = HttpResponse(buf.getvalue(), content_type="application/zip")

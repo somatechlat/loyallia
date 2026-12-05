@@ -14,7 +14,7 @@ from apps.audit.service import log_data_export
 from apps.customers.models import Customer
 from common.messages import get_message
 from common.permissions import is_owner, jwt_auth
-from common.plan_enforcement import check_feature_access, check_plan_limit
+from common.plan_enforcement import check_feature_access, plan_limit_guard
 from common.request import require_tenant
 
 logger = logging.getLogger(__name__)
@@ -41,16 +41,18 @@ def export_customers(request):
 
     tenant = require_tenant(request)
     check_feature_access(tenant, "data_export")
-    check_plan_limit(tenant, "exports_month", write=True)
 
     customers = Customer.objects.filter(tenant=tenant).order_by("created_at")
 
-    # LOPDP Forensic Audit Log
-    log_data_export(
-        request=request,
-        resource_type="customer_database",
-        record_count=customers.count(),
-    )
+    # Limit check + the export audit record (the row the quota counts) are
+    # atomic under the Subscription row lock (plan_limit_guard).
+    with plan_limit_guard(tenant, "exports_month"):
+        # LOPDP Forensic Audit Log
+        log_data_export(
+            request=request,
+            resource_type="customer_database",
+            record_count=customers.count(),
+        )
 
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = 'attachment; filename="clientes_loyallia.csv"'

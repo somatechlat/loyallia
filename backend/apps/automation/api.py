@@ -21,7 +21,7 @@ from common.messages import get_message
 from common.permissions import is_manager_or_owner, jwt_auth, require_role
 from common.plan_enforcement import (
     check_feature_access,
-    check_plan_limit,
+    plan_limit_guard,
     require_active_subscription,
 )
 from common.shortcuts import get_object_or_404
@@ -132,38 +132,41 @@ def list_automations(request, active_only: bool = False):
 @require_role("OWNER")
 def create_automation(request, data: CreateAutomationSchema):
     """Create a new automation. OWNER only."""
-    check_plan_limit(request.tenant, "automations", write=True)
-    check_feature_access(request.tenant, "automation")
+    # Limit check + automation creation are atomic under the Subscription row
+    # lock (plan_limit_guard). The feature gate and validations stay inside the
+    # guard so the existing error precedence (limit first) is preserved.
+    with plan_limit_guard(request.tenant, "automations"):
+        check_feature_access(request.tenant, "automation")
 
-    # Validate trigger and action
-    if data.trigger not in [choice[0] for choice in AutomationTrigger.choices]:
-        raise HttpError(400, get_message("AUTOMATION_INVALID_TRIGGER", trigger=data.trigger))
+        # Validate trigger and action
+        if data.trigger not in [choice[0] for choice in AutomationTrigger.choices]:
+            raise HttpError(400, get_message("AUTOMATION_INVALID_TRIGGER", trigger=data.trigger))
 
-    if data.action not in [choice[0] for choice in AutomationAction.choices]:
-        raise HttpError(400, get_message("AUTOMATION_INVALID_ACTION", action=data.action))
+        if data.action not in [choice[0] for choice in AutomationAction.choices]:
+            raise HttpError(400, get_message("AUTOMATION_INVALID_ACTION", action=data.action))
 
-    # Create automation
-    automation = Automation.objects.create(
-        tenant=request.tenant,
-        name=data.name,
-        description=data.description,
-        trigger=data.trigger,
-        trigger_config=data.trigger_config,
-        action=data.action,
-        action_config=data.action_config,
-        schedule_config=data.schedule_config,
-        max_executions_per_day=data.max_executions_per_day,
-        cooldown_hours=data.cooldown_hours,
-    )
+        # Create automation
+        automation = Automation.objects.create(
+            tenant=request.tenant,
+            name=data.name,
+            description=data.description,
+            trigger=data.trigger,
+            trigger_config=data.trigger_config,
+            action=data.action,
+            action_config=data.action_config,
+            schedule_config=data.schedule_config,
+            max_executions_per_day=data.max_executions_per_day,
+            cooldown_hours=data.cooldown_hours,
+        )
 
-    # Set target programs
-    if data.target_program_ids:
-        programs = Card.objects.filter(id__in=data.target_program_ids, tenant=request.tenant)
-        automation.target_programs.set(programs)
+        # Set target programs
+        if data.target_program_ids:
+            programs = Card.objects.filter(id__in=data.target_program_ids, tenant=request.tenant)
+            automation.target_programs.set(programs)
 
-    # Set target segments
-    automation.target_segments = data.target_segments
-    automation.save()
+        # Set target segments
+        automation.target_segments = data.target_segments
+        automation.save()
 
     try:
         from apps.audit.models import AuditAction, AuditStatus
