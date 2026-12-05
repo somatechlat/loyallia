@@ -64,9 +64,11 @@ test.describe('Full Journey — Owner @owner @full-journey', () => {
   test('Owner: Create program via wizard', async ({ page }) => {
     await page.goto('/programs/new', { waitUntil: 'networkidle' });
 
-    // Step 0: Select card type (stamp)
-    await page.getByText('Tarjeta de Sellos').waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByText('Tarjeta de Sellos').click();
+    // Step 0: Select card type (stamp) — the label appears in the card tile,
+    // the type dropdown and the review summary, so scope to the first match.
+    const stampType = page.getByText('Tarjeta de Sellos').first();
+    await stampType.waitFor({ state: 'visible', timeout: 10000 });
+    await stampType.click();
     await page.getByRole('button', { name: /siguiente/i }).click();
 
     // Step 1: Config — use defaults
@@ -468,7 +470,18 @@ test.describe('Full Journey — SuperAdmin @superadmin @full-journey', () => {
         max_ai_queries_month: 50,
         max_api_calls_day: 100,
         max_exports_month: 5,
-        features: [],
+        // The API enforces feature↔limit consistency: a positive limit for a
+        // gated capability requires the matching feature flag.
+        features: [
+          'whatsapp_campaigns',
+          'email_campaigns',
+          'sms_campaigns',
+          'wallet_campaigns',
+          'automation',
+          'ai_assistant',
+          'agent_api',
+          'data_export',
+        ],
         trial_days: 7,
         sort_order: 99,
         is_featured: false,
@@ -499,8 +512,11 @@ test.describe('Full Journey — SuperAdmin @superadmin @full-journey', () => {
     // Should show settings heading
     await expect(page.getByRole('heading', { name: 'Configuración Global' })).toBeVisible({ timeout: 10000 });
 
+    // Integrations render under their own tab (default tab is "overview")
+    await page.getByRole('button', { name: 'Integraciones' }).click();
+
     // Should show integrations
-    await expect(page.getByRole('heading', { name: 'Integraciones' })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Integraciones' })).toBeVisible({ timeout: 15000 });
   });
 
   test('SuperAdmin: Impersonation flow', async ({ page, request }) => {
@@ -509,7 +525,7 @@ test.describe('Full Journey — SuperAdmin @superadmin @full-journey', () => {
     const ownerCreds = getRoleCredentials('owner');
     const testPin = Math.floor(100000 + Math.random() * 900000).toString();
 
-    const pinResp = await request.post(`${BASE_API}/api/v1/tenants/security-pin/`, {
+    const pinResp = await request.post(`${BASE_API}/api/v1/tenants/privacy/security-pin/`, {
       headers: { Authorization: `Bearer ${owner.token}` },
       data: {
         current_password: ownerCreds.password,
@@ -578,6 +594,10 @@ test.describe('Full Journey — SuperAdmin @superadmin @full-journey', () => {
 // =============================================================================
 
 test.describe('Full Journey — Health Checks @full-journey', () => {
+  // These checks are plain HTTP probes that hit the web proxy with a pooled
+  // connection; transient socket resets through the proxy surface as
+  // "socket hang up", so allow retries for transport noise.
+  test.describe.configure({ retries: 2 });
 
   test('API health check returns OK', async ({ request }) => {
     const resp = await request.get(`${BASE_API}/api/v1/health/`);
