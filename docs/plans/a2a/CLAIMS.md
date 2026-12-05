@@ -15,3 +15,4 @@
 | backend/** (dead code removal: wallet_ai_designs_month quota + WalletAIDesignLog, common/management/commands/{validate_env,validate_runtime_environment}.py; ruff format+lint; pyright fixes) | opencode-ses_db8d8693 | task-backend-deadcode-style-types | 2026-12-05T17:04:48Z | ACTIVE |
 
 - 2026-12-05 | agent: opencode-main | scope: scripts/ (root-level cleanup) | status: ACTIVE | note: removed unreferenced one-off generators + orphaned root artifacts
+| frontend/** (reset-password pre-hydration token preservation + suite 40 determinism + dead export sweep) | opencode-ses_db8d8693 | task-40-password-recovery | 2026-12-05T17:42:40Z | DONE |

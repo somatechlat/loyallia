@@ -8,7 +8,7 @@
  * `./icons/shapes`.
  */
 
-import { motifArt, MOTIF_META, type MotifArtwork } from './icons/motifs';
+import { motifArt } from './icons/motifs';
 import {
   STAMP_SHAPE_PATHS,
   STAMP_SHAPE_IDS,
@@ -435,10 +435,6 @@ export function getStampShapes(): Array<{ id: StampShapeId; path: string }> {
   return STAMP_SHAPE_IDS.map((id) => ({ id, path: STAMP_SHAPE_PATHS[id] }));
 }
 
-export function getStampMotifGroups(): StampMotifGroup[] {
-  return ['food', 'retail', 'services', 'loyalty'];
-}
-
 export function getStampIconsByGroup(group: StampMotifGroup): IconDefinition[] {
   return STAMP_MOTIF_ICONS.filter((icon) => icon.group === group && !icon.outline);
 }
@@ -446,14 +442,3 @@ export function getStampIconsByGroup(group: StampMotifGroup): IconDefinition[] {
 export function getBadgeIcons(): IconDefinition[] {
   return getIconsByCategory('badge');
 }
-
-export function getMotifArt(id: string): MotifArtwork {
-  return motifArt(id);
-}
-
-export function getMotifMeta(id: string) {
-  return MOTIF_META[id];
-}
-
-export { STAMP_SHAPE_PATHS, STAMP_SHAPE_IDS };
-export type { StampShapeId, MotifArtwork };

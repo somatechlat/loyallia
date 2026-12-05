@@ -16,10 +16,28 @@
  * All strings use real i18n keys from es.json.
  * Tests are idempotent: no persistent state changes.
  */
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { getE2EBaseURL, getRoleCredentials } from '../helpers/e2e-safety';
 
 const BASE_API = getE2EBaseURL();
+
+/**
+ * Wait until the page is interactive: React has hydrated and the form controls
+ * carry their React event handlers. Interacting before hydration triggers a
+ * native form GET submit, which loses the typed values (they never reach React
+ * state) and can drop uid/token from the query string on the reset page.
+ */
+async function waitForHydration(page: Page, readySelector: string): Promise<void> {
+  await page.waitForLoadState('networkidle');
+  await page.waitForFunction(
+    (selector) => {
+      const el = document.querySelector(selector);
+      return !!el && Object.keys(el).some((key) => key.startsWith('__reactProps'));
+    },
+    readySelector,
+    { timeout: 15000 },
+  );
+}
 
 // =============================================================================
 // FORGOT PASSWORD PAGE
@@ -129,6 +147,7 @@ test.describe('Password Recovery — Forgot Password UI @password-recovery', () 
     const ownerCreds = getRoleCredentials('owner');
 
     await page.goto('/forgot-password', { waitUntil: 'domcontentloaded' });
+    await waitForHydration(page, '#reset-email');
 
     await page.locator('#reset-email').fill(ownerCreds.email);
 
@@ -145,8 +164,9 @@ test.describe('Password Recovery — Forgot Password UI @password-recovery', () 
     await expect(page.getByText('Correo enviado')).toBeVisible({ timeout: 10000 });
 
     // Should show description with the email
+    // (real i18n: auth.forgotPassword.sentDescription — "Si {email} está registrado, ...")
     await expect(
-      page.getByText(/estás registrado, recibirás un enlace/).first(),
+      page.getByText(`Si ${ownerCreds.email} está registrado, recibirás un enlace para restablecer tu contraseña.`),
     ).toBeVisible({ timeout: 5000 });
 
     // Should show spam note
@@ -225,6 +245,7 @@ test.describe('Password Recovery — Reset Password Page @password-recovery', ()
     await page.goto('/reset-password?uid=invalid&token=invalid', { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('#new-pw')).toBeVisible({ timeout: 10000 });
+    await waitForHydration(page, '#new-pw');
 
     // Fill with short password (< 6 chars)
     await page.locator('#new-pw').fill('12345');
@@ -243,6 +264,7 @@ test.describe('Password Recovery — Reset Password Page @password-recovery', ()
     await page.goto('/reset-password?uid=invalid&token=invalid', { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('#new-pw')).toBeVisible({ timeout: 10000 });
+    await waitForHydration(page, '#new-pw');
 
     // Fill with mismatched passwords
     await page.locator('#new-pw').fill('password123');
@@ -261,6 +283,7 @@ test.describe('Password Recovery — Reset Password Page @password-recovery', ()
     await page.goto('/reset-password?uid=invalid&token=invalid', { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('#new-pw')).toBeVisible({ timeout: 10000 });
+    await waitForHydration(page, '#new-pw');
 
     // Fill valid passwords
     await page.locator('#new-pw').fill('NewPassword123!');

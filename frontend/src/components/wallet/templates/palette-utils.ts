@@ -41,10 +41,6 @@ export function accentFromPalette(paletteKey: CardTypeKey): string {
   return getCardPalette(paletteKey).accent;
 }
 
-export function baseFromPalette(paletteKey: CardTypeKey): string {
-  return getCardPalette(paletteKey).base;
-}
-
 /* ── Field factory ─────────────────────────────────────────────────── */
 
 export interface FieldSpec {
