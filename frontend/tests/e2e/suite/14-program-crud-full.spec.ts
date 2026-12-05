@@ -130,18 +130,27 @@ test.describe('Program CRUD - Full Lifecycle @owner @programs', () => {
   test('3. View program details - verify wallet card preview shows all images', async ({ page }) => {
     await gotoPrograms(page);
 
-    // Find a program detail link — exclude /programs/new
-    const allLinks = page.locator('a[href*="/programs/"]');
-    const linkCount = await allLinks.count();
+    // Find a program detail link — exclude /programs/new.
+    // The program list renders client-side after its fetch resolves, so poll
+    // instead of counting once (counting early reads an empty list).
     let detailLink = null;
-    for (let i = 0; i < linkCount; i++) {
-      const href = await allLinks.nth(i).getAttribute('href');
-      if (href && /\/programs\/[a-f0-9-]+/i.test(href) && !href.includes('/new') && !href.includes('/enroll')) {
-        detailLink = allLinks.nth(i);
-        break;
-      }
-    }
-    expect(detailLink, 'No programs available to view — seed data may have been cleared').toBeTruthy();
+    await expect
+      .poll(
+        async () => {
+          const allLinks = page.locator('a[href*="/programs/"]');
+          const linkCount = await allLinks.count();
+          for (let i = 0; i < linkCount; i++) {
+            const href = await allLinks.nth(i).getAttribute('href');
+            if (href && /\/programs\/[a-f0-9-]+/i.test(href) && !href.includes('/new') && !href.includes('/enroll')) {
+              detailLink = allLinks.nth(i);
+              return true;
+            }
+          }
+          return false;
+        },
+        { timeout: 15000, message: 'No programs available to view — seed data may have been cleared' },
+      )
+      .toBe(true);
     await detailLink!.click();
 
     // Wait for navigation to detail page

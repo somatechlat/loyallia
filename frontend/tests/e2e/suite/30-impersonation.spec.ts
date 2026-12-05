@@ -14,7 +14,7 @@ test.describe('SuperAdmin — Impersonation @superadmin @superadmin', () => {
     const ownerCredentials = getRoleCredentials('owner');
     // Generate a random 6-digit PIN for this test run — never hardcode credentials
     const testPin = Math.floor(100000 + Math.random() * 900000).toString();
-    const pinResp = await request.post(`${BASE_API}/api/v1/tenants/security-pin/`, {
+    const pinResp = await request.post(`${BASE_API}/api/v1/tenants/privacy/security-pin/`, {
       headers: { Authorization: `Bearer ${owner.token}` },
       data: {
         current_password: ownerCredentials.password,
