@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n';
 import { BackDesignTab } from '@/components/wallet/studio/BackDesignTab';
 import type { BackContent, AppleSpecificConfig, GoogleSpecificConfig } from '@/components/wallet/types/unified-state';
@@ -52,6 +52,7 @@ describe('BackDesignTab', () => {
     onUpdateBackContent: vi.fn(),
     appleConfig: createMockAppleConfig(),
     googleConfig: createMockGoogleConfig(),
+    onUpdateGoogleConfig: vi.fn(),
   };
 
   beforeEach(() => {
@@ -139,10 +140,9 @@ describe('BackDesignTab', () => {
 
   it('toggles quick links and adds them to state', () => {
     render(<I18nProvider><BackDesignTab {...baseProps} /></I18nProvider>);
-    const checkboxes = screen.getAllByRole('checkbox');
-    // First 13 checkboxes are Card Info toggles, Quick Links start at index 13
-    // "Sitio Web" is the first Quick Link checkbox
-    const sitioWebCheckbox = checkboxes[13]!;
+    // Select semantically: section order and checkbox positions shift when
+    // new toggles (e.g. the Google info module) are added.
+    const sitioWebCheckbox = screen.getByRole('checkbox', { name: /Sitio Web/i });
     fireEvent.click(sitioWebCheckbox);
     expect(baseProps.onUpdateBackContent).toHaveBeenCalled();
     const callArg = baseProps.onUpdateBackContent.mock.calls[0]![0] as { links: unknown[] };
@@ -215,5 +215,75 @@ describe('BackDesignTab', () => {
     expect(baseProps.onUpdateBackContent).toHaveBeenCalledOnce();
     const callArg = baseProps.onUpdateBackContent.mock.calls[0]![0] as { detailImages: unknown[] };
     expect(callArg.detailImages).toHaveLength(1);
+  });
+
+  /* ── Google info module (INF-03) ─────────────────────────────── */
+
+  it('renders the Google info module section', () => {
+    render(<I18nProvider><BackDesignTab {...baseProps} /></I18nProvider>);
+    expect(screen.getByText('Módulo de Información (Google)')).toBeDefined();
+    expect(screen.getByRole('checkbox', { name: /Activar módulo de información/i })).toBeDefined();
+  });
+
+  it('enables the info module with last-update display defaulted on', () => {
+    render(<I18nProvider><BackDesignTab {...baseProps} /></I18nProvider>);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Activar módulo de información/i }));
+    expect(baseProps.onUpdateGoogleConfig).toHaveBeenCalledWith({
+      infoModule: { enabled: true, showLastUpdateTime: true },
+    });
+  });
+
+  it('toggles the last update date when the module is enabled', () => {
+    render(
+      <I18nProvider>
+        <BackDesignTab
+          {...baseProps}
+          googleConfig={createMockGoogleConfig({ infoModule: { enabled: true, showLastUpdateTime: true } })}
+        />
+      </I18nProvider>
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: /Mostrar fecha de última actualización/i }));
+    expect(baseProps.onUpdateGoogleConfig).toHaveBeenCalledWith({
+      infoModule: { enabled: true, showLastUpdateTime: false },
+    });
+  });
+
+  it('previews enabled card-info fields as module rows with sample values', () => {
+    render(
+      <I18nProvider>
+        <BackDesignTab
+          {...baseProps}
+          googleConfig={createMockGoogleConfig({ infoModule: { enabled: true, showLastUpdateTime: false } })}
+          backContent={createMockBackContent({
+            fields: [
+              { id: 'card-info-total_visits', label: 'Visitas totales', value: '{total_visits}', isLink: false, order: 0 },
+              { id: 'card-info-terms', label: 'Términos de uso', value: '{terms}', isLink: false, order: 1 },
+              { id: 'card-info-points_balance', label: 'Balance de puntos', value: '{points_balance}', isLink: false, order: 2 },
+            ],
+          })}
+        />
+      </I18nProvider>
+    );
+    const rowsPreview = screen.getByTestId('google-info-module-rows');
+    // Rows pair two columns each: 3 fields → 2 rows.
+    expect(rowsPreview.querySelectorAll('div.grid.grid-cols-2')).toHaveLength(2);
+    expect(within(rowsPreview).getByText('Visitas totales')).toBeDefined();
+    expect(within(rowsPreview).getByText('Balance de puntos')).toBeDefined();
+    // Values render as sample data, never as raw {token} templates.
+    expect(within(rowsPreview).getByText('12')).toBeDefined();
+    expect(within(rowsPreview).queryByText('{total_visits}')).toBeNull();
+  });
+
+  it('shows the empty hint when no card-info fields are enabled', () => {
+    render(
+      <I18nProvider>
+        <BackDesignTab
+          {...baseProps}
+          googleConfig={createMockGoogleConfig({ infoModule: { enabled: true, showLastUpdateTime: true } })}
+        />
+      </I18nProvider>
+    );
+    expect(screen.getByText('Activa los campos de Información de Tarjeta para llenar el módulo.')).toBeDefined();
+    expect(screen.queryByRole('checkbox', { name: /Mostrar fecha de última actualización/i })).toBeDefined();
   });
 });

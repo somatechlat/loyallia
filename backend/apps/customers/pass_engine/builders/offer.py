@@ -11,7 +11,6 @@ from .base import (
     _apply_card_template_override,
     _apply_google_advanced_to_class,
     _apply_google_advanced_to_object,
-    _build_v2_links_module_data,
     _build_v2_text_modules_data,
     _get_barcode_type,
     _get_google_locations,
@@ -21,6 +20,7 @@ from .base import (
     _get_wallet_studio,
     _resolve_url,
 )
+from .card_info import _build_v2_info_module_data, _build_v2_links_module_data
 from .images import _build_class_images
 
 
@@ -273,6 +273,11 @@ def _build_offer_object(customer_pass, card, customer, tenant, base_url: str = "
     if v2_links:
         obj.setdefault("linksModuleData", {"uris": []})
         obj["linksModuleData"]["uris"] = obj["linksModuleData"].get("uris", []) + v2_links
+
+    # Info module (INF-03): card-info rows, only when the merchant enabled it.
+    info_module_data = _build_v2_info_module_data(card, customer_pass, customer, tenant)
+    if info_module_data is not None:
+        obj["infoModuleData"] = info_module_data
 
     _apply_google_advanced_to_object(card, obj)
     return obj

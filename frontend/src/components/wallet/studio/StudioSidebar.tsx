@@ -84,6 +84,7 @@ export function StudioSidebar({
             onUpdateBackContent={updateBackContent}
             appleConfig={state.apple}
             googleConfig={state.google}
+            onUpdateGoogleConfig={updateGoogleConfig}
           />
         );
       case 'barcode':

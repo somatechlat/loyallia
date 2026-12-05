@@ -21,6 +21,7 @@ import {
   type StudioPaletteColors,
 } from '@/components/wallet/utils/colors';
 import type { CardTypeConfig } from '@/components/wallet/types/unified-state';
+import type { InfoModuleData } from '@/lib/wallet-info-module';
 import {
   getCardPalette,
   CARD_TYPE_SCALE,
@@ -928,11 +929,13 @@ interface GoogleWalletBackCardProps {
   cardTypeConfig?: CardTypeConfig;
   backFields?: Array<{ label: string; value: string }>;
   backLinks?: Array<{ type: string; url: string; label: string }>;
+  /** Google info module rows (infoModuleData.labelValueRows) — INF-03. */
+  infoModule?: InfoModuleData;
   deviceWidth?: number;
 }
 
 export function GoogleWalletBackCard({
-  form, logoPreview, walletDesign, backFields, backLinks, deviceWidth, deviceFrame = true,
+  form, logoPreview, walletDesign, backFields, backLinks, infoModule, deviceWidth, deviceFrame = true,
 }: GoogleWalletBackCardProps & { deviceFrame?: boolean }) {
   const { t } = useI18n();
   const hexBackgroundColor = walletDesign?.google?.hexBackgroundColor || form.background_color || undefined;
@@ -998,6 +1001,35 @@ export function GoogleWalletBackCard({
 
         {/* Details content */}
         <div className="flex-1 overflow-y-auto px-4 py-3">
+          {/* Info module (infoModuleData labelValueRows) — INF-03 */}
+          {infoModule && infoModule.rows.length > 0 && (
+            <div className="mb-4" data-testid="google-info-module">
+              <p className={`${CARD_TYPE_SCALE.xs} font-bold uppercase tracking-wider mb-2`} style={{ color: palette.textMuted }}>
+                {t('wallet.preview.info')}
+              </p>
+              <div className="space-y-2">
+                {infoModule.rows.map((row, i) => (
+                  <div key={i} className="grid grid-cols-2 gap-3">
+                    {row.columns.map((col, j) => (
+                      <div key={j} className="min-w-0">
+                        <p className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider break-words`} style={{ color: palette.textMuted }}>
+                          {col.label}
+                        </p>
+                        <p className={`${CARD_TYPE_SCALE.sm} leading-snug whitespace-pre-wrap break-words`} style={{ color: palette.text }}>
+                          {col.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              {infoModule.showLastUpdateTime && (
+                <p className={`${CARD_TYPE_SCALE.xs} mt-3`} style={{ color: palette.textMuted }} data-testid="google-info-module-updated">
+                  {t('wallet.preview.lastUpdatedAt', { date: new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }) })}
+                </p>
+              )}
+            </div>
+          )}
           {backFields && backFields.length > 0 ? (
             <div className="space-y-4">
               {backFields.map((field, i) => (
@@ -1012,13 +1044,13 @@ export function GoogleWalletBackCard({
                 </div>
               ))}
             </div>
-          ) : (
+          ) : (!infoModule || infoModule.rows.length === 0) ? (
             <div className="h-full flex items-center justify-center text-center">
               <p className={`${CARD_TYPE_SCALE.sm}`} style={{ color: palette.textMuted }}>
                 {t('wallet.preview.noBackFields')}
               </p>
             </div>
-          )}
+          ) : null}
 
           {backLinks && backLinks.length > 0 && (
             <>

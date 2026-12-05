@@ -6,8 +6,10 @@
 
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { buildContext, resolveLegacyTemplate } from '@/components/wallet/apple-wallet-helpers';
 import { useI18n } from '@/lib/i18n';
+import { buildInfoModuleRows } from '@/lib/wallet-info-module';
 import type {
   BackContent,
   BackField,
@@ -23,6 +25,7 @@ export interface BackDesignTabProps {
   onUpdateBackContent: (backContent: Partial<BackContent>) => void;
   appleConfig: AppleSpecificConfig;
   googleConfig: GoogleSpecificConfig;
+  onUpdateGoogleConfig: (config: Partial<GoogleSpecificConfig>) => void;
 }
 
 /* ── Inline SVG Icons ──────────────────────────────────────────────── */
@@ -129,6 +132,23 @@ const QUICK_LINK_DEFAULTS: { type: LinkType; labelKey: string; defaultUrl: strin
   { type: 'email', labelKey: 'wallet.studio.backDesign.quickLink.email', defaultUrl: '' },
   { type: 'social', labelKey: 'wallet.studio.backDesign.quickLink.instagram', defaultUrl: '' },
   { type: 'social', labelKey: 'wallet.studio.backDesign.quickLink.facebook', defaultUrl: '' },
+];
+
+/** Card-info field catalog (INF-01/INF-02) — designer toggles which runtime fields show. */
+const CARD_INFO_FIELDS = [
+  { id: 'terms', labelKey: 'wallet.studio.backDesign.cardInfo.terms' },
+  { id: 'expiry', labelKey: 'wallet.studio.backDesign.cardInfo.expiry' },
+  { id: 'next_reward', labelKey: 'wallet.studio.backDesign.cardInfo.nextReward' },
+  { id: 'points_balance', labelKey: 'wallet.studio.backDesign.cardInfo.pointsBalance' },
+  { id: 'total_visits', labelKey: 'wallet.studio.backDesign.cardInfo.totalVisits' },
+  { id: 'reward_levels', labelKey: 'wallet.studio.backDesign.cardInfo.rewardLevels' },
+  { id: 'locations', labelKey: 'wallet.studio.backDesign.cardInfo.locations' },
+  { id: 'company_name', labelKey: 'wallet.studio.backDesign.cardInfo.companyName' },
+  { id: 'issuer_info', labelKey: 'wallet.studio.backDesign.cardInfo.issuer' },
+  { id: 'serial_number', labelKey: 'wallet.studio.backDesign.cardInfo.serialNumber' },
+  { id: 'created_by', labelKey: 'wallet.studio.backDesign.cardInfo.createdBy' },
+  { id: 'last_updated', labelKey: 'wallet.studio.backDesign.cardInfo.lastUpdated' },
+  { id: 'referral_share', labelKey: 'wallet.studio.backDesign.cardInfo.referralShare' },
 ];
 
 /* ── Sub-components ───────────────────────────────────────────────── */
@@ -291,7 +311,7 @@ function BackFieldRow({
 
 /* ── Main Component ───────────────────────────────────────────────── */
 
-export function BackDesignTab({ backContent, onUpdateBackContent, appleConfig: _appleConfig, googleConfig: _googleConfig }: BackDesignTabProps) {
+export function BackDesignTab({ backContent, onUpdateBackContent, appleConfig: _appleConfig, googleConfig, onUpdateGoogleConfig }: BackDesignTabProps) {
   const { t } = useI18n();
   const [appLinkEnabled, setAppLinkEnabled] = useState(Boolean(backContent.appLink));
 
@@ -414,21 +434,6 @@ export function BackDesignTab({ backContent, onUpdateBackContent, appleConfig: _
   const customLinks = backContent.links.filter((l) => !quickLinkLabels.includes(l.label));
 
   /* ── Card Info Fields (runtime fields toggled by designer) ─────── */
-  const CARD_INFO_FIELDS = [
-    { id: 'terms', labelKey: 'wallet.studio.backDesign.cardInfo.terms' },
-    { id: 'expiry', labelKey: 'wallet.studio.backDesign.cardInfo.expiry' },
-    { id: 'next_reward', labelKey: 'wallet.studio.backDesign.cardInfo.nextReward' },
-    { id: 'points_balance', labelKey: 'wallet.studio.backDesign.cardInfo.pointsBalance' },
-    { id: 'total_visits', labelKey: 'wallet.studio.backDesign.cardInfo.totalVisits' },
-    { id: 'reward_levels', labelKey: 'wallet.studio.backDesign.cardInfo.rewardLevels' },
-    { id: 'locations', labelKey: 'wallet.studio.backDesign.cardInfo.locations' },
-    { id: 'company_name', labelKey: 'wallet.studio.backDesign.cardInfo.companyName' },
-    { id: 'issuer_info', labelKey: 'wallet.studio.backDesign.cardInfo.issuer' },
-    { id: 'serial_number', labelKey: 'wallet.studio.backDesign.cardInfo.serialNumber' },
-    { id: 'created_by', labelKey: 'wallet.studio.backDesign.cardInfo.createdBy' },
-    { id: 'last_updated', labelKey: 'wallet.studio.backDesign.cardInfo.lastUpdated' },
-    { id: 'referral_share', labelKey: 'wallet.studio.backDesign.cardInfo.referralShare' },
-  ];
 
   const handleToggleCardInfo = useCallback((fieldId: string, checked: boolean) => {
     if (checked) {
@@ -445,6 +450,45 @@ export function BackDesignTab({ backContent, onUpdateBackContent, appleConfig: _
       onUpdateBackContent({ fields: backContent.fields.filter((f) => f.id !== `card-info-${fieldId}`) });
     }
   }, [backContent.fields, onUpdateBackContent, t]);
+
+  /* ── Google info module (INF-03) ───────────────────────────────── */
+
+  const infoModule = googleConfig.infoModule;
+  const infoModuleEnabled = infoModule?.enabled ?? false;
+
+  const handleToggleInfoModule = useCallback(
+    (enabled: boolean) => {
+      onUpdateGoogleConfig({
+        infoModule: {
+          enabled,
+          showLastUpdateTime: googleConfig.infoModule?.showLastUpdateTime ?? true,
+        },
+      });
+    },
+    [googleConfig.infoModule, onUpdateGoogleConfig]
+  );
+
+  const handleToggleShowLastUpdateTime = useCallback(
+    (showLastUpdateTime: boolean) => {
+      onUpdateGoogleConfig({
+        infoModule: {
+          enabled: googleConfig.infoModule?.enabled ?? true,
+          showLastUpdateTime,
+        },
+      });
+    },
+    [googleConfig.infoModule, onUpdateGoogleConfig]
+  );
+
+  /**
+   * Enabled card-info fields in designer order, paired two per row — mirrors
+   * the Google infoModuleData.labelValueRows layout the pass builder emits.
+   * Values render with sample data, like the phone previews do.
+   */
+  const infoModuleRows = useMemo(() => {
+    const previewCtx = buildContext({ name: '', description: '', card_type: '' }, undefined, undefined, t);
+    return buildInfoModuleRows(backContent.fields, (v) => resolveLegacyTemplate(v, previewCtx));
+  }, [backContent.fields, t]);
 
   return (
     <div className="space-y-2">
@@ -470,6 +514,60 @@ export function BackDesignTab({ backContent, onUpdateBackContent, appleConfig: _
             );
           })}
         </div>
+      </section>
+
+      {/* Google Info Module (INF-03) — Android counterpart of the card info */}
+      <section className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-2.5 space-y-2">
+        <h3 className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 flex items-center gap-1.5">
+          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.23c0-.86-.08-1.69-.22-2.48H12v4.7h6.45c-.28 1.48-1.1 2.73-2.34 3.57l3.78 2.93c2.2-2.03 3.61-5.02 3.61-8.72z" /><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.92l-3.78-2.93c-1.02.68-2.32 1.08-4.15 1.08-3.08 0-5.74-1.26-7.46-3.29L1.4 18.28C3.37 22.1 7.39 24.67 12 24z" /><path fill="#FBBC05" d="M5.17 9.3L1.4 6.38C.51 8.17 0 10.18 0 12.33c0 2.15.51 4.16 1.4 5.95l3.78-2.92c-.46-1.36-.73-2.8-.73-4.31 0-1.51.27-2.95.73-4.31l-.01.57z" /><path fill="#EA4335" d="M12 5.04c1.67 0 3.17.58 4.35 1.71l3.25-3.26C17.51 1.18 14.96 0 12 0 7.39 0 3.37 2.6 1.4 6.38l3.77 2.92C6.26 6.3 8.92 5.04 12 5.04z" /></svg>
+          {t('wallet.studio.backDesign.googleInfoModule.title')}
+        </h3>
+        <p className="text-[10px] text-neutral-500 dark:text-neutral-400">{t('wallet.studio.backDesign.googleInfoModule.enableHint')}</p>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={infoModuleEnabled}
+            onChange={(e) => handleToggleInfoModule(e.target.checked)}
+            className="w-3.5 h-3.5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+            data-testid="google-info-module-toggle"
+          />
+          <span className="text-xs text-neutral-700 dark:text-neutral-300">{t('wallet.studio.backDesign.googleInfoModule.enable')}</span>
+        </label>
+        {infoModuleEnabled && (
+          <div className="space-y-2 pt-1.5 border-t border-neutral-200 dark:border-neutral-700">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={infoModule?.showLastUpdateTime ?? true}
+                onChange={(e) => handleToggleShowLastUpdateTime(e.target.checked)}
+                className="w-3.5 h-3.5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                data-testid="google-info-module-last-update"
+              />
+              <span className="text-xs text-neutral-700 dark:text-neutral-300">{t('wallet.studio.backDesign.googleInfoModule.showLastUpdateTime')}</span>
+            </label>
+            <div data-testid="google-info-module-rows">
+              <p className="text-[10px] font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1">
+                {t('wallet.studio.backDesign.googleInfoModule.rowsPreview')}
+              </p>
+              {infoModuleRows.length === 0 ? (
+                <p className="text-[10px] text-neutral-400 dark:text-neutral-500">{t('wallet.studio.backDesign.googleInfoModule.emptyRows')}</p>
+              ) : (
+                <div className="space-y-1">
+                  {infoModuleRows.map((row, idx) => (
+                    <div key={idx} className="grid grid-cols-2 gap-2">
+                      {row.columns.map((col, colIdx) => (
+                        <div key={colIdx} className="rounded-md border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/50 px-2 py-1">
+                          <p className="text-[9px] font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider truncate">{col.label}</p>
+                          <p className="text-[10px] text-neutral-800 dark:text-neutral-200 truncate">{col.value}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </section>
       <section className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-2.5 space-y-2">
         <h3 className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 flex items-center gap-1.5">
@@ -498,11 +596,12 @@ export function BackDesignTab({ backContent, onUpdateBackContent, appleConfig: _
             const label = t(defaults.labelKey);
             const link = backContent.links.find((l) => l.label === label);
             const checked = Boolean(link);
+            const checkboxId = `quick-link-${defaults.labelKey.replace(/\./g, '-')}`;
             return (
               <div key={defaults.labelKey} className="flex items-center gap-2">
-                <input type="checkbox" checked={checked} onChange={(e) => handleToggleQuickLink(defaults.labelKey, e.target.checked)} className="w-3.5 h-3.5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500" />
+                <input id={checkboxId} type="checkbox" checked={checked} onChange={(e) => handleToggleQuickLink(defaults.labelKey, e.target.checked)} className="w-3.5 h-3.5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500" />
                 <div className="flex-1">
-                  <label className="block text-[10px] font-medium text-neutral-500 dark:text-neutral-400">{label}</label>
+                  <label htmlFor={checkboxId} className="block text-[10px] font-medium text-neutral-500 dark:text-neutral-400">{label}</label>
                   <input type="text" value={link?.url ?? ''} onChange={(e) => handleUpdateQuickLinkUrl(label, e.target.value)} disabled={!checked} placeholder={defaults.defaultUrl || 'URL'} className="w-full px-2 py-1 text-xs rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50" />
                 </div>
               </div>
