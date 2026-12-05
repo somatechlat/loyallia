@@ -312,15 +312,18 @@ export function validateHappyHours(windows: HappyHourWindow[]): RewardsError[] {
   for (const intervals of perWeekday.values()) {
     intervals.sort((a, b) => a.start - b.start);
     for (let i = 0; i < intervals.length; i += 1) {
+      const left = intervals[i];
+      if (!left) continue;
       for (let j = i + 1; j < intervals.length; j += 1) {
-        if (intervals[j].start >= intervals[i].end) continue;
-        const pair = `${intervals[i].index}:${intervals[j].index}`;
+        const right = intervals[j];
+        if (!right || right.start >= left.end) continue;
+        const pair = `${left.index}:${right.index}`;
         if (reported.has(pair)) continue;
         reported.add(pair);
         errors.push({
-          field: `happyHours[${intervals[j].index}]`,
+          field: `happyHours[${right.index}]`,
           key: 'happyHours.overlap',
-          params: { other: intervals[i].index + 1, current: intervals[j].index + 1 },
+          params: { other: left.index + 1, current: right.index + 1 },
         });
       }
     }
