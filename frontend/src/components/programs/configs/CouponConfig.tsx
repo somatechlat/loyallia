@@ -14,6 +14,7 @@ import Tooltip from '@/components/ui/Tooltip';
 import EmojiPickerButton from '@/components/ui/EmojiPickerButton';
 import ImageUploadField from '@/components/ui/ImageUploadField';
 import { NumberInput } from '@/components/ui/NumberInput';
+import LinkedCardSelector from '@/components/programs/LinkedCardSelector';
 import type { ConfigProps } from './types';
 
 /**
@@ -162,6 +163,15 @@ const CouponConfig = React.memo(function CouponConfig({ meta, setMeta }: ConfigP
         <label className="label">{t('programs.couponConfig.maxUsesPerCustomer')}</label>
         <NumberInput integer min={1} className="input" value={meta.usage_limit_per_customer as number ?? 1}
           onValueChange={v => set('usage_limit_per_customer', v ?? 1)} />
+      </div>
+
+      {/* Linked card (CPN-03/04): the card this coupon converts into when redeemed */}
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <label className="label mb-0">{t('programs.couponConfig.linkedCard.title')}</label>
+          <Tooltip text={t('programs.couponConfig.linkedCard.titleTooltip')} />
+        </div>
+        <LinkedCardSelector meta={meta} setMeta={setMeta} />
       </div>
 
       {/* Coupon Description */}
