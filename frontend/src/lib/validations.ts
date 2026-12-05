@@ -106,6 +106,18 @@ export const programWizardStep2Schema = z.object({
   })).optional().default([]),
 });
 
+/**
+ * Minimal shape for "save as draft" from the wizard config step: a card type
+ * and a program name are enough to persist work in progress. Drafts are
+ * created unpublished (server-side default) and the remaining config can be
+ * finished later from the program detail page. The name minimum mirrors the
+ * backend `CardCreateIn.name` rule (at least 2 characters).
+ */
+export const programDraftSaveSchema = z.object({
+  card_type: z.string().min(1, 'Selecciona un tipo de tarjeta'),
+  name: z.string().min(2, 'El nombre del programa debe tener al menos 2 caracteres').max(200, 'Máximo 200 caracteres'),
+});
+
 export const passwordChangeSchema = z
   .object({
     current_password: z.string().min(1, 'La contraseña actual es obligatoria'),

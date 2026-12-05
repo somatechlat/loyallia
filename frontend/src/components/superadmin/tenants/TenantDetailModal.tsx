@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import dynamic from 'next/dynamic';
 import { useI18n } from '@/lib/i18n';
 import centralizedApi from '@/lib/api';
+import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 const LocationMap = dynamic(() => import('@/components/maps/LocationMap'), { ssr: false });
 const LocationPicker = dynamic(() => import('@/components/maps/LocationPicker'), { ssr: false });
@@ -239,8 +240,8 @@ export default function TenantDetailModal({ tenant, onClose, onUpdate }: TenantD
     }
   };
   const doResetPassword = async () => {
-    if (newPassword.length < 8) {
-      toast.error(t('superadmin.tenants.detail.toast.passwordTooShort'));
+    if (newPassword.length < PASSWORD_MIN_LENGTH) {
+      toast.error(t('superadmin.tenants.detail.toast.passwordTooShort', { min: PASSWORD_MIN_LENGTH }));
       return;
     }
     if (!confirm(t('superadmin.tenants.detail.toast.resetPasswordConfirm', { name: tenant.name }))) return;
@@ -412,12 +413,12 @@ export default function TenantDetailModal({ tenant, onClose, onUpdate }: TenantD
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
                     placeholder={t('superadmin.tenants.detail.newPasswordPlaceholder')}
-                    minLength={8}
+                    minLength={PASSWORD_MIN_LENGTH}
                     className="flex-1 px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-white/60 backdrop-blur-sm text-sm"
                   />
                   <button
                     onClick={doResetPassword}
-                    disabled={resettingPassword || newPassword.length < 8}
+                    disabled={resettingPassword || newPassword.length < PASSWORD_MIN_LENGTH}
                     className="bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white px-4 py-2 rounded-xl font-semibold text-sm transition-all flex items-center gap-2"
                   >
                     {resettingPassword ? '...' : t('superadmin.tenants.detail.resetPasswordBtn')}

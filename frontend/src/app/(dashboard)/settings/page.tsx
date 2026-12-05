@@ -8,6 +8,7 @@ import WhatsAppWizard from '@/components/settings/WhatsAppWizard';
 import DataPrivacySection from '@/components/settings/DataPrivacySection';
 import AuditLogSection from '@/components/settings/AuditLogSection';
 import { stripLocalMinioUrl } from '@/lib/url-utils';
+import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 interface TenantProfile {
   id: string; name: string; slug: string; plan: string;
@@ -118,7 +119,7 @@ export default function SettingsPage() {
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     const match = passwordForm.new_password === passwordForm.confirm;
-    const len = passwordForm.new_password.length >= 8;
+    const len = passwordForm.new_password.length >= PASSWORD_MIN_LENGTH;
     setPwMatchError(!match);
     setPwLengthError(!len);
     if (!match || !len) return;
@@ -362,9 +363,9 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <label className="label text-xs" htmlFor="new-pw">{t('settings.newPassword')}</label>
-                  <input id="new-pw" type="password" className={`input text-sm ${pwLengthError ? 'border-red-500' : ''}`} required minLength={8} maxLength={128}
+                  <input id="new-pw" type="password" className={`input text-sm ${pwLengthError ? 'border-red-500' : ''}`} required minLength={PASSWORD_MIN_LENGTH} maxLength={128}
                     value={passwordForm.new_password} onChange={e => { setPasswordForm(f => ({ ...f, new_password: e.target.value })); setPwLengthError(false); }} />
-                  {pwLengthError && <p className="text-xs text-red-500 mt-1">{t('settings.passwordMinLength')}</p>}
+                  {pwLengthError && <p className="text-xs text-red-500 mt-1">{t('settings.passwordMinLength', { min: PASSWORD_MIN_LENGTH })}</p>}
                 </div>
                 <div>
                   <label className="label text-xs" htmlFor="confirm-pw">{t('settings.confirmNewPassword')}</label>

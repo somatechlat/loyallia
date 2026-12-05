@@ -247,16 +247,16 @@ test.describe('Password Recovery — Reset Password Page @password-recovery', ()
     await expect(page.locator('#new-pw')).toBeVisible({ timeout: 10000 });
     await waitForHydration(page, '#new-pw');
 
-    // Fill with short password (< 6 chars)
-    await page.locator('#new-pw').fill('12345');
-    await page.locator('#confirm-pw').fill('12345');
+    // 11 chars: accepted by the old 8-char policy, rejected by the 12-char policy
+    await page.locator('#new-pw').fill('password123');
+    await page.locator('#confirm-pw').fill('password123');
 
     // Submit
     await page.locator('#reset-pw-btn').click();
 
-    // Should show minimum length error toast
+    // Should show minimum length error toast (policy minimum: 12)
     await expect(
-      page.getByText(/La contraseña debe tener al menos 6 caracteres/).first(),
+      page.getByText(/La contraseña debe tener al menos 12 caracteres/).first(),
     ).toBeVisible({ timeout: 5000 });
   });
 
@@ -266,9 +266,9 @@ test.describe('Password Recovery — Reset Password Page @password-recovery', ()
     await expect(page.locator('#new-pw')).toBeVisible({ timeout: 10000 });
     await waitForHydration(page, '#new-pw');
 
-    // Fill with mismatched passwords
-    await page.locator('#new-pw').fill('password123');
-    await page.locator('#confirm-pw').fill('different456');
+    // Fill with mismatched passwords (both long enough to pass the length check)
+    await page.locator('#new-pw').fill('password1234');
+    await page.locator('#confirm-pw').fill('different4567');
 
     // Submit
     await page.locator('#reset-pw-btn').click();

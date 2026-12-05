@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { useI18n } from '@/lib/i18n';
+import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 function ResetForm() {
   const { t } = useI18n();
@@ -31,7 +32,7 @@ function ResetForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) { toast.error(t('auth.resetPassword.toast.minLength')); return; }
+    if (password.length < PASSWORD_MIN_LENGTH) { toast.error(t('auth.resetPassword.toast.minLength', { min: PASSWORD_MIN_LENGTH })); return; }
     if (password !== confirm) { toast.error(t('auth.resetPassword.toast.passwordMismatch')); return; }
     setLoading(true);
     try {
@@ -104,7 +105,7 @@ function ResetForm() {
         <label className="label" htmlFor="new-pw">{t('auth.resetPassword.newPasswordLabel')}</label>
         <div className="relative">
           <input id="new-pw" type={showPassword ? 'text' : 'password'} className="input pr-10" placeholder={t('auth.resetPassword.newPasswordPlaceholder')}
-            value={password} onChange={e => setPassword(e.target.value)} required minLength={6} />
+            value={password} onChange={e => setPassword(e.target.value)} required minLength={PASSWORD_MIN_LENGTH} />
           <button type="button" onClick={() => setShowPassword(!showPassword)}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
             aria-label={showPassword ? t('auth.resetPassword.hidePassword') : t('auth.resetPassword.showPassword')}>
