@@ -26,8 +26,27 @@ function cashbackConfig(
   };
 }
 
-function couponConfig(overrides: Omit<CouponCardConfig, 'cardType'>): CouponCardConfig {
-  return { cardType: 'coupon', ...overrides };
+/** Coupon preset config: push-module fields default to the off/empty state. */
+type CouponPresetOverrides = Omit<
+  CouponCardConfig,
+  'cardType' | 'pushTitle' | 'expiryReminder' | 'expiryReminderTitle' | 'expiryReminderMessage'
+> &
+  Partial<
+    Pick<
+      CouponCardConfig,
+      'pushTitle' | 'expiryReminder' | 'expiryReminderTitle' | 'expiryReminderMessage'
+    >
+  >;
+
+function couponConfig(overrides: CouponPresetOverrides): CouponCardConfig {
+  return {
+    cardType: 'coupon',
+    pushTitle: '',
+    expiryReminder: false,
+    expiryReminderTitle: '',
+    expiryReminderMessage: '',
+    ...overrides,
+  };
 }
 
 export const CASHBACK_PRESETS: WalletTemplate[] = [

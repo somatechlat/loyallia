@@ -55,7 +55,16 @@ export interface CouponCardConfig {
   couponExpiry: 'unlimited' | number;
   couponStartDate?: string;
   couponEndDate?: string;
+  /** Header of the automatic "coupon saved" notification (wallet_settings.notifications.onEnroll.header). */
+  pushTitle: string;
+  /** Message of the automatic "coupon saved" notification (onEnroll.message). */
   pushMessage: string;
+  /** Send a reminder a few days before the coupon expires (beforeExpiry dispatch). */
+  expiryReminder: boolean;
+  /** Header of the expiry reminder push. */
+  expiryReminderTitle: string;
+  /** Body of the expiry reminder push. */
+  expiryReminderMessage: string;
   /** Visual customization: style of the cut/separation line */
   cutLineStyle: 'dashed' | 'dotted' | 'solid' | 'zigzag';
   /** Visual customization: style of the discount badge */
@@ -227,7 +236,11 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         couponDescription: '',
         specialPromotionText: '',
         couponExpiry: 'unlimited',
+        pushTitle: '',
         pushMessage: '',
+        expiryReminder: false,
+        expiryReminderTitle: '',
+        expiryReminderMessage: '',
         cutLineStyle: 'dashed',
         discountBadgeStyle: 'pill',
         offerTag: '',

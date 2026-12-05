@@ -75,9 +75,13 @@ export function CashbackTab({ config, onChange }: CashbackTabProps) {
         </div>
       </div>
 
-      {config.creditExpiryType === 'defined_period' && (
+      {(config.creditExpiryType === 'defined_period' || config.creditExpiryType === 'defined_at_issue') && (
         <div className="space-y-0.5">
-          <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">{t('wallet.studio.cashback.expiryDays')}</label>
+          <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
+            {config.creditExpiryType === 'defined_at_issue'
+              ? t('wallet.studio.cashback.expiryDaysAfterIssue')
+              : t('wallet.studio.cashback.expiryDays')}
+          </label>
           <NumberInput min={1} max={9999} value={config.creditExpiryDays} onValueChange={(v) => v !== null && onChange({ creditExpiryDays: v })} className="w-full px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" data-testid="credit-expiry-input" />
         </div>
       )}

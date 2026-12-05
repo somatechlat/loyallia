@@ -38,7 +38,11 @@ export const PROGRAM_NOTIFICATION_DEFAULT_KEYS = {
 
 /**
  * Defaults: onEnroll is opt-in, the other events are on.
- * Copy fields hold catalog keys; resolve with `t()` before display or export.
+ * Copy fields hold catalog keys; resolve with `t()` before display. For the
+ * backend export use `exportProgramNotifications`, which turns catalog-key
+ * defaults back into empty copy so the backend falls back to its own localized
+ * catalog (WALLET_NOTIF_ENROLL_* / WALLET_NOTIF_REDEEM_*) instead of pushing
+ * the raw key.
  */
 export function getDefaultProgramNotifications(): ProgramNotificationSettings {
   return {
@@ -103,5 +107,89 @@ export function parseProgramNotifications(raw: unknown): ProgramNotificationSett
     onValueChange: {
       enabled: asBoolean(onValueChange.enabled, defaults.onValueChange.enabled),
     },
+  };
+}
+
+/* ── Backend export contract ─────────────────────────────────────────── */
+
+/** Shape persisted to `wallet_settings.notifications` (backend contract). */
+export interface ExportedNotificationSettings {
+  onEnroll: {
+    enabled: boolean;
+    requireConsent: boolean;
+    apple: boolean;
+    google: boolean;
+    header: string;
+    message: string;
+  };
+  onRedeem: {
+    enabled: boolean;
+    apple: boolean;
+    google: boolean;
+    header: string;
+    body: string;
+  };
+  onValueChange: { enabled: boolean };
+}
+
+/** Coupon push-module copy folded into the enroll notification at save. */
+export interface CouponEnrollCopy {
+  pushTitle: string;
+  pushMessage: string;
+}
+
+/** Catalog-key copy defaults export as empty copy (backend catalog fallback). */
+function exportCopy(value: string, catalogDefault: string): string {
+  return value === catalogDefault ? '' : value;
+}
+
+/**
+ * @description Normalize studio notification settings into the backend
+ * `wallet_settings.notifications` contract. Catalog-key copy defaults export
+ * as empty strings so the backend resolves its own localized templates
+ * (`WALLET_NOTIF_ENROLL_*` / `WALLET_NOTIF_REDEEM_*`) instead of receiving raw
+ * i18n keys, and the coupon push module copy is folded into the enroll event:
+ * it is the coupon-specific "coupon saved" message and filling the module is
+ * the opt-in that enables the event.
+ * @param {ProgramNotificationSettings} settings - Studio notification state
+ * @param {CouponEnrollCopy} [coupon] - Coupon push-module copy (coupon cards only)
+ * @returns {ExportedNotificationSettings} Backend-facing notification config
+ */
+export function exportProgramNotifications(
+  settings: ProgramNotificationSettings,
+  coupon?: CouponEnrollCopy
+): ExportedNotificationSettings {
+  let header = '';
+  let message = exportCopy(
+    settings.onEnroll.message,
+    PROGRAM_NOTIFICATION_DEFAULT_KEYS.onEnrollMessage
+  );
+  let enabled = settings.onEnroll.enabled;
+  if (coupon) {
+    const pushTitle = coupon.pushTitle.trim();
+    const pushMessage = coupon.pushMessage.trim();
+    if (pushTitle || pushMessage) {
+      enabled = true;
+      header = pushTitle;
+      if (pushMessage) message = pushMessage;
+    }
+  }
+  return {
+    onEnroll: {
+      enabled,
+      requireConsent: settings.onEnroll.requireConsent,
+      apple: settings.onEnroll.apple,
+      google: settings.onEnroll.google,
+      header,
+      message,
+    },
+    onRedeem: {
+      enabled: settings.onRedeem.enabled,
+      apple: settings.onRedeem.apple,
+      google: settings.onRedeem.google,
+      header: exportCopy(settings.onRedeem.header, PROGRAM_NOTIFICATION_DEFAULT_KEYS.onRedeemHeader),
+      body: exportCopy(settings.onRedeem.body, PROGRAM_NOTIFICATION_DEFAULT_KEYS.onRedeemBody),
+    },
+    onValueChange: { enabled: settings.onValueChange.enabled },
   };
 }

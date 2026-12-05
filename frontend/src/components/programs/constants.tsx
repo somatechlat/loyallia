@@ -70,7 +70,7 @@ export function defaultMeta(type: string): Record<string, unknown> {
   switch (type) {
     case 'stamp':             return { stamps_required: 10, reward_description: '', stamp_type: 'visit', consumption_per_stamp: 10, stamp_expiry: 'unlimited', stamp_start_date: '', stamp_end_date: '', stamps_at_issue: 0, daily_stamp_limit: 5, birthday_stamps: 0 };
     case 'cashback':          return { cashback_percentage: 5, minimum_purchase: 0, credit_expiry_days: 365, credit_expiry_mode: 'defined_period' };
-    case 'coupon':            return { discount_type: 'fixed_amount', discount_value: 10, usage_limit_per_customer: 1, coupon_description: '', special_promotion_text: '', coupon_expiry: 'unlimited', coupon_start_date: '', coupon_end_date: '', push_message: '' };
+    case 'coupon':            return { discount_type: 'fixed_amount', discount_value: 10, usage_limit_per_customer: 1, coupon_description: '', special_promotion_text: '', coupon_expiry: 'unlimited', coupon_start_date: '', coupon_end_date: '', push_title: '', push_message: '', push_expiry_reminder: false, push_reminder_title: '', push_reminder_message: '' };
     case 'affiliate':         return {};
     case 'discount':          return { tiers: [{ tier_name: 'bronze', threshold: 0, discount_percentage: 5 }, { tier_name: 'silver', threshold: 100, discount_percentage: 10 }, { tier_name: 'gold', threshold: 500, discount_percentage: 15 }] };
     case 'gift_certificate':  return { denominations: [10, 25, 50], expiry_days: 365 };
