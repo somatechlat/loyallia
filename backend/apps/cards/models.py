@@ -409,14 +409,18 @@ class Card(TimestampedModel):
         Validation only runs on full saves (user-driven creation/update).
         Internal saves with update_fields (e.g., set_metadata_field) skip
         validation to avoid rejecting partial configurations during editing.
+        Throwaway records (e.g. the wallet studio preview card) can pass
+        skip_validation=True: they are never published nor enrolled and their
+        metadata shape does not follow the program schema.
         """
         from common.models import get_current_user_id
 
+        skip_validation = kwargs.pop("skip_validation", False)
         user_id = get_current_user_id()
         if user_id and not self.created_by:
             self.created_by = user_id
         if user_id:
             self.updated_by = user_id
-        if not kwargs.get("update_fields"):
+        if not kwargs.get("update_fields") and not skip_validation:
             self.clean()
         super().save(*args, **kwargs)

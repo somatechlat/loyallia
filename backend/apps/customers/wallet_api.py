@@ -428,7 +428,11 @@ def studio_preview_export(request, payload: StudioPreviewIn):
         colors = studio.get("colors") or {}
         images = studio.get("images") or {}
         card_type = studio.get("cardType") or "stamp"
-        card = Card.objects.create(
+        # Temp preview card: only a vehicle for pass rendering, deleted right
+        # after generation (see the finally block below). The studio state nests
+        # its type config under wallet_studio and may be mid-edit, so per-type
+        # business validation (Card.clean) must not reject it.
+        card = Card(
             tenant=tenant,
             card_type=card_type,
             name=studio.get("name") or "Preview",
@@ -447,6 +451,7 @@ def studio_preview_export(request, payload: StudioPreviewIn):
             is_active=True,
             is_published=False,
         )
+        card.save(skip_validation=True)
         temp_card = True
     elif payload.program_id:
         try:

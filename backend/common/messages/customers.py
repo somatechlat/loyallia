@@ -5,6 +5,7 @@ Loyallia Customers Messages
 _MESSAGES_ES: dict[str, str] = {
     "ENROLLMENT_SUCCESS": "¡Bienvenido a {program_name}! Tu tarjeta está lista.",
     "ENROLLMENT_DUPLICATE": "Ya estás registrado en este programa. ¿Deseas reenviar tu tarjeta a {email}?",
+    "CUSTOMER_DUPLICATE_EMAIL": "Ya existe un cliente con este correo electrónico.",
     "ENROLLMENT_PASS_GENERATING": "Generando tu tarjeta de fidelidad...",
     "ENROLLMENT_PASS_READY": "¡Tu tarjeta está lista! Agrégala a tu Wallet.",
     # Pass
@@ -42,6 +43,7 @@ _MESSAGES_ES: dict[str, str] = {
 _MESSAGES_EN: dict[str, str] = {
     "ENROLLMENT_SUCCESS": "Welcome to {program_name}! Your card is ready.",
     "ENROLLMENT_DUPLICATE": "You are already enrolled in this program. Resend your card to {email}?",
+    "CUSTOMER_DUPLICATE_EMAIL": "A customer with this email already exists.",
     "ENROLLMENT_PASS_GENERATING": "Generating your loyalty card...",
     "ENROLLMENT_PASS_READY": "Your card is ready! Add it to your Wallet.",
     # Pass
@@ -85,6 +87,7 @@ _MESSAGES_FR: dict[str, str] = {
     "CUSTOMER_UPDATED": "Customer updated successfully.",
     "EMAIL_SEND_ERROR": "Could not send email. Please try again later.",
     "ENROLLMENT_DUPLICATE": "You are already enrolled in this program. Resend your card to {email}?",
+    "CUSTOMER_DUPLICATE_EMAIL": "A customer with this email already exists.",
     "ENROLLMENT_PASS_GENERATING": "Generating your loyalty card...",
     "ENROLLMENT_PASS_READY": "Your card is ready! Add it to your Wallet.",
     "ENROLLMENT_SUCCESS": "Welcome to {program_name}! Your card is ready.",
@@ -117,6 +120,7 @@ _MESSAGES_DE: dict[str, str] = {
     "CUSTOMER_UPDATED": "Customer updated successfully.",
     "EMAIL_SEND_ERROR": "Could not send email. Please try again later.",
     "ENROLLMENT_DUPLICATE": "You are already enrolled in this program. Resend your card to {email}?",
+    "CUSTOMER_DUPLICATE_EMAIL": "A customer with this email already exists.",
     "ENROLLMENT_PASS_GENERATING": "Generating your loyalty card...",
     "ENROLLMENT_PASS_READY": "Your card is ready! Add it to your Wallet.",
     "ENROLLMENT_SUCCESS": "Welcome to {program_name}! Your card is ready.",

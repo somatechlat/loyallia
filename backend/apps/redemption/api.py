@@ -174,7 +174,7 @@ def transact_v2(request: HttpRequest, data: ScanTransactIn):
                 "denial_reasons": result.denial_reasons if not result.success else [],
                 "reward_earned": result.reward_earned,
             },
-            status=AuditStatus.SUCCESS if result.success else AuditStatus.FAILED,
+            status=AuditStatus.SUCCESS if result.success else AuditStatus.DENIED,
         )
     except Exception as e:
         logger.warning("Failed to audit redemption transaction: %s", e, exc_info=True)
