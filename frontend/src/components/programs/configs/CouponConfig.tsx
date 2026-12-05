@@ -15,7 +15,14 @@ import EmojiPickerButton from '@/components/ui/EmojiPickerButton';
 import ImageUploadField from '@/components/ui/ImageUploadField';
 import { NumberInput } from '@/components/ui/NumberInput';
 import LinkedCardSelector from '@/components/programs/LinkedCardSelector';
+import { couponDateIssues, type CouponDateIssue } from '@/lib/coupon-dates';
 import type { ConfigProps } from './types';
+
+/** i18n keys per coupon date issue code. */
+const COUPON_DATE_ISSUE_KEYS: Record<CouponDateIssue['code'], string> = {
+  end_before_start: 'programs.couponConfig.endDateBeforeStart',
+  in_past: 'programs.couponConfig.dateInPast',
+};
 
 /**
  * @description Coupon card configuration with discount types, dates, and push notifications.
@@ -25,6 +32,10 @@ import type { ConfigProps } from './types';
 const CouponConfig = React.memo(function CouponConfig({ meta, setMeta }: ConfigProps) {
   const { t } = useI18n();
   const set = useCallback((k: string, v: unknown) => setMeta((prev: Record<string, unknown>) => ({ ...prev, [k]: v })), [setMeta]);
+  // Gap §12 "Date validation": end >= start and no date in the past.
+  const dateIssues = couponDateIssues(meta);
+  const startIssue = dateIssues.find(i => i.field === 'coupon_start_date');
+  const endIssues = dateIssues.filter(i => i.field === 'coupon_end_date');
 
   return (
     <div className="space-y-5">
@@ -143,16 +154,21 @@ const CouponConfig = React.memo(function CouponConfig({ meta, setMeta }: ConfigP
             <div>
               <label className="label">{t('common.startDate')}</label>
               <input type="date" className="input" value={meta.coupon_start_date as string ?? ''} required
-                onChange={e => set('coupon_start_date', e.target.value)} />
+                onChange={e => set('coupon_start_date', e.target.value)}
+                aria-invalid={!!startIssue} />
+              {startIssue && (
+                <p className="text-xs text-red-500 mt-1">{t(COUPON_DATE_ISSUE_KEYS[startIssue.code])}</p>
+              )}
             </div>
             <div>
               <label className="label">{t('common.endDate')}</label>
               <input type="date" className="input" value={meta.coupon_end_date as string ?? ''} required
                 min={meta.coupon_start_date as string ?? ''}
-                onChange={e => set('coupon_end_date', e.target.value)} />
-              {Boolean(meta.coupon_end_date && meta.coupon_start_date && (meta.coupon_end_date as string) < (meta.coupon_start_date as string)) && (
-                <p className="text-xs text-red-500 mt-1">{t('programs.couponConfig.endDateBeforeStart')}</p>
-              )}
+                onChange={e => set('coupon_end_date', e.target.value)}
+                aria-invalid={endIssues.length > 0} />
+              {endIssues.map(issue => (
+                <p key={issue.code} className="text-xs text-red-500 mt-1">{t(COUPON_DATE_ISSUE_KEYS[issue.code])}</p>
+              ))}
             </div>
           </div>
         )}

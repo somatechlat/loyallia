@@ -3,7 +3,9 @@ Loyallia Card Models (Loyalty Programs)
 Core models for all 10 card types with shared base properties and type-specific metadata.
 """
 
+from datetime import date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.db import models
 
@@ -34,6 +36,23 @@ class BarcodeType(models.TextChoices):
     CODE_128 = "code_128", "Code 128"
     PDF_417 = "pdf417", "PDF417"
     DATA_MATRIX = "data_matrix", "Data Matrix"
+
+
+def _parse_meta_date(value: object, field: str) -> date | None:
+    """Parse a metadata date value (``YYYY-MM-DD``); ``None`` when absent.
+
+    Used by the coupon date rules so malformed values fail with a clear
+    field-specific error instead of slipping through string comparisons.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"{field} must be a valid YYYY-MM-DD date") from None
 
 
 class Card(TimestampedModel):
@@ -305,11 +324,38 @@ class Card(TimestampedModel):
         if not isinstance(usage_limit, int) or usage_limit < 1:
             raise ValueError("usage_limit_per_customer must be positive integer")
 
-        # Date validation: end_date must be after start_date when provided
+        # Date validation (gap §12): end_date may not be before start_date
+        # (same-day ranges are valid) and a date that is new or changed cannot
+        # be in the past. Unchanged stored values pass so already-running or
+        # expired coupons stay editable.
         coupon_start = self.get_metadata_field("coupon_start_date")
         coupon_end = self.get_metadata_field("coupon_end_date")
-        if coupon_start and coupon_end and str(coupon_end) <= str(coupon_start):
-            raise ValueError("coupon_end_date must be after coupon_start_date")
+        start_date = _parse_meta_date(coupon_start, "coupon_start_date")
+        end_date = _parse_meta_date(coupon_end, "coupon_end_date")
+        if start_date and end_date and end_date < start_date:
+            raise ValueError("coupon_end_date must be on or after coupon_start_date")
+
+        stored_meta: dict = {}
+        if self.pk:
+            row = Card.objects.filter(pk=self.pk).values("metadata").first()
+            stored_meta = (row or {}).get("metadata") or {}
+        tz_name = getattr(self.tenant, "timezone", None) or "America/Guayaquil"
+        try:
+            tz = ZoneInfo(tz_name)
+        except Exception:
+            tz = ZoneInfo("UTC")
+        today = datetime.now(tz).date()
+        for field, raw, parsed in (
+            ("coupon_start_date", coupon_start, start_date),
+            ("coupon_end_date", coupon_end, end_date),
+        ):
+            if parsed is None or not str(raw).strip():
+                continue
+            old = stored_meta.get(field)
+            if old is not None and str(old).strip() == str(raw).strip():
+                continue  # unchanged stored value
+            if parsed < today:
+                raise ValueError(f"{field} cannot be in the past")
 
         self.validate_linked_card_config()
 
