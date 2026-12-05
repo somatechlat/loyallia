@@ -3,11 +3,12 @@ import { useState, useEffect, useRef } from 'react';
 import { programsApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
 import { QRCodeSVG } from 'qrcode.react';
 import { getWhatsAppShareUrl } from '@/lib/constants';
 import { DRAFT_KEYS, useDraftRecovery } from '@/hooks/useSessionRecovery';
-import { buildEnrollFields, ensurePersistedFormFields } from '@/components/enroll/enrollFormFields';
+import { buildEnrollFields } from '@/components/enroll/enrollFormFields';
 import { NumberInput } from '@/components/ui/NumberInput';
 
 import {
@@ -20,13 +21,12 @@ import WalletPreviewContent, { type PreviewWalletDesign } from '@/components/pro
 import { WalletDesignerOverlay } from '@/components/wallet/studio/WalletDesignerOverlay';
 import type { WalletPassStudioState, CardType } from '@/components/wallet/types/unified-state';
 import { createDefaultState, makeDefaultStateFor } from '@/hooks/useWalletStudio';
-import { buildWalletDesignMetadata } from '@/components/wallet/serialization';
+import { buildProgramCreatePayload } from '@/components/programs/createPayload';
 import FormBuilder, { type FormField } from '@/components/programs/FormBuilder';
 import StepBar from '@/components/programs/new/StepBar';
 import ProgramReviewStep from '@/components/programs/new/ProgramReviewStep';
 import LocationPlanNotice from '@/components/locations/LocationPlanNotice';
-import { programWizardStep0Schema, programWizardStep2Schema } from '@/lib/validations';
-import { normalizeCreditExpiryMeta } from '@/lib/credit-expiry';
+import { programDraftSaveSchema, programWizardStep0Schema, programWizardStep2Schema } from '@/lib/validations';
 import type { ZodError } from 'zod';
 
 /** Convert a WalletPassStudioState into the flat preview shape WalletPreviewContent expects. */
@@ -106,6 +106,7 @@ interface ProgramDraftState {
 
 export default function NewProgramPage() {
   const { t } = useI18n();
+  const router = useRouter();
   const STEPS_COUNT = 4;
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -243,6 +244,21 @@ export default function NewProgramPage() {
     return true;
   };
 
+  /** Surface a create/save failure from the API with its validation detail. */
+  const showCreateError = (err: unknown) => {
+    const axiosErr = err as { response?: { data?: { detail?: unknown; message?: string; error?: string } } };
+    const detail = axiosErr?.response?.data?.detail;
+    let msg: string;
+    if (Array.isArray(detail)) {
+      msg = detail.map((d: Record<string, unknown>) => `${(d.loc as string[])?.join('.')}: ${d.msg}`).join('; ');
+    } else if (typeof detail === 'string') {
+      msg = detail;
+    } else {
+      msg = axiosErr?.response?.data?.message || axiosErr?.response?.data?.error || t('programs.new.toast.createError');
+    }
+    toast.error(msg);
+  };
+
   const handleSubmit = async () => {
     // Validate required images for wallet passes
     const hasLogo = !!(walletDesign.images.logo?.url && !walletDesign.images.logo.url.startsWith('blob:'));
@@ -253,51 +269,51 @@ export default function NewProgramPage() {
 
     setLoading(true);
     try {
-      const walletMetadata = buildWalletDesignMetadata(walletDesign);
-      // Map designer images to legacy fields for backward compat
-      // Only strip blob:/data: URLs that were never uploaded to storage.
-      // Permanent URLs (/assets/..., https://...) are preserved as-is.
-      const clean = (url: string) => url.startsWith('blob:') || url.startsWith('data:') ? '' : url;
-      // Use images.strip for both platforms (heroImage is a legacy alias)
-      const stripUrl = walletDesign.images.strip?.url || walletDesign.images.heroImage?.url || '';
-      const legacyImages = {
-        logo_url: clean(walletDesign.images.logo?.url ?? ''),
-        strip_image_url: clean(stripUrl),
-        icon_url: clean(walletDesign.images.icon?.url ?? ''),
-      };
-      // Prepend card type label to program name
-      const typeLabel = t(CARD_TYPE_LABEL_KEYS[form.card_type]?.labelKey ?? 'programs.cardTypes.stamp');
-      const displayName = t('programs.new.namePattern', { type: typeLabel, name: form.name });
-      const resp = await programsApi.create({
-        ...form,
-        name: displayName,
-        ...legacyImages,
-        metadata: {
-          ...meta,
-          // CBK-01: persist the explicit credit-expiry mode next to the legacy
-          // days field (legacy rows without a mode keep working via days mapping).
-          ...(form.card_type === 'cashback' ? normalizeCreditExpiryMeta(meta) : {}),
-          // R9a: always persist form_fields (defaults when the user accepted them).
-          form_fields: ensurePersistedFormFields(meta, t),
-          ...walletMetadata,
-        }
-      });
+      const { payload } = buildProgramCreatePayload({ form, meta, walletDesign, t });
+      const resp = await programsApi.create(payload);
       toast.success(t('programs.new.toast.created'));
       // R13: clear the draft only after a successful submit.
       discardDraft();
       setCreatedProgram({ id: resp.data.id, name: resp.data.name });
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { detail?: unknown; message?: string; error?: string } } };
-      const detail = axiosErr?.response?.data?.detail;
-      let msg: string;
-      if (Array.isArray(detail)) {
-        msg = detail.map((d: Record<string, unknown>) => `${(d.loc as string[])?.join('.')}: ${d.msg}`).join('; ');
-      } else if (typeof detail === 'string') {
-        msg = detail;
-      } else {
-        msg = axiosErr?.response?.data?.message || axiosErr?.response?.data?.error || t('programs.new.toast.createError');
-      }
-      toast.error(msg);
+      showCreateError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /**
+   * Save the program as an unpublished draft straight from the config step
+   * (gap §8: "Draft save should be available from configuration"). Only a card
+   * type and a program name are required — the remaining config is finished
+   * later from the program detail page, where the draft can also be activated.
+   */
+  const handleSaveDraft = async () => {
+    setValidationErrors({});
+    try {
+      programDraftSaveSchema.parse(form);
+    } catch (err) {
+      const zodErr = err as ZodError;
+      const fieldErrors: Record<string, string> = {};
+      zodErr.errors.forEach((e) => {
+        fieldErrors[e.path.join('.')] = e.message;
+      });
+      setValidationErrors(fieldErrors);
+      toast.error(t('programs.new.nav.validationError'));
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { payload, displayName } = buildProgramCreatePayload({ form, meta, walletDesign, t });
+      // The API creates programs unpublished — the row lands in the drafts list.
+      const resp = await programsApi.create(payload);
+      toast.success(t('programs.new.toast.draftSaved', { name: displayName }));
+      // R13: clear the local draft only after a successful save.
+      discardDraft();
+      router.push(`/programs/${resp.data.id}`);
+    } catch (err: unknown) {
+      showCreateError(err);
     } finally {
       setLoading(false);
     }
@@ -539,7 +555,7 @@ export default function NewProgramPage() {
                     maxLength={100}
                     className={`input ${validationErrors.internal_name ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : ''}`}
                     placeholder={t('programs.new.step2.internalNamePlaceholder')}
-                    value={form.internal_name}
+                    value={form.internal_name || ''}
                     onChange={e => {
                       setValidationErrors(prev => { const n = { ...prev }; delete n.internal_name; return n; });
                       setForm(f => ({ ...f, internal_name: e.target.value }));
@@ -711,39 +727,56 @@ export default function NewProgramPage() {
             {step + 1} / {STEPS_COUNT}
           </span>
 
-          {step < 3 ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (!validateStep(step)) {
-                  toast.error(t('programs.new.nav.validationError'));
-                  return;
-                }
-                setStep(s => s + 1);
-              }}
-              className="btn-primary flex items-center gap-2"
-              disabled={!canNext()}
-              id="wizard-next"
-            >
-              {t('programs.new.nav.next')}
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className="btn-primary flex items-center gap-2"
-              disabled={loading || !form.name}
-              id="submit-program"
-            >
-              {loading ? <span className="spinner w-4 h-4" /> : (
-                <>
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                  {t('programs.new.nav.create')}
-                </>
-              )}
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {/* Gap §8: draft save must be available from the config step. */}
+            {step === 2 && (
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                className="btn-secondary flex items-center gap-2"
+                disabled={loading}
+                id="save-program-draft"
+                data-testid="save-draft-btn"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></svg>
+                {t('programs.new.nav.saveDraft')}
+              </button>
+            )}
+
+            {step < 3 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!validateStep(step)) {
+                    toast.error(t('programs.new.nav.validationError'));
+                    return;
+                  }
+                  setStep(s => s + 1);
+                }}
+                className="btn-primary flex items-center gap-2"
+                disabled={!canNext()}
+                id="wizard-next"
+              >
+                {t('programs.new.nav.next')}
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                className="btn-primary flex items-center gap-2"
+                disabled={loading || !form.name}
+                id="submit-program"
+              >
+                {loading ? <span className="spinner w-4 h-4" /> : (
+                  <>
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    {t('programs.new.nav.create')}
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
