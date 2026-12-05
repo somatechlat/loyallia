@@ -25,7 +25,11 @@ function makeConfig(pushMessage = ''): CouponCardConfig {
     couponDescription: '',
     specialPromotionText: '',
     couponExpiry: 'unlimited',
+    pushTitle: '',
     pushMessage,
+    expiryReminder: false,
+    expiryReminderTitle: '',
+    expiryReminderMessage: '',
     cutLineStyle: 'dashed',
     discountBadgeStyle: 'pill',
     offerTag: '',
@@ -54,12 +58,11 @@ describe('CouponTab push module', () => {
   it('shows the verbatim help texts in the tooltips', () => {
     renderTab();
     const moduleEl = screen.getByTestId('coupon-push-module');
-    const infoButtons = within(moduleEl).getAllByRole('button', { name: /Info/i });
-    fireEvent.click(infoButtons[0]!);
+    fireEvent.click(within(moduleEl).getByRole('button', { name: 'Info: Notificación automática al guardar el cupón' }));
     expect(
       screen.getByText('Define el mensaje que recibirá el cliente cuando guarde este cupón en su wallet.'),
     ).toBeTruthy();
-    fireEvent.click(infoButtons[1]!);
+    fireEvent.click(within(moduleEl).getByRole('button', { name: 'Info: Mensaje push' }));
     expect(
       screen.getByText('Este mensaje se enviará automáticamente una sola vez cuando el cliente active el cupón.'),
     ).toBeTruthy();
@@ -97,12 +100,81 @@ describe('CouponTab push module', () => {
 
   it('inserts emojis into the draft through the emoji picker', () => {
     const { onChange } = renderTab();
-    fireEvent.click(screen.getByRole('button', { name: /emoji/i }));
+    const messageInput = screen.getByTestId('push-message-input');
+    const messageRow = messageInput.closest('div')!;
+    fireEvent.click(within(messageRow).getByRole('button', { name: /emoji/i }));
     fireEvent.click(screen.getByText('🍕'));
     expect((screen.getByTestId('push-message-input') as HTMLInputElement).value).toBe('🍕');
     // Emoji is still a draft until saved.
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('push-message-save'));
     expect(onChange).toHaveBeenCalledWith({ pushMessage: '🍕' });
+  });
+});
+
+describe('CouponTab push module — title and expiry reminder', () => {
+  it('commits the push title together with the message in one patch', () => {
+    const { onChange } = renderTab();
+    fireEvent.change(screen.getByTestId('push-title-input'), { target: { value: '🎉 ¡Cupón guardado!' } });
+    fireEvent.change(screen.getByTestId('push-message-input'), { target: { value: 'Disfruta tu beneficio' } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('push-message-save'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      pushTitle: '🎉 ¡Cupón guardado!',
+      pushMessage: 'Disfruta tu beneficio',
+    });
+  });
+
+  it('commits only the fields that changed', () => {
+    const { onChange } = renderTab(makeConfig('Guardado'));
+    fireEvent.change(screen.getByTestId('push-title-input'), { target: { value: 'Solo título' } });
+    fireEvent.click(screen.getByTestId('push-message-save'));
+    expect(onChange).toHaveBeenCalledWith({ pushTitle: 'Solo título' });
+  });
+
+  it('enables the reminder with seeded copy and reveals its editor', () => {
+    const { onChange } = renderTab();
+    expect(screen.queryByTestId('push-reminder-title-input')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('push-expiry-reminder-toggle'));
+    // The toggle is a mode switch: it commits at once and seeds the reminder
+    // copy with real (editable) localized text — never a raw i18n key.
+    expect(onChange).toHaveBeenCalledWith({
+      expiryReminder: true,
+      expiryReminderTitle: '⏰ Tu cupón está por vencer',
+      expiryReminderMessage: 'Úsalo antes de la fecha de vencimiento y no pierdas tu descuento.',
+    });
+  });
+
+  it('does not re-seed reminder copy that already exists', () => {
+    const config = {
+      ...makeConfig(),
+      expiryReminder: false,
+      expiryReminderTitle: 'Recordatorio propio',
+      expiryReminderMessage: 'Cuerpo propio',
+    };
+    const { onChange } = renderTab(config);
+    fireEvent.click(screen.getByTestId('push-expiry-reminder-toggle'));
+    // Existing copy is preserved: the patch only flips the mode switch.
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ expiryReminder: true });
+  });
+
+  it('edits the reminder copy as draft and saves it through the same button', () => {
+    const config = { ...makeConfig(), expiryReminder: true };
+    const { onChange } = renderTab(config);
+    fireEvent.change(screen.getByTestId('push-reminder-title-input'), { target: { value: '⏰ Último día' } });
+    fireEvent.change(screen.getByTestId('push-reminder-message-input'), { target: { value: 'Hoy vence tu cupón' } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('push-message-dirty')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('push-message-save'));
+    expect(onChange).toHaveBeenCalledWith({
+      expiryReminderTitle: '⏰ Último día',
+      expiryReminderMessage: 'Hoy vence tu cupón',
+    });
+    expect(screen.getByTestId('push-message-saved')).toBeTruthy();
+    expect(screen.queryByTestId('push-message-dirty')).toBeNull();
   });
 });

@@ -259,12 +259,51 @@ const CouponConfig = React.memo(function CouponConfig({ meta, setMeta }: ConfigP
         <div className="mt-4 flex items-center gap-3">
           <input type="checkbox" id="push_expiry_reminder" className="w-4 h-4 rounded border-surface-300 text-brand-500 focus:ring-brand-500"
             checked={!!meta.push_expiry_reminder}
-            onChange={e => set('push_expiry_reminder', e.target.checked)} />
+            onChange={e => {
+              // Enabling the reminder seeds its copy from localized defaults:
+              // the reminder is delivered as literal text (the dispatch has no
+              // templating), so it always starts from real copy the merchant
+              // can edit — never from a raw i18n key.
+              const checked = e.target.checked;
+              setMeta(prev => ({
+                ...prev,
+                push_expiry_reminder: checked,
+                ...(checked && !prev.push_reminder_title
+                  ? { push_reminder_title: t('programs.couponConfig.reminderTitleDefault') }
+                  : {}),
+                ...(checked && !prev.push_reminder_message
+                  ? { push_reminder_message: t('programs.couponConfig.reminderMessageDefault') }
+                  : {}),
+              }));
+            }} />
           <label htmlFor="push_expiry_reminder" className="text-sm text-surface-700 dark:text-surface-300">
             {t('programs.couponConfig.expiryReminder')}
           </label>
           <Tooltip text={t('programs.couponConfig.expiryReminderTooltip')} />
         </div>
+        {Boolean(meta.push_expiry_reminder) && (
+          <div className="mt-3 space-y-3">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <label className="label mb-0">{t('programs.couponConfig.reminderTitle')}</label>
+                <Tooltip text={t('programs.couponConfig.reminderCopyHelp')} />
+              </div>
+              <input type="text" className="input" placeholder={t('programs.couponConfig.reminderTitlePlaceholder')} maxLength={60}
+                value={meta.push_reminder_title as string ?? ''}
+                onChange={e => set('push_reminder_title', e.target.value)}
+                data-testid="push-reminder-title-input" />
+            </div>
+            <div>
+              <label className="label">{t('programs.couponConfig.reminderMessage')}</label>
+              <textarea className="input min-h-[80px] resize-none"
+                placeholder={t('programs.couponConfig.reminderMessagePlaceholder')}
+                maxLength={178} value={meta.push_reminder_message as string ?? ''}
+                onChange={e => set('push_reminder_message', e.target.value)}
+                data-testid="push-reminder-message-input" />
+            </div>
+            <p className="text-xs text-surface-400">{t('programs.couponConfig.reminderHint')}</p>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -10,7 +10,7 @@ import { NumberInput } from '@/components/ui/NumberInput';
 import EmojiPickerButton from '@/components/ui/EmojiPickerButton';
 import InfoTooltip from '@/components/ui/InfoTooltip';
 import { CharCounter } from '@/components/wallet/studio/CharCounter';
-import { PUSH_MESSAGE_MAX_LENGTH } from '@/lib/push-notification-limits';
+import { PUSH_MESSAGE_MAX_LENGTH, PUSH_TITLE_MAX_LENGTH } from '@/lib/push-notification-limits';
 import { useI18n } from '@/lib/i18n';
 
 export interface CouponTabProps {
@@ -31,6 +31,32 @@ const BADGE_STYLE_OPTIONS: Array<{ value: CouponCardConfig['discountBadgeStyle']
   { value: 'circle', labelKey: 'wallet.studio.coupon.circle' },
   { value: 'tag', labelKey: 'wallet.studio.coupon.tag' },
 ];
+
+/** Merchant-typed copy of the push module, edited as one draft. */
+interface PushModuleDraft {
+  pushTitle: string;
+  pushMessage: string;
+  expiryReminderTitle: string;
+  expiryReminderMessage: string;
+}
+
+/** Client-enforced text limits per push module field. */
+const PUSH_FIELD_LIMITS: Record<keyof PushModuleDraft, number> = {
+  pushTitle: PUSH_TITLE_MAX_LENGTH,
+  pushMessage: PUSH_MESSAGE_MAX_LENGTH,
+  expiryReminderTitle: PUSH_TITLE_MAX_LENGTH,
+  expiryReminderMessage: PUSH_MESSAGE_MAX_LENGTH,
+};
+
+/** Draft view of the push-module copy stored in the card config. */
+function pushDraftFromConfig(config: CouponCardConfig): PushModuleDraft {
+  return {
+    pushTitle: config.pushTitle ?? '',
+    pushMessage: config.pushMessage ?? '',
+    expiryReminderTitle: config.expiryReminderTitle ?? '',
+    expiryReminderMessage: config.expiryReminderMessage ?? '',
+  };
+}
 
 function CutLinePreview({ style }: { style: CouponCardConfig['cutLineStyle'] }) {
   const dashArray = {
@@ -88,33 +114,80 @@ export function CouponTab({ config, onChange }: CouponTabProps) {
 
   /* Push notification module — draft/commit so the explicit "Guardar" button
      reflects a real state change (client spec: certainty that the push text
-     was saved). The draft is committed to the card config only on save. */
-  const [pushDraft, setPushDraft] = useState(config.pushMessage);
-  const [pushCommitted, setPushCommitted] = useState(config.pushMessage);
+     was saved). The draft covers the whole module copy (title, message and
+     expiry-reminder copy) and is committed to the card config only on save.
+     The expiry-reminder toggle is a mode switch and commits at once, seeding
+     the reminder copy from localized defaults the first time it is enabled. */
+  const [pushDraft, setPushDraft] = useState<PushModuleDraft>(() => pushDraftFromConfig(config));
+  const [pushCommitted, setPushCommitted] = useState<PushModuleDraft>(() => pushDraftFromConfig(config));
   const [pushSaved, setPushSaved] = useState(false);
-  const pushDirty = pushDraft !== pushCommitted;
+  const pushDirty = (Object.keys(pushDraft) as Array<keyof PushModuleDraft>).some(
+    (key) => pushDraft[key] !== pushCommitted[key]
+  );
 
   useEffect(() => {
-    // External config updates (e.g. template presets) win over the draft.
-    setPushDraft(config.pushMessage);
-    setPushCommitted(config.pushMessage);
-  }, [config.pushMessage]);
+    // External config updates (e.g. template presets) win over clean fields;
+    // locally edited (unsaved) fields keep the merchant's draft.
+    const next = pushDraftFromConfig(config);
+    setPushDraft((draft) => {
+      const merged = { ...next };
+      for (const key of Object.keys(next) as Array<keyof PushModuleDraft>) {
+        if (draft[key] !== pushCommitted[key]) merged[key] = draft[key];
+      }
+      return merged;
+    });
+    setPushCommitted(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config.pushTitle, config.pushMessage, config.expiryReminderTitle, config.expiryReminderMessage]);
 
-  const handlePushDraftChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setPushDraft(e.target.value.slice(0, PUSH_MESSAGE_MAX_LENGTH));
-    setPushSaved(false);
-  }, []);
+  const handlePushDraftChange = useCallback(
+    (field: keyof PushModuleDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setPushDraft((d) => ({ ...d, [field]: e.target.value.slice(0, PUSH_FIELD_LIMITS[field]) }));
+      setPushSaved(false);
+    },
+    []
+  );
 
-  const handlePushEmoji = useCallback((emoji: string) => {
-    setPushDraft((d) => (d + emoji).slice(0, PUSH_MESSAGE_MAX_LENGTH));
+  const handlePushEmoji = useCallback((field: keyof PushModuleDraft, emoji: string) => {
+    setPushDraft((d) => ({ ...d, [field]: (d[field] + emoji).slice(0, PUSH_FIELD_LIMITS[field]) }));
     setPushSaved(false);
   }, []);
 
   const handlePushSave = useCallback(() => {
-    onChange({ pushMessage: pushDraft });
+    // Commit only the fields that actually changed so the config patch stays
+    // minimal and last-edit-wins across the wizard mirrors.
+    const changed: Partial<CouponCardConfig> = {};
+    if (pushDraft.pushTitle !== pushCommitted.pushTitle) changed.pushTitle = pushDraft.pushTitle;
+    if (pushDraft.pushMessage !== pushCommitted.pushMessage) changed.pushMessage = pushDraft.pushMessage;
+    if (pushDraft.expiryReminderTitle !== pushCommitted.expiryReminderTitle) {
+      changed.expiryReminderTitle = pushDraft.expiryReminderTitle;
+    }
+    if (pushDraft.expiryReminderMessage !== pushCommitted.expiryReminderMessage) {
+      changed.expiryReminderMessage = pushDraft.expiryReminderMessage;
+    }
+    if (Object.keys(changed).length > 0) onChange(changed);
     setPushCommitted(pushDraft);
     setPushSaved(true);
-  }, [onChange, pushDraft]);
+  }, [onChange, pushDraft, pushCommitted]);
+
+  const handleReminderToggle = useCallback(
+    (checked: boolean) => {
+      const patch: Partial<CouponCardConfig> = { expiryReminder: checked };
+      if (checked) {
+        // Seed the reminder copy with localized defaults the merchant can edit:
+        // the reminder is delivered as literal text (the dispatch has no
+        // templating), so it always starts from real copy, never from a key.
+        if (!config.expiryReminderTitle && !pushDraft.expiryReminderTitle) {
+          patch.expiryReminderTitle = t('wallet.studio.coupon.reminderTitleDefault');
+        }
+        if (!config.expiryReminderMessage && !pushDraft.expiryReminderMessage) {
+          patch.expiryReminderMessage = t('wallet.studio.coupon.reminderMessageDefault');
+        }
+      }
+      onChange(patch);
+    },
+    [onChange, config.expiryReminderTitle, config.expiryReminderMessage, pushDraft.expiryReminderTitle, pushDraft.expiryReminderMessage, t]
+  );
 
   const validationErrors = useMemo(() => {
     const errors: string[] = [];
@@ -232,6 +305,32 @@ export function CouponTab({ config, onChange }: CouponTabProps) {
 
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
+            <label htmlFor="coupon-push-title" className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
+              {t('wallet.studio.coupon.pushTitle')}
+            </label>
+            <span className="text-[9px] font-medium text-neutral-400 dark:text-neutral-500 uppercase">
+              {t('wallet.studio.coupon.pushOptional')}
+            </span>
+            <InfoTooltip explanation={t('wallet.studio.coupon.pushTitleHelp')} label="wallet.studio.coupon.pushTitle" />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <input
+              id="coupon-push-title"
+              type="text"
+              value={pushDraft.pushTitle}
+              onChange={handlePushDraftChange('pushTitle')}
+              placeholder={t('wallet.studio.coupon.pushTitlePlaceholder')}
+              maxLength={PUSH_TITLE_MAX_LENGTH}
+              className="flex-1 px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              data-testid="push-title-input"
+            />
+            <EmojiPickerButton onEmojiSelect={(emoji) => handlePushEmoji('pushTitle', emoji)} className="shrink-0" />
+          </div>
+          <CharCounter count={pushDraft.pushTitle.length} max={PUSH_TITLE_MAX_LENGTH} testId="push-title-count" />
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
             <label htmlFor="coupon-push-message" className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
               {t('wallet.studio.coupon.pushMessage')}
             </label>
@@ -244,37 +343,94 @@ export function CouponTab({ config, onChange }: CouponTabProps) {
             <input
               id="coupon-push-message"
               type="text"
-              value={pushDraft}
-              onChange={handlePushDraftChange}
+              value={pushDraft.pushMessage}
+              onChange={handlePushDraftChange('pushMessage')}
               placeholder={t('wallet.studio.coupon.pushPlaceholder')}
               maxLength={PUSH_MESSAGE_MAX_LENGTH}
               className="flex-1 px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               data-testid="push-message-input"
             />
-            <EmojiPickerButton onEmojiSelect={handlePushEmoji} className="shrink-0" />
+            <EmojiPickerButton onEmojiSelect={(emoji) => handlePushEmoji('pushMessage', emoji)} className="shrink-0" />
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <CharCounter count={pushDraft.length} max={PUSH_MESSAGE_MAX_LENGTH} testId="push-message-count" />
-            <button
-              type="button"
-              onClick={handlePushSave}
-              disabled={!pushDirty}
-              className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[10px] font-medium transition-colors"
-              data-testid="push-message-save"
-            >
-              {t('wallet.studio.coupon.pushSave')}
-            </button>
-            {pushSaved && !pushDirty && (
-              <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400" data-testid="push-message-saved">
-                ✓ {t('wallet.studio.coupon.pushSaved')}
-              </span>
-            )}
-            {pushDirty && (
-              <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400" data-testid="push-message-dirty">
-                {t('wallet.studio.coupon.pushUnsaved')}
-              </span>
-            )}
+          <CharCounter count={pushDraft.pushMessage.length} max={PUSH_MESSAGE_MAX_LENGTH} testId="push-message-count" />
+        </div>
+
+        {/* Expiry reminder — rides the beforeExpiry dispatch (3 days). */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <input
+              id="studio-push-expiry-reminder"
+              type="checkbox"
+              checked={config.expiryReminder}
+              onChange={(e) => handleReminderToggle(e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-neutral-300 dark:border-neutral-600 text-blue-600 focus:ring-blue-500"
+              data-testid="push-expiry-reminder-toggle"
+            />
+            <label htmlFor="studio-push-expiry-reminder" className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
+              {t('wallet.studio.coupon.reminderToggle')}
+            </label>
+            <InfoTooltip explanation={t('wallet.studio.coupon.reminderToggleHelp')} label="wallet.studio.coupon.reminderToggle" />
           </div>
+          {config.expiryReminder && (
+            <div className="space-y-1 pl-5">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="coupon-reminder-title" className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
+                  {t('wallet.studio.coupon.reminderTitle')}
+                </label>
+                <InfoTooltip explanation={t('wallet.studio.coupon.reminderCopyHelp')} label="wallet.studio.coupon.reminderMessage" />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="coupon-reminder-title"
+                  type="text"
+                  value={pushDraft.expiryReminderTitle}
+                  onChange={handlePushDraftChange('expiryReminderTitle')}
+                  placeholder={t('wallet.studio.coupon.reminderTitlePlaceholder')}
+                  maxLength={PUSH_TITLE_MAX_LENGTH}
+                  className="flex-1 px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="push-reminder-title-input"
+                />
+                <EmojiPickerButton onEmojiSelect={(emoji) => handlePushEmoji('expiryReminderTitle', emoji)} className="shrink-0" />
+              </div>
+              <CharCounter count={pushDraft.expiryReminderTitle.length} max={PUSH_TITLE_MAX_LENGTH} testId="push-reminder-title-count" />
+              <div className="flex items-center gap-1.5">
+                <textarea
+                  id="coupon-reminder-message"
+                  value={pushDraft.expiryReminderMessage}
+                  onChange={handlePushDraftChange('expiryReminderMessage')}
+                  placeholder={t('wallet.studio.coupon.reminderMessagePlaceholder')}
+                  maxLength={PUSH_MESSAGE_MAX_LENGTH}
+                  rows={2}
+                  className="flex-1 px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                  data-testid="push-reminder-message-input"
+                />
+                <EmojiPickerButton onEmojiSelect={(emoji) => handlePushEmoji('expiryReminderMessage', emoji)} className="shrink-0" />
+              </div>
+              <CharCounter count={pushDraft.expiryReminderMessage.length} max={PUSH_MESSAGE_MAX_LENGTH} testId="push-reminder-message-count" />
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handlePushSave}
+            disabled={!pushDirty}
+            className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[10px] font-medium transition-colors"
+            data-testid="push-message-save"
+          >
+            {t('wallet.studio.coupon.pushSave')}
+          </button>
+          {pushSaved && !pushDirty && (
+            <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400" data-testid="push-message-saved">
+              ✓ {t('wallet.studio.coupon.pushSaved')}
+            </span>
+          )}
+          {pushDirty && (
+            <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400" data-testid="push-message-dirty">
+              {t('wallet.studio.coupon.pushUnsaved')}
+            </span>
+          )}
         </div>
       </div>
 
