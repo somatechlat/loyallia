@@ -175,6 +175,10 @@ export function makeDefaultStateFor(
       allowMultipleUsers: 'ONE_USER_ALL_DEVICES',
       messages: [],
       notifyPreference: false,
+      infoModule: {
+        enabled: true,
+        showLastUpdateTime: true,
+      },
     },
     programNotifications: getDefaultProgramNotifications(),
     ui: {

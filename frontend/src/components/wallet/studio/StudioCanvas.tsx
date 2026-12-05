@@ -9,6 +9,7 @@
 
 import React from 'react';
 import { useI18n } from '@/lib/i18n';
+import { buildInfoModuleRows } from '@/lib/wallet-info-module';
 import type { WalletPassStudioState, PlatformView, BarcodeFormat } from '@/components/wallet/types/unified-state';
 import { AppleWalletCard, AppleWalletBackCard } from '@/components/wallet/AppleWalletPreview';
 import { GoogleWalletCard, GoogleWalletBackCard } from '@/components/wallet/GoogleWalletPreview';
@@ -239,6 +240,18 @@ export function StudioCanvas({ state, platformView, showBack, zoom = 1 }: Studio
     [state.backContent.links],
   );
 
+  // Google info module rows (INF-03): enabled card-info fields, templates
+  // resolved and paired two per row — mirrors the infoModuleData the pass
+  // builder emits so the preview matches the issued pass.
+  const googleInfoModule = React.useMemo(() => {
+    const cfg = state.google.infoModule;
+    if (!cfg?.enabled) return undefined;
+    return {
+      showLastUpdateTime: cfg.showLastUpdateTime,
+      rows: buildInfoModuleRows(state.backContent.fields, (v) => resolveLegacyTemplate(v, backCtx)),
+    };
+  }, [state.google.infoModule, state.backContent.fields, backCtx]);
+
   const showApple = platformView === 'apple' || platformView === 'both';
   const showGoogle = platformView === 'google' || platformView === 'both';
 
@@ -343,6 +356,7 @@ export function StudioCanvas({ state, platformView, showBack, zoom = 1 }: Studio
                   cardTypeConfig={cardTypeConfig}
                   backFields={sharedBackFields}
                   backLinks={sharedBackLinks}
+                  infoModule={googleInfoModule}
                 />
               ) : (
                 <GoogleWalletCard

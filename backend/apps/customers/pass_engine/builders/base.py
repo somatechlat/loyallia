@@ -13,6 +13,8 @@ from apps.tenants.models import PlatformSetting
 from common.messages import get_message
 from common.platform_config import get_platform_config
 
+from .card_info import CARD_INFO_VALUE_KEYS, _build_card_info_values, _get_v2_google_info_module_config
+
 logger = logging.getLogger(__name__)
 
 # Google Wallet API barcode type mapping (ref: developers.google.com/wallet/generic/rest/v1/Barcode)
@@ -185,6 +187,11 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
         {discount_tier}, {current_tier}, {membership_tier}
         {qr_code}, {account_id}, {balance}, {points}
         {bundle_remaining}, {bundle_size}
+    Card-info runtime keys (INF-02/INF-03, mirrored from the Apple V2 context):
+        {terms}, {expiry}, {expiration_date}, {next_reward}
+        {points_balance}, {loyalty_points}, {total_visits}, {visit_count}
+        {reward_levels}, {locations}, {issuer_info}, {serial_number}
+        {created_by}, {last_updated}, {referral_share}
     """
     if not template or not isinstance(template, str):
         return template or ""
@@ -202,6 +209,9 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
         or 0
     )
     reward = card_type_config.get("rewardDescription") or metadata.get("reward_description") or ""
+    # Card-info values (INF-02/INF-03) resolve lazily: templates without a
+    # card-info token never touch the pass/tenant data those values need.
+    card_info_values: dict | None = None
     schema_context = {
         "customer": {
             "name": customer_name,
@@ -238,6 +248,7 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
     template = resolve_template(template, schema_context)
 
     def _replacer(match: re.Match) -> str:
+        nonlocal card_info_values
         key = match.group(1).strip().lower()
 
         if key == "customer_name":
@@ -292,6 +303,10 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
         if key == "company_name":
             metadata = card.metadata or {}
             return str(pass_data.get("company_name", metadata.get("company_name", card.name)))
+        if key in CARD_INFO_VALUE_KEYS:
+            if card_info_values is None:
+                card_info_values = _build_card_info_values(card, customer_pass, customer, tenant)
+            return card_info_values[key]
 
         # Unknown token: leave as-is so the pass still shows the literal token
         return match.group(0)
@@ -307,6 +322,10 @@ def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
     back_fields = back_content.get("fields") if isinstance(back_content, dict) else []
     if not isinstance(back_fields, list):
         back_fields = []
+
+    # When the Google info module renders the card-info fields (INF-03), keep
+    # them out of textModulesData so they never double-render on the pass.
+    info_module_enabled = bool(_get_v2_google_info_module_config(card).get("enabled"))
 
     modules = []
 
@@ -357,50 +376,17 @@ def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
             continue
         if back_field.get("isLink"):
             continue
+        if info_module_enabled and str(back_field.get("id") or "").startswith("card-info-"):
+            continue
         header = back_field.get("label", "")
-        body = back_field.get("value", "")
+        # Resolve templates here too (Apple parity): static values pass through
+        # unchanged, runtime tokens never leak raw onto the pass.
+        body = _resolve_v2_dynamic_value(str(back_field.get("value") or ""), card, customer_pass, customer, tenant)
         field_id = back_field.get("id") or f"back_field_{idx}"
         if header or body:
             modules.append({"header": header, "body": body, "id": field_id})
 
     return modules
-
-
-def _build_v2_links_module_data(card) -> list:
-    """Build Google Wallet linksModuleData.uris from WalletStudio V2 back content."""
-    wallet_studio = _get_wallet_studio(card)
-    back_content = wallet_studio.get("backContent") or {}
-    back_fields = back_content.get("fields") if isinstance(back_content, dict) else []
-    if not isinstance(back_fields, list):
-        return []
-
-    uris = []
-    for back_field in back_fields:
-        if not isinstance(back_field, dict):
-            continue
-        if not back_field.get("isLink"):
-            continue
-        uri = back_field.get("value") or back_field.get("url") or ""
-        description = back_field.get("label") or back_field.get("description") or "Link"
-        field_id = back_field.get("id") or f"link_{len(uris)}"
-        if uri:
-            uris.append({"uri": uri, "description": description, "id": field_id})
-
-    # Also include any explicit links from google config
-    google_cfg = _get_v2_google_config(card)
-    extra_links = google_cfg.get("linksModuleUris") or []
-    if isinstance(extra_links, list):
-        for link in extra_links:
-            if isinstance(link, dict) and link.get("uri"):
-                uris.append(
-                    {
-                        "uri": link["uri"],
-                        "description": link.get("description", "Link"),
-                        "id": link.get("id") or f"google_link_{len(uris)}",
-                    }
-                )
-
-    return uris
 
 
 def _transform_google_rows(rows: list) -> list:

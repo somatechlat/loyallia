@@ -142,6 +142,20 @@ export interface AppleSpecificConfig {
   expirationDate?: string;
 }
 
+/**
+ * Google Wallet info module (infoModuleData) presentation settings — INF-03.
+ *
+ * The module content is the shared card-info field selection (the same
+ * designer toggles that feed the Apple back fields); these options only
+ * control how Google renders those label/value rows.
+ */
+export interface GoogleInfoModuleConfig {
+  /** Emit the card-info fields as infoModuleData rows on the Google pass. */
+  enabled: boolean;
+  /** Show the pass' last update timestamp under the rows (showLastUpdateTime). */
+  showLastUpdateTime: boolean;
+}
+
 export interface GoogleSpecificConfig {
   passType: GooglePassType;
   programName: string;
@@ -155,6 +169,11 @@ export interface GoogleSpecificConfig {
   helpUri?: string;
   messages: Array<{ header: string; body: string }>;
   notifyPreference: boolean;
+  /**
+   * Info module settings (INF-03). Absent on states saved before INF-03 —
+   * those keep the legacy text-module rendering until the merchant opts in.
+   */
+  infoModule?: GoogleInfoModuleConfig;
 }
 
 export interface WalletColors {

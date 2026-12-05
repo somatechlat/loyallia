@@ -138,4 +138,46 @@ describe('GoogleWalletBackCard', () => {
     expect(screen.getByText('Válido por 12 meses')).toBeTruthy();
     expect(screen.getByText('Sitio web')).toBeTruthy();
   });
+
+  it('renders info module rows and the last update line (INF-03)', () => {
+    renderCard(
+      <GoogleWalletBackCard
+        form={baseForm}
+        infoModule={{
+          showLastUpdateTime: true,
+          rows: [
+            {
+              columns: [
+                { label: 'Visitas totales', value: '12' },
+                { label: 'Balance de puntos', value: '1,250' },
+              ],
+            },
+            { columns: [{ label: 'Términos de uso', value: 'Sin canje por efectivo.' }] },
+          ],
+        }}
+      />,
+    );
+    const moduleEl = screen.getByTestId('google-info-module');
+    expect(moduleEl.textContent).toContain('Información');
+    expect(moduleEl.textContent).toContain('Visitas totales');
+    expect(moduleEl.textContent).toContain('1,250');
+    expect(moduleEl.textContent).toContain('Sin canje por efectivo.');
+    expect(screen.getByTestId('google-info-module-updated')).toBeTruthy();
+  });
+
+  it('hides the last update line when showLastUpdateTime is off', () => {
+    renderCard(
+      <GoogleWalletBackCard
+        form={baseForm}
+        infoModule={{ showLastUpdateTime: false, rows: [{ columns: [{ label: 'A', value: 'B' }] }] }}
+      />,
+    );
+    expect(screen.getByTestId('google-info-module')).toBeTruthy();
+    expect(screen.queryByTestId('google-info-module-updated')).toBeNull();
+  });
+
+  it('omits the info module block when absent', () => {
+    renderCard(<GoogleWalletBackCard form={baseForm} />);
+    expect(screen.queryByTestId('google-info-module')).toBeNull();
+  });
 });

@@ -198,6 +198,20 @@ export function buildContext(
     expiration_date: '',
     current_date: new Date().toISOString().slice(0, 10),
     barcode_data: '0000 0000 0000',
+    // Card-info runtime fields (INF-01/INF-02) — sample values so the previews
+    // render illustrative content instead of blanking the tokens.
+    terms: t('wallet.preview.terms'),
+    expiry: t('wallet.preview.validUntilDate'),
+    next_reward: t('wallet.preview.reward'),
+    points_balance: '1,250',
+    total_visits: '12',
+    reward_levels: `${t('wallet.studio.vip.badgeBronze')} 5%, ${t('wallet.studio.vip.badgeSilver')} 10%, ${t('wallet.studio.vip.badgeGold')} 15%`,
+    locations: 'Sucursal Centro',
+    issuer_info: 'Loyallia',
+    serial_number: '0000 0000 0000',
+    created_by: 'Loyallia',
+    last_updated: new Date().toISOString().slice(0, 10),
+    referral_share: 'https://rewards.loyallia.com/enroll/demo',
   };
 
   if (!cardTypeConfig) return defaults;
