@@ -131,14 +131,6 @@ export const GOOGLE_WALLET_TYPES: Record<string, { type: string; labelKey: strin
   multipass:          { type: 'GenericClass',  labelKey: 'programs.googleWalletTypes.generic' },
 };
 
-/* ─── Apple Image Support per Pass Style (per official Apple docs) ── */
-export const APPLE_IMAGE_SUPPORT: Record<string, { strip: boolean; thumbnail: boolean }> = {
-  storeCard:   { strip: true,  thumbnail: false },
-  coupon:      { strip: true,  thumbnail: false },
-  generic:     { strip: false, thumbnail: true },
-  eventTicket: { strip: true,  thumbnail: true },
-};
-
 /* ═════════════════════════════════════════════════════════════════════
    PLATFORM-SPECIFIC WALLET DESIGN SPECIFICATIONS
    ═════════════════════════════════════════════════════════════════════ */

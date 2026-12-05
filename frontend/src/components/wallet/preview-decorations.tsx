@@ -43,8 +43,6 @@ export { getShapeClass };
 
 /* ── Stamp grid ───────────────────────────────────────────────────── */
 
-export type StampGridLayout = '5x2' | '3x3' | '10x1' | '4x2' | '6x2' | '4x4' | 'dynamic';
-
 const LAYOUT_GRID: Record<string, { cols: number; rows: number }> = {
   '5x2': { cols: 5, rows: 2 },
   '3x3': { cols: 3, rows: 3 },

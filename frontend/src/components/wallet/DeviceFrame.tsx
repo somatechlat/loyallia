@@ -42,8 +42,6 @@ function stageStyle(width?: number): React.CSSProperties {
 const IPHONE_ASPECT = '393 / 852';
 /** Pixel-class Android screen aspect (20:9). */
 const ANDROID_ASPECT = '1080 / 2400';
-/** Apple Watch case aspect. */
-const WATCH_ASPECT = '176 / 222';
 
 function StatusBarIcons() {
   return (
@@ -237,93 +235,4 @@ export function AndroidFrame({ children, chrome = true, width }: DeviceFrameProp
  */
 export function Pixel7Frame(props: DeviceFrameProps) {
   return <AndroidFrame {...props} />;
-}
-
-/**
- * @description Apple Watch frame for Pass Designer-style dual previews.
- * @param {DeviceFrameProps} props - Frame props
- * @returns JSX.Element
- */
-export function AppleWatchFrame({ children, chrome = true, width }: DeviceFrameProps) {
-  const watchStyle: React.CSSProperties = {
-    width: typeof width === 'number' ? clampStage(Math.min(width, 200)) : '100%',
-    maxWidth: 200,
-  };
-
-  if (!chrome) {
-    return (
-      <div className="mx-auto" style={watchStyle} data-testid="apple-watch-frame">
-        {children}
-      </div>
-    );
-  }
-
-  return (
-    <div className="relative mx-auto" style={watchStyle} data-testid="apple-watch-frame">
-      {/* Band */}
-      <div className="absolute left-1/2 -translate-x-1/2 -top-4 w-[38%] h-[18%] rounded-t-[18px] bg-zinc-800 border border-zinc-700" aria-hidden />
-      <div className="absolute left-1/2 -translate-x-1/2 -bottom-4 w-[38%] h-[18%] rounded-b-[18px] bg-zinc-800 border border-zinc-700" aria-hidden />
-      {/* Case */}
-      <div
-        className={`relative overflow-hidden border-2 border-zinc-500 ${CARD_SHADOW.card}`}
-        style={{
-          aspectRatio: WATCH_ASPECT,
-          borderRadius: '28%',
-          background: 'linear-gradient(145deg, rgb(63 63 70), rgb(24 24 27))',
-        }}
-      >
-        {/* Digital crown */}
-        <div className="absolute -right-[4px] top-[18%] w-[4px] h-[16%] bg-zinc-400 rounded-r" aria-hidden />
-        <div className="absolute -right-[3px] top-[38%] w-[3px] h-[12%] bg-zinc-500 rounded-r" aria-hidden />
-        {/* Screen */}
-        <div
-          className="absolute overflow-hidden bg-black flex flex-col"
-          style={{ inset: '5%', borderRadius: '22%' }}
-        >
-          <div className="px-2.5 pt-2.5 pb-1 flex items-center justify-between shrink-0">
-            <span className={`${CARD_TYPE_SCALE.xs} text-zinc-300 font-medium`}>9:41</span>
-            <div className="flex items-center gap-0.5 text-zinc-300" aria-hidden>
-              <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9z" />
-              </svg>
-              <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z" />
-              </svg>
-            </div>
-          </div>
-          <div className="flex-1 overflow-hidden px-1.5 pb-1.5 min-h-0">
-            {children}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * @description Side-by-side iPhone + Apple Watch preview (Pass Designer parity).
- * @param {Object} props - Component props
- * @param {React.ReactNode} props.iphone - iPhone pass content
- * @param {React.ReactNode} props.watch - Apple Watch pass content
- * @param {boolean} [props.showWatch=true] - Toggle watch preview
- * @param {number} [props.width] - iPhone stage width
- * @returns JSX.Element
- */
-export function DualDevicePreview({
-  iphone,
-  watch,
-  showWatch = true,
-  width,
-}: {
-  iphone: React.ReactNode;
-  watch?: React.ReactNode;
-  showWatch?: boolean;
-  width?: number;
-}) {
-  return (
-    <div className="flex items-start justify-center gap-5" data-testid="dual-device-preview">
-      <IPhone15ProFrame width={width}>{iphone}</IPhone15ProFrame>
-      {showWatch && watch ? <AppleWatchFrame>{watch}</AppleWatchFrame> : null}
-    </div>
-  );
 }

@@ -413,79 +413,6 @@ const BELL_GIFT: MotifArtwork = {
   ],
 };
 
-/* ------------------------------------------------------------------ */
-/*  Registry                                                          */
-/* ------------------------------------------------------------------ */
-
-export interface MotifEntry {
-  id: string;
-  name: string;
-  group: 'food' | 'retail' | 'services' | 'loyalty';
-  art: MotifArtwork;
-  /** Paired empty/outlined variant id, when one exists. */
-  emptyId?: string;
-}
-
-export const STAMP_MOTIFS: MotifEntry[] = [
-  // Food & drink
-  { id: 'motif-coffee', name: 'Coffee Cup', group: 'food', art: COFFEE, emptyId: 'motif-coffee-empty' },
-  { id: 'motif-croissant', name: 'Croissant', group: 'food', art: CROISSANT, emptyId: 'motif-croissant-empty' },
-  { id: 'motif-cocktail', name: 'Cocktail', group: 'food', art: COCKTAIL },
-  { id: 'motif-pizza', name: 'Pizza Slice', group: 'food', art: PIZZA, emptyId: 'motif-pizza-empty' },
-  { id: 'motif-burger', name: 'Burger', group: 'food', art: BURGER, emptyId: 'motif-burger-empty' },
-  { id: 'motif-ice-cream', name: 'Ice Cream', group: 'food', art: ICE_CREAM },
-
-  // Retail
-  { id: 'motif-shopping-bag', name: 'Shopping Bag', group: 'retail', art: SHOPPING_BAG, emptyId: 'motif-shopping-bag-empty' },
-  { id: 'motif-gift', name: 'Gift Box', group: 'retail', art: GIFT, emptyId: 'motif-gift-empty' },
-  { id: 'motif-tag', name: 'Tag', group: 'retail', art: TAG },
-  { id: 'motif-crown', name: 'Crown', group: 'retail', art: CROWN, emptyId: 'motif-crown-empty' },
-  { id: 'motif-star', name: 'Star', group: 'retail', art: STAR, emptyId: 'motif-star-empty' },
-  { id: 'motif-heart', name: 'Heart', group: 'retail', art: HEART, emptyId: 'motif-heart-empty' },
-  { id: 'motif-diamond', name: 'Diamond', group: 'retail', art: DIAMOND },
-
-  // Services
-  { id: 'motif-scissors', name: 'Scissors', group: 'services', art: SCISSORS },
-  { id: 'motif-spray', name: 'Spray Bottle', group: 'services', art: SPRAY },
-  { id: 'motif-car', name: 'Car', group: 'services', art: CAR, emptyId: 'motif-car-empty' },
-  { id: 'motif-barber', name: 'Scissors & Comb', group: 'services', art: BARBER },
-  { id: 'motif-paw', name: 'Paw', group: 'services', art: PAW },
-  { id: 'motif-leaf', name: 'Leaf', group: 'services', art: LEAF, emptyId: 'motif-leaf-empty' },
-
-  // Loyalty
-  { id: 'motif-check', name: 'Check', group: 'loyalty', art: CHECK, emptyId: 'motif-check-empty' },
-  { id: 'motif-flame', name: 'Flame', group: 'loyalty', art: FLAME, emptyId: 'motif-flame-empty' },
-  { id: 'motif-bolt', name: 'Bolt', group: 'loyalty', art: BOLT },
-  { id: 'motif-medal', name: 'Medal', group: 'loyalty', art: MEDAL },
-  { id: 'motif-rocket', name: 'Rocket', group: 'loyalty', art: ROCKET },
-  { id: 'motif-sparkle', name: 'Sparkle', group: 'loyalty', art: SPARKLE },
-  { id: 'motif-badge', name: 'Badge', group: 'loyalty', art: GEM_HEART_BADGE },
-  { id: 'motif-bell', name: 'Bell', group: 'loyalty', art: BELL_GIFT },
-];
-
-/** Empty/outlined stamp variants — matched pairs for unfilled slots. */
-export const STAMP_EMPTY_MOTIFS: MotifEntry[] = STAMP_MOTIFS.filter(
-  (m): m is MotifEntry & { emptyId: string } => Boolean(m.emptyId),
-).map((m) => ({
-  id: m.emptyId,
-  name: m.name,
-  group: m.group,
-  art: { filled: m.art.outline, outline: m.art.outline },
-}));
-
-export function getMotifById(id: string): MotifEntry | undefined {
-  return (
-    STAMP_MOTIFS.find((m) => m.id === id) ??
-    STAMP_EMPTY_MOTIFS.find((m) => m.id === id)
-  );
-}
-
-export function getMotifPaths(id: string, variant: 'filled' | 'outline' = 'filled'): string[] {
-  const motif = getMotifById(id);
-  if (!motif) return [];
-  return variant === 'outline' ? motif.art.outline : motif.art.filled;
-}
-
 /**
  * Path art keyed by full icon id (filled + empty variants).
  */
@@ -586,8 +513,6 @@ export const MOTIF_META: Record<string, MotifMeta> = {
   'motif-badge': { id: 'motif-badge', name: 'Badge', group: 'loyalty', outline: false },
   'motif-bell': { id: 'motif-bell', name: 'Bell', group: 'loyalty', outline: false },
 };
-
-export type MotifId = keyof typeof MOTIF_ART;
 
 /** Safe lookup — never returns undefined under `noUncheckedIndexedAccess`. */
 export function motifArt(id: string): MotifArtwork {

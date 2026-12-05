@@ -105,14 +105,3 @@ export function parseProgramNotifications(raw: unknown): ProgramNotificationSett
     },
   };
 }
-
-/**
- * Resolve a stored copy field for display: catalog keys become localized
- * copy; anything else (user-typed text) passes through unchanged.
- */
-export function resolveNotificationCopy(
-  value: string,
-  t: (key: string, vars?: Record<string, string | number>) => string
-): string {
-  return t(value);
-}

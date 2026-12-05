@@ -80,7 +80,3 @@ export function getShapeClass(shape: string): string {
       return 'rounded-full';
   }
 }
-
-export function getShapePath(shape: string): string {
-  return STAMP_SHAPE_PATHS[shape as StampShapeId] ?? STAMP_SHAPE_PATHS.circle;
-}

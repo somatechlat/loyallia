@@ -231,12 +231,6 @@ export const DEVICE_CHROME = {
 /** Default card background when a program has not chosen one. */
 export const DEFAULT_CARD_BACKGROUND = '#1a1a2e';
 
-/** Stamp / progress glyphs (real icons are rendered by `ui/StampIcons`). */
-export const PROGRESS_SLOT = {
-  filled: 'filled',
-  empty: 'empty',
-} as const;
-
 /** Build a bar of `filled / total` slot descriptors. */
 export function progressSlots(
   filled: number,

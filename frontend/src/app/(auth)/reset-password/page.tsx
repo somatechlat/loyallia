@@ -89,6 +89,13 @@ function ResetForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      {/* If the submit button is clicked before React hydrates, the browser performs a
+          native GET submit. These hidden fields keep uid/token in the query string so
+          that reload re-renders this same form instead of destroying the reset link.
+          The password inputs intentionally have no name attribute: passwords must
+          never end up in a URL. */}
+      <input type="hidden" name="uid" value={uid} readOnly />
+      <input type="hidden" name="token" value={token} readOnly />
       <div>
         <h2 className="text-xl font-bold text-surface-900 dark:text-white">{t('auth.resetPassword.title')}</h2>
         <p className="text-surface-500 text-sm mt-1">{t('auth.resetPassword.subtitle')}</p>
