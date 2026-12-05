@@ -104,8 +104,8 @@ function ResetForm() {
       <div>
         <label className="label" htmlFor="new-pw">{t('auth.resetPassword.newPasswordLabel')}</label>
         <div className="relative">
-          <input id="new-pw" type={showPassword ? 'text' : 'password'} className="input pr-10" placeholder={t('auth.resetPassword.newPasswordPlaceholder')}
-            value={password} onChange={e => setPassword(e.target.value)} required minLength={PASSWORD_MIN_LENGTH} />
+          <input id="new-pw" type={showPassword ? 'text' : 'password'} className="input pr-10"
+            value={password} onChange={e => setPassword(e.target.value)} required minLength={PASSWORD_MIN_LENGTH} placeholder={t('auth.resetPassword.newPasswordPlaceholder', { min: PASSWORD_MIN_LENGTH })} />
           <button type="button" onClick={() => setShowPassword(!showPassword)}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"
             aria-label={showPassword ? t('auth.resetPassword.hidePassword') : t('auth.resetPassword.showPassword')}>

@@ -225,7 +225,7 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }: Profil
                       maxLength={128}
                       onChange={(e) => setNewPw(e.target.value)}
                       className="input w-full pr-10"
-                      placeholder={t('dashboard.profile.newPasswordPlaceholder')}
+                      placeholder={t('dashboard.profile.newPasswordPlaceholder', { min: PASSWORD_MIN_LENGTH })}
                     />
                     <button type="button" onClick={() => setShowNewPw(!showNewPw)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors"

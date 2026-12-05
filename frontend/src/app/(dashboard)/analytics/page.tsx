@@ -9,9 +9,18 @@ import { useI18n } from '@/lib/i18n';
 
 // BUG-003/004 fix: removed @ts-nocheck and `as any` casts
 // PERF-003: Single dynamic import wrapper for all recharts (was 13 separate chunks)
+
+/** Loading placeholder for the lazily-loaded chart bundle (i18n-aware). */
+function ChartLoadingFallback() {
+  const { t } = useI18n();
+  return (
+    <div className="h-60 flex items-center justify-center text-surface-400 text-sm animate-pulse">{t('analytics.loadingCharts')}</div>
+  );
+}
+
 const ChartContent = dynamic(
   () => import('@/components/dashboard/ChartContent').then(m => ({ default: m.default })),
-  { ssr: false, loading: () => <div className="h-60 flex items-center justify-center text-surface-400 text-sm animate-pulse">Cargando gráficos...</div> }
+  { ssr: false, loading: () => <ChartLoadingFallback /> }
 );
 
 // Types

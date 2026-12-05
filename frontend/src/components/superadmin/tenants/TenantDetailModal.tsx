@@ -412,7 +412,7 @@ export default function TenantDetailModal({ tenant, onClose, onUpdate }: TenantD
                     type="text"
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
-                    placeholder={t('superadmin.tenants.detail.newPasswordPlaceholder')}
+                    placeholder={t('superadmin.tenants.detail.newPasswordPlaceholder', { min: PASSWORD_MIN_LENGTH })}
                     minLength={PASSWORD_MIN_LENGTH}
                     className="flex-1 px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-white/60 backdrop-blur-sm text-sm"
                   />
