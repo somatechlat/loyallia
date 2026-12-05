@@ -182,6 +182,10 @@ def update_program(card: Card, data: dict, tenant) -> Card:
             redistribute_card_design = None
 
         try:
+            # Saves with update_fields bypass Card.save() type-config
+            # validation (audit MEDIUM-8): run the same clean() before writing
+            # so an update can never persist an invalid card configuration.
+            card.clean()
             with transaction.atomic():
                 card.save(update_fields=update_fields + ["updated_at"])
                 if update_loyalty_class_async is not None:

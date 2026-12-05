@@ -55,6 +55,73 @@ def _parse_meta_date(value: object, field: str) -> date | None:
         raise ValueError(f"{field} must be a valid YYYY-MM-DD date") from None
 
 
+def coerce_int(value: object) -> int | None:
+    """Coerce int-like values (``3``, ``3.0``, ``"3"``) to ``int``; else ``None``.
+
+    JSON round-trips and API payloads commonly deliver whole numbers as
+    floats or strings; validators must not reject those while the redemption
+    engine happily consumes them (or vice versa).
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else None
+    if isinstance(value, str):
+        try:
+            return int(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def configured_usage_limit(*sources) -> object | None:
+    """Return the raw first-configured usage-limit value (or ``None``).
+
+    Scans *sources* in order for ``usage_limit_per_customer`` (or the legacy
+    metadata key ``usage_limit``). Kept separate from
+    :func:`resolve_usage_limit_per_customer` so validators can distinguish an
+    explicit ``0`` (valid "no uses allowed") from an unparseable value after
+    the fail-closed collapsing below.
+    """
+    for source in sources:
+        if not source:
+            continue
+        raw = source.get("usage_limit_per_customer")
+        if raw is None:
+            raw = source.get("usage_limit")
+        if raw is not None:
+            return raw
+    return None
+
+
+def resolve_usage_limit_per_customer(*sources) -> int | None:
+    """Resolve the per-customer usage limit from ordered config sources.
+
+    Canonical source shared by ``Card.validate_coupon_config`` and the
+    redemption engine so configuration validation and enforcement can never
+    disagree again (the validator historically read ``metadata`` while
+    enforcement only read ``redemption_rules``).
+
+    The first source that configures ``usage_limit_per_customer`` (or the
+    legacy metadata key ``usage_limit``) wins. Returns:
+
+    * ``int >= 1`` — the effective per-customer limit;
+    * ``0`` — the configured value is invalid (negative or unparseable) or an
+      explicit ``0``: every use is denied (fail closed) instead of silently
+      becoming unlimited;
+    * ``None`` — nothing configured anywhere: unlimited.
+    """
+    raw = configured_usage_limit(*sources)
+    if raw is None:
+        return None
+    limit = coerce_int(raw)
+    return limit if limit is not None and limit >= 1 else 0
+
+
 class Card(TimestampedModel):
     """
     Base loyalty program configuration.
@@ -250,6 +317,16 @@ class Card(TimestampedModel):
         self.metadata[key] = value
         self.save(update_fields=["metadata", "updated_at"])
 
+    def usage_limit_per_customer(self) -> int | None:
+        """Canonical per-customer usage limit for this card.
+
+        Delegates to :func:`resolve_usage_limit_per_customer` with
+        ``redemption_rules`` first (the storage the redemption engine
+        historically enforced) and the legacy ``metadata`` keys second, so
+        config validation and enforcement resolve the exact same value.
+        """
+        return resolve_usage_limit_per_customer(self.redemption_rules, self.metadata)
+
     # Card-type specific validation and helpers
     def validate_stamp_config(self) -> None:
         """Validate stamp card configuration."""
@@ -288,11 +365,16 @@ class Card(TimestampedModel):
             mode = "unlimited" if expiry_days == 0 else "defined_period"
         elif mode not in ("unlimited", "defined_period", "defined_at_issue"):
             raise ValueError("credit_expiry_mode must be 'unlimited', 'defined_period' or 'defined_at_issue'")
+        # Validate the EFFECTIVE day count (metadata first, typed column as
+        # fallback) instead of the metadata entry alone, so a row whose days
+        # live only in the typed column cannot claim 'unlimited'. Int-like
+        # floats (e.g. 30.0 from a JSON round-trip) coerce instead of being
+        # rejected by an isinstance(int) check.
+        effective_days = coerce_int(expiry_days)
         if mode == "unlimited":
-            meta_days = self.get_metadata_field("credit_expiry_days", 0)
-            if not isinstance(meta_days, int) or meta_days != 0:
+            if effective_days != 0:
                 raise ValueError("credit_expiry_days must be 0 when credit_expiry_mode is 'unlimited'")
-        elif not isinstance(expiry_days, int) or expiry_days < 1:
+        elif effective_days is None or effective_days < 1:
             raise ValueError("credit_expiry_days must be positive integer")
 
         # CBK-02/03/04: points lifetime, happy hours and the cashback tier
@@ -320,9 +402,17 @@ class Card(TimestampedModel):
             if discount_type == "percentage" and discount_value > 100:
                 raise ValueError("percentage discount cannot exceed 100%")
 
-        usage_limit = self.get_metadata_field("usage_limit_per_customer", 1)
-        if not isinstance(usage_limit, int) or usage_limit < 1:
-            raise ValueError("usage_limit_per_customer must be positive integer")
+        # Canonical limit source shared with the redemption engine
+        # (redemption_rules first, legacy metadata keys second) so a limit that
+        # passes validation is exactly the value enforcement will apply. A
+        # configured value must be a non-negative integer; 0 is valid and means
+        # "no uses allowed" (enforced fail-closed, like
+        # UsageLimitValidator has always done for redemption_rules).
+        raw_limit = configured_usage_limit(self.redemption_rules, self.metadata)
+        if raw_limit is not None:
+            limit = coerce_int(raw_limit)
+            if limit is None or limit < 0:
+                raise ValueError("usage_limit_per_customer must be a non-negative integer")
 
         # Date validation (gap §12): end_date may not be before start_date
         # (same-day ranges are valid) and a date that is new or changed cannot

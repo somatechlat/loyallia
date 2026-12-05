@@ -20,7 +20,9 @@ multiplier boundaries never drift through binary floats.
 Time-of-day handling uses the customer's local wall clock: happy hours are a
 business-hours concept and the pass page renders them where the member is.
 Weekdays are ``0`` (Sunday) .. ``6`` (Saturday), matching JavaScript's
-``Date.getDay()``.
+``Date.getDay()``. NOTE: the redemption rule ``allowed_days_of_week``
+(``apps/redemption/rules.py``) uses the opposite convention — Python's
+``datetime.weekday()``, 0=Monday .. 6=Sunday.
 """
 
 from __future__ import annotations
@@ -180,7 +182,11 @@ def _validate_happy_hour_window(index: int, window: object) -> tuple[tuple[int, 
 
     ``start``/``end`` are minutes since midnight and ``weekdays`` is the set of
     days the window applies to, so the caller can collect intervals per
-    weekday for the overlap check.
+    weekday for the overlap check. Days use the JavaScript convention
+    (0=Sunday … 6=Saturday); note this is the OPPOSITE of the redemption rule
+    ``allowed_days_of_week`` (``apps/redemption/rules.py``), which uses
+    Python's ``datetime.weekday()`` (0=Monday). Do not copy values between
+    the two.
     """
     label = f"happy_hours[{index}]"
     if not isinstance(window, Mapping):
