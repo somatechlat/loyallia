@@ -168,13 +168,14 @@ test.describe('Registration Form @auth', () => {
     expect(page.url()).toContain('/register');
   });
 
-  test('Register form validates password length (min 8)', async ({ page }) => {
+  test('Register form validates password length (min 12)', async ({ page }) => {
     await page.goto('/register', { waitUntil: 'networkidle' });
     await page.locator('#register-business_name').fill('TestBiz');
     await page.locator('#register-first_name').fill('Test');
     await page.locator('#register-last_name').fill('User');
     await page.locator('#register-email').fill('test@loyallia.com');
-    await page.locator('#register-password').fill('short');
+    // 11 chars: accepted by the old policy, rejected by the 12-char minimum
+    await page.locator('#register-password').fill('password123');
     await page.locator('#register-btn').click();
     await page.waitForSelector('#register-btn', { timeout: 5000 });
     // Should stay on register (password too short)

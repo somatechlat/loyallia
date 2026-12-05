@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { authApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useI18n } from '@/lib/i18n';
+import { PASSWORD_MIN_LENGTH } from '@/lib/password-policy';
 
 /**
  * Props for the ProfileModal component.
@@ -69,8 +70,8 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }: Profil
       setPwError(t('dashboard.profile.passwordFieldsRequired'));
       return;
     }
-    if (newPw.length < 8) {
-      setPwError(t('dashboard.profile.passwordMinLengthError'));
+    if (newPw.length < PASSWORD_MIN_LENGTH) {
+      setPwError(t('dashboard.profile.passwordMinLengthError', { min: PASSWORD_MIN_LENGTH }));
       return;
     }
     if (newPw !== confirmPw) {
@@ -220,7 +221,7 @@ export default function ProfileModal({ user, onClose, onProfileUpdated }: Profil
                     <input
                       type={showNewPw ? 'text' : 'password'}
                       value={newPw}
-                      minLength={8}
+                      minLength={PASSWORD_MIN_LENGTH}
                       maxLength={128}
                       onChange={(e) => setNewPw(e.target.value)}
                       className="input w-full pr-10"
