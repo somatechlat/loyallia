@@ -24,6 +24,7 @@ import { buildWalletDesignMetadata } from '@/components/wallet/serialization';
 import FormBuilder, { type FormField } from '@/components/programs/FormBuilder';
 import StepBar from '@/components/programs/new/StepBar';
 import ProgramReviewStep from '@/components/programs/new/ProgramReviewStep';
+import LocationPlanNotice from '@/components/locations/LocationPlanNotice';
 import { programWizardStep0Schema, programWizardStep2Schema } from '@/lib/validations';
 import { normalizeCreditExpiryMeta } from '@/lib/credit-expiry';
 import type { ZodError } from 'zod';
@@ -558,6 +559,11 @@ export default function NewProgramPage() {
                     + {t('programs.new.step2.addLocation')}
                   </button>
                 </div>
+                {/* Plan-limit awareness (STP-03): these rows annotate where the
+                    card is valid, not managed sites, so they are not gated by
+                    the plan; the notice still routes merchants who need more
+                    locations to the plan upgrade. */}
+                <LocationPlanNotice />
                 {form.locations.map((loc, i) => (
                   <div key={i} className="flex gap-2 items-center mb-2 bg-surface-50 dark:bg-surface-800/50 p-2 rounded-lg border border-surface-200 dark:border-surface-700">
                     <input type="text" className="input flex-1 text-sm py-1" placeholder={t('programs.new.step2.locationNamePlaceholder')} value={loc.name} onChange={e => {

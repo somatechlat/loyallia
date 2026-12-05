@@ -702,15 +702,17 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| Location management | ✅ `form.locations` array | Present |
-| Plan-based location limit | ❌ **NOT enforced** | **GAP** — No limit based on plan |
-| Upgrade prompt on limit | ❌ **NOT implemented** | **GAP** |
-| $10/location add-on | ❌ **NOT implemented** | **GAP** |
-| Auto-activate after payment | ❌ **NOT implemented** | **GAP** |
+| Location management | ✅ Sites page CRUD + per-card `form.locations` array | Present |
+| Plan-based location limit | ✅ Enforced in `create_location` via `check_plan_limit(tenant, "locations")` (`LocationLimitTest`) | Closed 2026-12-05 |
+| Upgrade prompt on limit | ✅ `LocationPlanNotice` on sites page + card-creation locations step → `/billing/upgrade` | Closed 2026-12-05 |
+| $10/location add-on | ⏳ **PENDING DECISION** — see note below | Open (decision) |
+| Auto-activate after payment | ⏳ **PENDING DECISION** — depends on the add-on | Open (decision) |
 
-**Verdict:** NOT IMPLEMENTED. Locations are unlimited regardless of plan.
+**Verdict (updated 2026-12-05):** Plan-based limit is enforced backend-side (`apps/tenants/api.py::create_location` + `common/plan_enforcement.py`) and surfaced frontend-side with an upgrade prompt (limit reached or plan without locations). Remaining scope is commercial, not functional.
 
-**Gap Size:** MEDIUM-LARGE — Requires billing integration
+> **Pending decision — "$10 per additional location" add-on (2026-12-05):** the client request asks for a paid option to exceed the plan's location limit at $10 per extra location, auto-activated after payment. No such payment flow exists today (billing covers plan subscriptions only), so reaching the limit routes to plan upgrade. Implementing the add-on requires a billing product/checkout decision (recurring vs. one-off per location, proration, and how `max_locations` interacts with purchased extras) and is deliberately deferred until that decision is made. Nothing in the code assumes the add-on; when the decision lands, the enforcement seam is `check_plan_limit` + the `LocationPlanNotice` CTA.
+
+**Gap Size:** LOW (functional) — remaining work is a billing decision, not feature development.
 
 ---
 
