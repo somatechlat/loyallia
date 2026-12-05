@@ -17,7 +17,7 @@ from apps.customers.models import CustomerPass
 from apps.customers.segment_api import _apply_segment_filter
 from common.messages import get_message
 from common.permissions import is_manager_or_owner, is_owner, jwt_auth
-from common.plan_enforcement import check_plan_limit, require_active_subscription
+from common.plan_enforcement import plan_limit_guard, require_active_subscription
 from common.request import TenantRequest, require_tenant
 from common.schemas import MessageOut  # noqa: F401 -- re-exported for other modules
 from common.shortcuts import get_object_or_404
@@ -328,10 +328,11 @@ def create_program(request: TenantRequest, data: CardCreateIn) -> CardOut:
     if not is_owner(request):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
 
-    check_plan_limit(tenant, "programs", write=True)
-
+    # Limit check + program creation are atomic under the Subscription row
+    # lock (plan_limit_guard): a concurrent create cannot slip past the limit.
     try:
-        card = services.create_program(tenant, data.model_dump())
+        with plan_limit_guard(tenant, "programs"):
+            card = services.create_program(tenant, data.model_dump())
     except ValueError as exc:
         msg = str(exc)
         if msg == "PROGRAM_DUPLICATE_NAME":

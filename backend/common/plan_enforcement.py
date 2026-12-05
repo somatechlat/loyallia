@@ -10,9 +10,12 @@ Architecture:
     - @enforce_limit("customers"): blocks if resource count >= plan max.
     - @require_feature("ai_assistant"): blocks if feature not in plan.
 
-    check_plan_limit() uses select_for_update() to prevent TOCTOU race
-    conditions where concurrent requests both pass the
-    limit check and create resources beyond the plan limit.
+    check_plan_limit() is the standalone gate. plan_limit_guard() is the
+    TOCTOU-safe primitive: it holds the select_for_update() row lock across
+    both the limit check and the caller's counted write, so concurrent
+    requests cannot both pass the check and create resources beyond the plan
+    limit. Creation endpoints wrap their create block in the guard;
+    @enforce_limit wraps the whole view in it.
 
 Performance (Rule 12):
     - get_tenant_limits(): 1 query (Subscription with plan FK).
@@ -34,6 +37,7 @@ Usage:
 Called by: Customer CRUD, Program CRUD, Notification endpoints, Location endpoints.
 """
 
+import contextlib
 import functools
 import logging
 import types
@@ -78,6 +82,12 @@ def get_tenant_limits(tenant) -> dict:
 
     Returns a dict of resource_name → max_count.
     PERF: Single query with FK follow to SubscriptionPlan.
+
+    Every value is resolved through ``Subscription.get_limit()`` — the same
+    path enforcement uses — so the limits shown here can never diverge from
+    the limits ``check_plan_limit()`` enforces (audit MEDIUM-3: a trial
+    subscription linked to a 999999-valued 'trial' plan row must report
+    TRIAL_LIMITS, not the raw plan row).
     """
     from apps.billing.models import Subscription
 
@@ -86,15 +96,14 @@ def get_tenant_limits(tenant) -> dict:
         return {}
 
     plan = subscription.subscription_plan
-    if not plan and subscription.is_trial_active:
-        from apps.billing.models import TRIAL_LIMITS
+    if not plan:
+        if not subscription.is_trial_active:
+            return {}
+        from apps.billing.constants import TRIAL_LIMITS
 
         return dict(TRIAL_LIMITS)
 
-    if not plan:
-        return {}
-
-    return plan.limits
+    return {resource: subscription.get_limit(resource) for resource in plan.limits}
 
 
 def get_current_usage(tenant, resource: str) -> int:
@@ -312,11 +321,48 @@ def _count_wallet_pass_updates_month(tenant) -> int:
 # CHECK FUNCTIONS
 
 
+def _fetch_subscription(tenant, lock: bool = False):
+    """Fetch the tenant's Subscription row, optionally under a row lock.
+
+    Raises:
+        HttpError 402: No subscription found (payment required).
+    """
+    from apps.billing.models import Subscription
+
+    qs = Subscription.objects.select_for_update() if lock else Subscription.objects
+    subscription = qs.filter(tenant=tenant).first()
+    if not subscription:
+        raise HttpError(402, get_message("BILLING_PLAN_REQUIRED"))
+    return subscription
+
+
+def _check_plan_limit_locked(tenant, subscription, resource: str) -> None:
+    """Compare current usage against the limit of an already-fetched subscription.
+
+    Shared by check_plan_limit() and plan_limit_guard() so both enforce the
+    exact same rules with the same error contract.
+
+    Raises:
+        HttpError 403: Resource count >= plan limit (or limit <= 0).
+    """
+    limit = subscription.get_limit(resource)
+    if limit <= 0:
+        raise HttpError(403, get_message("PLAN_FEATURE_UNAVAILABLE"))
+
+    current = get_current_usage(tenant, resource)
+    if current >= limit:
+        raise HttpError(
+            403,
+            get_message("PLAN_LIMIT_EXCEEDED", resource=resource, limit=limit),
+        )
+
+
 def check_plan_limit(tenant, resource: str, write: bool = False) -> None:
     """Check if tenant has exceeded their plan limit for a resource.
 
-    TOCTOU race conditions where two concurrent requests both pass the limit
-    check and create resources beyond the plan maximum.
+    Standalone gate: the row lock (when requested) is released when this
+    function returns. When the caller then creates the counted resource,
+    use plan_limit_guard() instead so the check and the write stay atomic.
 
     Args:
         write: When True, acquires a row lock (select_for_update) to prevent
@@ -328,24 +374,44 @@ def check_plan_limit(tenant, resource: str, write: bool = False) -> None:
     """
     from django.db import transaction
 
-    from apps.billing.models import Subscription
+    with transaction.atomic():
+        subscription = _fetch_subscription(tenant, lock=write)
+        _check_plan_limit_locked(tenant, subscription, resource)
+
+
+@contextlib.contextmanager
+def plan_limit_guard(tenant, *resources: str):
+    """Hold the Subscription row lock across a limit check and the guarded write.
+
+    TOCTOU (audit MEDIUM-2): check_plan_limit() releases its row lock when it
+    returns, so two concurrent requests could both pass the check and then
+    both create resources beyond the plan limit. This guard opens one
+    transaction, locks the tenant's Subscription row with select_for_update()
+    and re-checks every given resource; the lock is held until the block
+    exits (the outer transaction commits), so the counted write inside the
+    block cannot interleave with a concurrent check that would pass.
+
+    Usage — the block must contain the write that consumes the quota:
+
+        with plan_limit_guard(tenant, "customers"):
+            customer = create_customer(...)
+
+    Locking note: the lock is on the tenant's single Subscription row, so
+    concurrent quota consumers of the same tenant serialize while different
+    tenants remain fully independent. Keep slow network calls out of the
+    block when the counted write can be placed right after the check.
+
+    Raises:
+        HttpError 402: No subscription found (payment required).
+        HttpError 403: Resource count >= plan limit (upgrade required).
+    """
+    from django.db import transaction
 
     with transaction.atomic():
-        qs = Subscription.objects.select_for_update() if write else Subscription.objects
-        subscription = qs.filter(tenant=tenant).first()
-        if not subscription:
-            raise HttpError(402, get_message("BILLING_PLAN_REQUIRED"))
-
-        limit = subscription.get_limit(resource)
-        if limit <= 0:
-            raise HttpError(403, get_message("PLAN_FEATURE_UNAVAILABLE"))
-
-        current = get_current_usage(tenant, resource)
-        if current >= limit:
-            raise HttpError(
-                403,
-                get_message("PLAN_LIMIT_EXCEEDED", resource=resource, limit=limit),
-            )
+        subscription = _fetch_subscription(tenant, lock=True)
+        for resource in resources:
+            _check_plan_limit_locked(tenant, subscription, resource)
+        yield
 
 
 def check_feature_access(tenant, feature: str) -> None:
@@ -434,16 +500,20 @@ def enforce_limit(resource: str):
     """Decorator factory: check plan limit for a specific resource before execution.
 
     Usage: @enforce_limit("customers")
-    SEC: Uses select_for_update internally to prevent TOCTOU races.
+    SEC: the view body runs inside plan_limit_guard(), i.e. under the
+    Subscription row lock, so the limit check and the view's counted write
+    are atomic (TOCTOU-safe). Only guard-entry failures are rendered as JSON
+    error responses; HttpError raised by the view itself propagates unchanged.
     """
 
     def decorator(func):
         def wrapper(request: HttpRequest, *args, **kwargs):
-            try:
-                check_plan_limit(require_tenant(request), resource, write=True)
-            except HttpError as exc:
-                return _django_json_response_from_http_error(exc)
-            return func(request, *args, **kwargs)
+            with contextlib.ExitStack() as stack:
+                try:
+                    stack.enter_context(plan_limit_guard(require_tenant(request), resource))
+                except HttpError as exc:
+                    return _django_json_response_from_http_error(exc)
+                return func(request, *args, **kwargs)
 
         return _ninja_safe_wrap(func, wrapper)
 

@@ -10,7 +10,6 @@ import logging
 import uuid
 from typing import cast
 
-from django.db import transaction
 from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
@@ -43,9 +42,9 @@ from common.messages import get_message  # noqa: E402
 from common.permissions import is_manager_or_owner, is_owner, jwt_auth  # noqa: E402
 from common.plan_enforcement import (  # noqa: E402
     check_feature_access,
-    check_plan_limit,
     get_current_usage,
     get_tenant_limits,
+    plan_limit_guard,
     require_active_subscription,
 )
 from common.platform_config import (  # noqa: E402
@@ -203,20 +202,23 @@ def list_locations(request):
 def create_location(request, payload: LocationCreateIn):
     if not is_owner(request):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    check_plan_limit(request.tenant, "locations", write=True)
-    check_feature_access(request.tenant, "geo_fencing")
+    # Limit check + location creation are atomic under the Subscription row
+    # lock (plan_limit_guard). The feature gate stays inside the guard so the
+    # existing error precedence (limit before feature) is preserved.
+    with plan_limit_guard(request.tenant, "locations"):
+        check_feature_access(request.tenant, "geo_fencing")
 
-    loc = Location.objects.create(
-        tenant=request.tenant,
-        name=payload.name.strip(),
-        address=payload.address,
-        city=payload.city,
-        country=payload.country,
-        latitude=payload.latitude,
-        longitude=payload.longitude,
-        phone=payload.phone,
-        is_primary=payload.is_primary,
-    )
+        loc = Location.objects.create(
+            tenant=request.tenant,
+            name=payload.name.strip(),
+            address=payload.address,
+            city=payload.city,
+            country=payload.country,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            phone=payload.phone,
+            is_primary=payload.is_primary,
+        )
 
     if payload.is_primary:
         Location.objects.filter(tenant=request.tenant).exclude(id=loc.id).update(is_primary=False)
@@ -332,27 +334,32 @@ def list_team(request):
 def add_team_member(request, payload: TeamMemberCreateIn):
     if not is_owner(request):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    check_plan_limit(request.tenant, "users", write=True)
 
     import secrets
 
     from apps.authentication.models import User, UserManager, UserRole
 
-    if payload.role not in (UserRole.MANAGER, UserRole.STAFF):
-        raise HttpError(400, get_message("VALIDATION_ERROR", detail="Role must be MANAGER or STAFF"))
+    # Limit check + user creation are atomic under the Subscription row lock
+    # (plan_limit_guard). The guard also wraps the validation so the existing
+    # error precedence (limit before payload errors) is preserved.
+    with plan_limit_guard(request.tenant, "users"):
+        if payload.role not in (UserRole.MANAGER, UserRole.STAFF):
+            raise HttpError(400, get_message("VALIDATION_ERROR", detail="Role must be MANAGER or STAFF"))
 
-    if User.objects.filter(email=payload.email, tenant=request.tenant).exists():
-        raise HttpError(400, get_message("VALIDATION_ERROR", detail="Email ya registrado"))
+        if User.objects.filter(email=payload.email, tenant=request.tenant).exists():
+            raise HttpError(400, get_message("VALIDATION_ERROR", detail="Email ya registrado"))
 
-    temp_password = secrets.token_urlsafe(8)
-    user = cast(UserManager, User.objects).create_user(
-        email=payload.email,
-        password=temp_password,
-        first_name=payload.first_name,
-        last_name=payload.last_name,
-        role=payload.role,
-        tenant=request.tenant,
-    )
+        # Generated credentials must satisfy the password policy
+        # (>= 12 chars); token_urlsafe(8) yields only 11.
+        temp_password = secrets.token_urlsafe(16)
+        user = cast(UserManager, User.objects).create_user(
+            email=payload.email,
+            password=temp_password,
+            first_name=payload.first_name,
+            last_name=payload.last_name,
+            role=payload.role,
+            tenant=request.tenant,
+        )
 
     logger.info(
         "OWNER %s added team member %s (%s) to tenant %s",
@@ -424,8 +431,10 @@ def ai_chat_proxy(request, payload: AIChatIn):
     )
 
     cost_tracker = CostTracker()
-    with transaction.atomic():
-        check_plan_limit(request.tenant, "ai_queries_month", write=True)
+    # The limit check and the pre-charge are one atomic unit under the
+    # Subscription row lock (plan_limit_guard): concurrent chats cannot both
+    # slip past the quota. Transport failures refund via discard_cost below.
+    with plan_limit_guard(request.tenant, "ai_queries_month"):
         usage = cost_tracker.record_cost(
             tenant_id=request.tenant.id,
             endpoint=AIQueryLog.Endpoint.CHAT,

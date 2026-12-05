@@ -19,6 +19,7 @@ from common.permissions import is_owner, jwt_auth
 from common.plan_enforcement import (
     check_feature_access,
     check_plan_limit,
+    plan_limit_guard,
     require_active_subscription,
 )
 from common.request import TenantRequest, require_tenant
@@ -85,12 +86,15 @@ _CHANNEL_PLAN_GATES: dict[str, tuple[str, str]] = {
 }
 
 
-def _enforce_channel_plan_gates(tenant, channel: str) -> None:
+def _enforce_channel_plan_gates(tenant, channel: str) -> str:
     """Apply feature + quota gates for a campaign channel.
 
     Both the immediate and the scheduled dispatch path MUST call this.
     A scheduled campaign that skipped these checks could fire later for a
     tenant whose plan no longer includes the channel or whose quota is zero.
+
+    Returns the plan limit resource for the channel, so the caller can hold
+    it via plan_limit_guard() across the dispatch (atomic check + send).
     """
     gates = _CHANNEL_PLAN_GATES.get(channel)
     if gates is None:
@@ -101,6 +105,7 @@ def _enforce_channel_plan_gates(tenant, channel: str) -> None:
     feature, limit_resource = gates
     check_feature_access(tenant, feature)
     check_plan_limit(tenant, limit_resource, write=True)
+    return limit_resource
 
 
 def _validate_whatsapp_session(tenant, session_id: str | None) -> None:
@@ -262,7 +267,7 @@ def create_campaign(request: TenantRequest, data: CampaignCreateIn) -> dict:
             )
 
         channel = data.channel or "email"
-        _enforce_channel_plan_gates(tenant, channel)
+        limit_resource = _enforce_channel_plan_gates(tenant, channel)
         if channel == "whatsapp":
             _validate_whatsapp_session(tenant, data.whatsapp_session_id)
         task_kwargs = build_campaign_task_kwargs(
@@ -281,12 +286,16 @@ def create_campaign(request: TenantRequest, data: CampaignCreateIn) -> dict:
             whatsapp_fanout=data.whatsapp_fanout,
         )
 
-        schedule_campaign_dispatch(
-            channel=channel,
-            tenant_id=str(tenant.id),
-            kwargs=task_kwargs,
-            scheduled_at=scheduled_time,
-        )
+        # Quota checks + the scheduling write are atomic under the
+        # Subscription row lock (plan_limit_guard): concurrent campaigns
+        # cannot both slip past the quota.
+        with plan_limit_guard(tenant, "notifications_month", limit_resource):
+            schedule_campaign_dispatch(
+                channel=channel,
+                tenant_id=str(tenant.id),
+                kwargs=task_kwargs,
+                scheduled_at=scheduled_time,
+            )
 
         log_action(
             request=request,
@@ -310,7 +319,7 @@ def create_campaign(request: TenantRequest, data: CampaignCreateIn) -> dict:
 
     # -- Immediate dispatch (existing flow) -----------------------------------
     channel = data.channel or "email"
-    _enforce_channel_plan_gates(tenant, channel)
+    limit_resource = _enforce_channel_plan_gates(tenant, channel)
     if channel == "whatsapp":
         _validate_whatsapp_session(tenant, data.whatsapp_session_id)
     task_kwargs = build_campaign_task_kwargs(
@@ -329,11 +338,15 @@ def create_campaign(request: TenantRequest, data: CampaignCreateIn) -> dict:
         whatsapp_fanout=data.whatsapp_fanout,
     )
 
-    result = dispatch_campaign_immediately(
-        channel=channel,
-        tenant_id=str(tenant.id),
-        kwargs=task_kwargs,
-    )
+    # Quota checks + the dispatch enqueue are atomic under the Subscription
+    # row lock (plan_limit_guard): concurrent campaigns cannot both slip
+    # past the quota.
+    with plan_limit_guard(tenant, "notifications_month", limit_resource):
+        result = dispatch_campaign_immediately(
+            channel=channel,
+            tenant_id=str(tenant.id),
+            kwargs=task_kwargs,
+        )
 
     log_action(
         request=request,

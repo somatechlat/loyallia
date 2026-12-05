@@ -3,6 +3,7 @@ Loyallia Customers API router.
 Phase 5 implementation of customer + pass management endpoints.
 """
 
+import contextlib
 import logging
 
 from django.conf import settings
@@ -28,7 +29,7 @@ from apps.customers.schemas import (
 )
 from common.messages import get_message
 from common.permissions import is_manager_or_owner, is_owner, jwt_auth
-from common.plan_enforcement import check_plan_limit, require_active_subscription
+from common.plan_enforcement import plan_limit_guard, require_active_subscription
 from common.rate_limit import check_rate_limit, get_client_ip
 from common.request import require_tenant
 from common.shortcuts import get_object_or_404
@@ -113,10 +114,11 @@ def create_customer(request: HttpRequest, data: CustomerCreateIn) -> CustomerOut
     subscription = Subscription.objects.filter(tenant=tenant).first()
     if not subscription or not subscription.is_access_allowed:
         raise HttpError(402, get_message("BILLING_PLAN_REQUIRED"))
-    check_plan_limit(tenant, "customers", write=True)
-
+    # Limit check + customer creation are atomic under the Subscription row
+    # lock (plan_limit_guard): a concurrent create cannot slip past the limit.
     try:
-        customer = services.create_customer(tenant, data.model_dump())
+        with plan_limit_guard(tenant, "customers"):
+            customer = services.create_customer(tenant, data.model_dump())
     except ValueError as exc:
         msg = str(exc)
         if msg == "CUSTOMER_DUPLICATE_EMAIL":
@@ -147,7 +149,6 @@ def import_customers(request: HttpRequest, file: UploadedFile) -> dict:
     subscription = Subscription.objects.filter(tenant=tenant).first()
     if not subscription or not subscription.is_access_allowed:
         raise HttpError(402, get_message("BILLING_PLAN_REQUIRED"))
-    check_plan_limit(tenant, "customers", write=True)
 
     from apps.customers.import_service import CustomerImportService
 
@@ -163,7 +164,10 @@ def import_customers(request: HttpRequest, file: UploadedFile) -> dict:
         )
 
     service = CustomerImportService(tenant)
-    result = service.process_import(file.file, file.name or "")
+    # Limit check + the imported rows are atomic under the Subscription row
+    # lock (plan_limit_guard): concurrent imports cannot slip past the limit.
+    with plan_limit_guard(tenant, "customers"):
+        result = service.process_import(file.file, file.name or "")
 
     if not result.get("success", False):
         raise HttpError(400, result.get("error", get_message("SERVER_ERROR")))
@@ -213,11 +217,17 @@ def enroll_customer_public(request: HttpRequest, card_id: str, customer_data: Cu
     from apps.billing.models import Subscription
 
     subscription = Subscription.objects.filter(tenant=card.tenant).first()
-    if subscription and subscription.is_access_allowed:
-        check_plan_limit(card.tenant, "customers", write=True)
+    # Limit check + pass creation are atomic under the Subscription row lock
+    # (plan_limit_guard): concurrent enrollments cannot slip past the limit.
+    guard = (
+        plan_limit_guard(card.tenant, "customers")
+        if subscription and subscription.is_access_allowed
+        else contextlib.nullcontext()
+    )
 
     try:
-        pass_obj, customer, already_enrolled, _is_new = services.public_enroll(card, customer_data.model_dump())
+        with guard:
+            pass_obj, customer, already_enrolled, _is_new = services.public_enroll(card, customer_data.model_dump())
     except ValueError as exc:
         raise HttpError(400, get_message("VALIDATION_ERROR", detail=str(exc)))
 
