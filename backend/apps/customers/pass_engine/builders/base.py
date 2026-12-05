@@ -179,7 +179,9 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
     Legacy single-brace `{key}` placeholders still resolve for pre-P1 data.
 
     Unknown/unresolvable tokens pass through unmangled (identical to the Apple
-    V2 resolver). Supported legacy keys:
+    V2 resolver). ``customer``/``customer_pass`` may be None (the card-info
+    links module resolves without them): customer tokens then resolve to
+    empty strings. Supported legacy keys:
         {customer_name}, {first_name}, {last_name}, {email}
         {program_name}, {business_name}, {tenant_name}
         {stamp_count}, {cashback_balance}, {gift_balance}
@@ -253,12 +255,15 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
 
         if key == "customer_name":
             return customer_name
+        # customer may be None (card_info links module resolves with
+        # customer_pass=None, customer=None) — resolve to "" like the
+        # schema context does instead of crashing the pass build.
         if key == "first_name":
-            return customer.first_name or ""
+            return getattr(customer, "first_name", "") or ""
         if key == "last_name":
-            return customer.last_name or ""
+            return getattr(customer, "last_name", "") or ""
         if key == "email":
-            return customer.email or ""
+            return getattr(customer, "email", "") or ""
         if key in ("program_name", "card_name"):
             return card.name or ""
         if key in ("business_name", "tenant_name", "merchant_name"):
@@ -284,7 +289,7 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
         if key == "qr_code":
             return getattr(customer_pass, "qr_code", "") or ""
         if key == "account_id":
-            return str(customer.id)[:8]
+            return str(customer.id)[:8] if customer is not None else ""
         if key == "balance":
             return str(getattr(customer_pass, "gift_balance_val", 0))
         if key == "points":
