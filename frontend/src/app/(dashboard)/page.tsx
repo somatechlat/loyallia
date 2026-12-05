@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
-import { analyticsApi, notificationsApi } from '@/lib/api';
+import { analyticsApi, notificationsApi, programsApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme';
 import { useI18n } from '@/lib/i18n';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import InfoTooltip from '@/components/ui/InfoTooltip';
-import { GananciaTab, VisitasTab, type DashboardTab, type CampaignStats } from '@/components/dashboard/DashboardTabs';
+import { GananciaTab, VisitasTab, type DashboardTab, type CampaignStats, type ProgramOption, type RevenueBreakdown } from '@/components/dashboard/DashboardTabs';
 import DashboardInsights from '@/components/dashboard/DashboardInsights';
 
 interface OverviewResponse {
@@ -30,7 +30,6 @@ interface VisitMetrics { total_visits: number; unique_customers: number; new_vis
 interface TopBuyer { customer_id: string; name: string; email: string; total_spent: number; visits: number; }
 interface DemoGender { gender: string; count: number; percentage: number; }
 interface DemoAge { range: string; count: number; percentage: number; }
-interface RevenueBreakdown { total_revenue: number; loyalty: number; referral: number; non_loyalty: number; loyalty_pct: number; referral_pct: number; non_loyalty_pct: number; }
 interface ProgramType { type: string; label: string; visits: number; revenue: number; unique_customers: number; }
 type DateRange = 1 | 7 | 28 | 30 | 180 | 365 | 'mtd' | 'custom';
 type ChartTab = 'revenue' | 'visits' | 'customers';
@@ -43,6 +42,14 @@ function resolveDays(range: DateRange): number {
     return now.getDate(); // Days since start of month
   }
   return 30; // fallback for 'custom'
+}
+
+/** Today's date as "08 Abril 2026" (A.2 — matches the reference platform). */
+function formatTodayLabel(): string {
+  const now = new Date();
+  const day = String(now.getDate()).padStart(2, '0');
+  const month = now.toLocaleDateString('es-EC', { month: 'long' });
+  return `${day} ${month.charAt(0).toUpperCase()}${month.slice(1)} ${now.getFullYear()}`;
 }
 
 /** Static SVG gradient definitions — extracted to avoid recreation every render */
@@ -97,6 +104,8 @@ export default function DashboardPage() {
   const [ages, setAges] = useState<DemoAge[]>([]);
   const [revBreakdown, setRevBreakdown] = useState<RevenueBreakdown | null>(null);
   const [programTypes, setProgramTypes] = useState<ProgramType[]>([]);
+  const [activePrograms, setActivePrograms] = useState<ProgramOption[]>([]);
+  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
   const [campaignStats, setCampaignStats] = useState<CampaignStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -108,20 +117,21 @@ export default function DashboardPage() {
   const [customEnd, setCustomEnd] = useState('');
   const [showCustomPicker, setShowCustomPicker] = useState(false);
 
-  const fetchData = useCallback(async (range: DateRange) => {
+  const fetchData = useCallback(async (range: DateRange, programId: string | null) => {
     setLoading(true);
     setError(null);
     const days = resolveDays(range);
     try {
-      const [dash, trend, vis, tb, demo, rb, pt, ns] = await Promise.all([
+      const [dash, trend, vis, tb, demo, rb, pt, ns, pr] = await Promise.all([
         analyticsApi.dashboard(days),
         analyticsApi.trends(days),
-        analyticsApi.visits(days),
+        analyticsApi.visits(days, programId ?? undefined),
         analyticsApi.topBuyers(15, days),
         analyticsApi.demographics(),
         analyticsApi.revenueBreakdown(days),
         analyticsApi.byProgramType(days),
         notificationsApi.stats().catch(() => ({ data: null })),
+        programsApi.list().catch(() => ({ data: { programs: [] } })),
       ]);
       setOverview(dash.data);
       setTrends(trend.data.daily_data || []);
@@ -131,6 +141,11 @@ export default function DashboardPage() {
       setAges(demo.data.age_ranges || []);
       setRevBreakdown(rb.data);
       setProgramTypes(pt.data.program_types || []);
+      setActivePrograms(
+        (pr.data.programs || [])
+          .filter((p: { is_active: boolean }) => p.is_active)
+          .map((p: { id: string; name: string }) => ({ id: p.id, name: p.name }))
+      );
       setCampaignStats(ns.data);
     } catch {
       setError(t('dashboard.connectionError'));
@@ -142,10 +157,10 @@ export default function DashboardPage() {
   // PERF-001: Debounce date range changes to avoid rapid API calls
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchData(dateRange);
+      fetchData(dateRange, selectedProgramId);
     }, 200);
     return () => clearTimeout(timer);
-  }, [dateRange, fetchData]);
+  }, [dateRange, selectedProgramId, fetchData]);
 
   const handleDateRange = (range: DateRange) => {
     if (range === 'custom') {
@@ -181,7 +196,7 @@ export default function DashboardPage() {
     return (
       <div className="card p-8 text-center">
         <p className="text-red-500 font-semibold">{error}</p>
-        <button className="btn-primary mt-4" onClick={() => fetchData(dateRange)}>{t('dashboard.retry')}</button>
+        <button className="btn-primary mt-4" onClick={() => fetchData(dateRange, selectedProgramId)}>{t('dashboard.retry')}</button>
       </div>
     );
   }
@@ -266,6 +281,10 @@ export default function DashboardPage() {
         <div>
           <h1 className="page-title">{t('dashboard.welcome', { name: user?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || '' })}</h1>
           <p className="page-subtitle">{t('dashboard.subtitle')}</p>
+          {/* A.2: today's date at the top so the user sees it on entry */}
+          <p className="text-sm text-surface-500 dark:text-surface-400 mt-1" id="current-date">
+            {t('dashboard.todayDate', { date: formatTodayLabel() })}
+          </p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           {/* Date range pills */}
@@ -304,6 +323,34 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Stats grid — the 4 KPI indicators (A.1: filters above, other
+          indicators below them) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats.map(({ label, value, sub, icon, color, bg, href, delta }) => (
+          <a key={label} href={href}
+            className="stat-card animate-fade-in cursor-pointer hover:ring-2 hover:ring-brand-200 dark:hover:ring-brand-700 hover:shadow-lg transition-all duration-200 group"
+            id={`stat-${label.toLowerCase().replace(/\s/g, '-')}`}
+          >
+            <div className="flex items-center justify-between">
+              <div className={`w-11 h-11 ${bg} rounded-2xl flex items-center justify-center ${color}`}>
+                {(() => { const IconComp = STAT_ICON_MAP[icon]; return IconComp ? <IconComp className="w-5 h-5" /> : null; })()}
+              </div>
+              <div className="flex items-center gap-2">
+                {delta > 0 && (
+                  <span className="badge-green text-xs">↑ {delta.toFixed(1)}%</span>
+                )}
+                <span className="text-surface-300 dark:text-surface-600 group-hover:text-brand-500 transition-colors text-sm">→</span>
+              </div>
+            </div>
+            <div>
+              <p className={`stat-value ${color}`}>{value}</p>
+              <p className="stat-label">{label}</p>
+              <p className="text-xs text-surface-400 mt-1">{sub}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+
       {/* Ganancia / Visitas tabs */}
       <div className="flex items-center gap-2" id="dashboard-tab-selector" role="tablist" aria-label={t('dashboard.sectionsAriaLabel')}>
         {(['ganancia', 'visitas'] as DashboardTab[]).map(tab => (
@@ -330,35 +377,13 @@ export default function DashboardPage() {
       {dashTab === 'ganancia' ? (
         <GananciaTab revBreakdown={revBreakdown} visits={visits} />
       ) : (
-        <VisitasTab visits={visits} />
+        <VisitasTab
+          visits={visits}
+          programs={activePrograms}
+          selectedProgramId={selectedProgramId}
+          onSelectProgram={setSelectedProgramId}
+        />
       )}
-      </div>
-
-      {/* Stats grid — clickable cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map(({ label, value, sub, icon, color, bg, href, delta }) => (
-          <a key={label} href={href}
-            className="stat-card animate-fade-in cursor-pointer hover:ring-2 hover:ring-brand-200 dark:hover:ring-brand-700 hover:shadow-lg transition-all duration-200 group"
-            id={`stat-${label.toLowerCase().replace(/\s/g, '-')}`}
-          >
-            <div className="flex items-center justify-between">
-              <div className={`w-11 h-11 ${bg} rounded-2xl flex items-center justify-center ${color}`}>
-                {(() => { const IconComp = STAT_ICON_MAP[icon]; return IconComp ? <IconComp className="w-5 h-5" /> : null; })()}
-              </div>
-              <div className="flex items-center gap-2">
-                {delta > 0 && (
-                  <span className="badge-green text-xs">↑ {delta.toFixed(1)}%</span>
-                )}
-                <span className="text-surface-300 dark:text-surface-600 group-hover:text-brand-500 transition-colors text-sm">→</span>
-              </div>
-            </div>
-            <div>
-              <p className={`stat-value ${color}`}>{value}</p>
-              <p className="stat-label">{label}</p>
-              <p className="text-xs text-surface-400 mt-1">{sub}</p>
-            </div>
-          </a>
-        ))}
       </div>
 
       {/* Main chart with tabs */}
@@ -438,10 +463,6 @@ export default function DashboardPage() {
         tooltipBorder={tooltipBorder}
       />
 
-      {/* Date display footer */}
-      <div className="text-center text-xs text-surface-400 py-2" id="current-date">
-        {t('dashboard.todayDate', { date: new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }) })}
-      </div>
     </div>
   );
 }

@@ -175,7 +175,8 @@ export const analyticsApi = {
   segments: () => api.get('/api/v1/analytics/segments/'),
   programs: () => api.get('/api/v1/analytics/programs/'),
   revenueBreakdown: (days = 30) => api.get(`/api/v1/analytics/revenue-breakdown/?days=${days}`),
-  visits: (days = 30) => api.get(`/api/v1/analytics/visits/?days=${days}`),
+  visits: (days = 30, programId?: string) =>
+    api.get(`/api/v1/analytics/visits/?days=${days}${programId ? `&program_id=${programId}` : ''}`),
   topBuyers: (limit = 15, days = 30) => api.get(`/api/v1/analytics/top-buyers/?limit=${limit}&days=${days}`),
   notifyTopBuyers: () => api.post('/api/v1/analytics/notify-top-buyers/'),
   demographics: () => api.get('/api/v1/analytics/demographics/'),

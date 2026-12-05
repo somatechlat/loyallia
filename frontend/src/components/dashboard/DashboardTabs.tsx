@@ -20,7 +20,8 @@ export interface VisitMetrics {
 }
 
 /**
- * Revenue breakdown by customer category.
+ * Revenue breakdown by source, plus real referral activity and the
+ * customer-segment revenue buckets ("Finanzas" block).
  */
 export interface RevenueBreakdown {
   total_revenue: number;
@@ -30,6 +31,22 @@ export interface RevenueBreakdown {
   loyalty_pct: number;
   referral_pct: number;
   non_loyalty_pct: number;
+  /** Referral rewards recorded in the period (one per successful referral). */
+  referrals: number;
+  /** Revenue from customers acquired within the period. */
+  segment_new: number;
+  /** Revenue from customers acquired before the period. */
+  segment_recurring: number;
+  /** Revenue from transactions with no linked customer. */
+  segment_unknown: number;
+}
+
+/**
+ * Active program row for the Visitas section filter (A.5).
+ */
+export interface ProgramOption {
+  id: string;
+  name: string;
 }
 
 /**
@@ -121,23 +138,23 @@ export function GananciaTab({ revBreakdown, visits }: { revBreakdown: RevenueBre
         />
         <KPICard
           label={t('dashboard.kpi.referralsLabel')}
-          value={visits?.new_visitors ? Math.round(visits.new_visitors * 0.15) : 0}
+          value={rev?.referrals ?? 0}
           color="text-amber-600 dark:text-amber-400"
           tooltip={t('dashboard.kpi.referralsTooltip')}
         />
       </div>
       {/* Finanzas block */}
-      <div className="card p-4">
+      <div className="card p-4" data-testid="finances-block">
         <div className="flex items-center gap-2 mb-3">
           <h3 className="text-sm font-bold text-surface-900 dark:text-white">{t('dashboard.kpi.financesTitle')}</h3>
           <InfoTooltip explanation={t('dashboard.kpi.financesTooltip')} />
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { l: t('dashboard.kpi.recurringMembers'), v: rev?.loyalty ?? 0, c: 'bg-indigo-500' },
-            { l: t('dashboard.kpi.newMembers'), v: rev?.non_loyalty ? Math.round(rev.non_loyalty * 0.4) : 0, c: 'bg-brand-500' },
+            { l: t('dashboard.kpi.recurringMembers'), v: rev?.segment_recurring ?? 0, c: 'bg-indigo-500' },
+            { l: t('dashboard.kpi.newMembers'), v: rev?.segment_new ?? 0, c: 'bg-brand-500' },
             { l: t('dashboard.kpi.referralsLegend'), v: rev?.referral ?? 0, c: 'bg-emerald-500' },
-            { l: t('dashboard.kpi.unknown'), v: rev?.non_loyalty ? Math.round(rev.non_loyalty * 0.6) : 0, c: 'bg-surface-400' },
+            { l: t('dashboard.kpi.unknown'), v: rev?.segment_unknown ?? 0, c: 'bg-surface-400' },
           ].map(f => (
             <div key={f.l} className="text-center">
               <div className={`h-1.5 ${f.c} rounded-full mb-2`} />
@@ -155,12 +172,50 @@ export function GananciaTab({ revBreakdown, visits }: { revBreakdown: RevenueBre
  * @description Visitas (Visits) tab content with visit KPIs.
  * @param {Object} props - Component props
  * @param {VisitMetrics | null} props.visits - Visit metrics
+ * @param {ProgramOption[]} props.programs - Active programs for the section filter
+ * @param {string | null} props.selectedProgramId - Currently selected program
+ * @param {(id: string | null) => void} props.onSelectProgram - Program filter change handler
  * @returns JSX.Element
  */
-export function VisitasTab({ visits }: { visits: VisitMetrics | null }) {
+export function VisitasTab({
+  visits,
+  programs,
+  selectedProgramId,
+  onSelectProgram,
+}: {
+  visits: VisitMetrics | null;
+  programs: ProgramOption[];
+  selectedProgramId: string | null;
+  onSelectProgram: (id: string | null) => void;
+}) {
   const { t } = useI18n();
   return (
     <div className="space-y-4 animate-fade-in">
+      {/* Program filter (A.5): scope every metric to one active program. */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h3 className="text-sm font-semibold text-surface-900 dark:text-surface-100">
+          {t('dashboard.visits.programFilterTitle')}
+        </h3>
+        <div className="flex items-center gap-2">
+          <label htmlFor="visit-program-filter" className="text-xs text-surface-500 font-medium">
+            {t('dashboard.visits.programFilterLabel')}
+          </label>
+          <select
+            id="visit-program-filter"
+            data-testid="visit-program-filter"
+            className="input text-sm px-3 py-1.5"
+            value={selectedProgramId ?? ''}
+            onChange={(e) => onSelectProgram(e.target.value || null)}
+          >
+            <option value="">{t('dashboard.visits.programFilterAll')}</option>
+            {programs.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <KPICard
           label={t('dashboard.kpi.totalVisitsLabel')}

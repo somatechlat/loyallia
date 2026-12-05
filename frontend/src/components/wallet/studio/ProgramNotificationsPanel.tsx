@@ -9,6 +9,8 @@
 
 import React, { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
+import { CharCounter } from '@/components/wallet/studio/CharCounter';
+import { PUSH_TITLE_MAX_LENGTH, PUSH_MESSAGE_MAX_LENGTH } from '@/lib/push-notification-limits';
 import type { ProgramNotificationSettings } from '@/components/wallet/types/wallet-settings';
 import {
   AppleNotificationPreview,
@@ -192,11 +194,12 @@ export function ProgramNotificationsPanel({
                 })
               }
               rows={2}
-              maxLength={200}
+              maxLength={PUSH_MESSAGE_MAX_LENGTH}
               placeholder={t('wallet.studio.programNotifications.defaultEnrollMessage')}
               className="w-full px-3 py-2 text-sm rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
               data-testid="program-enroll-message"
             />
+            <CharCounter count={enrollMessage.length} max={PUSH_MESSAGE_MAX_LENGTH} testId="program-enroll-message-count" />
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
@@ -270,11 +273,12 @@ export function ProgramNotificationsPanel({
                   onRedeem: { ...settings.onRedeem, header: e.target.value },
                 })
               }
-              maxLength={50}
+              maxLength={PUSH_TITLE_MAX_LENGTH}
               placeholder={t('wallet.studio.programNotifications.defaultRedeemHeader')}
               className="w-full px-3 py-2 text-sm rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               data-testid="program-redeem-header"
             />
+            <CharCounter count={redeemHeader.length} max={PUSH_TITLE_MAX_LENGTH} testId="program-redeem-header-count" />
           </div>
           <div>
             <label
@@ -293,11 +297,12 @@ export function ProgramNotificationsPanel({
                 })
               }
               rows={2}
-              maxLength={200}
+              maxLength={PUSH_MESSAGE_MAX_LENGTH}
               placeholder={t('wallet.studio.programNotifications.defaultRedeemBody')}
               className="w-full px-3 py-2 text-sm rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
               data-testid="program-redeem-body"
             />
+            <CharCounter count={redeemBody.length} max={PUSH_MESSAGE_MAX_LENGTH} testId="program-redeem-body-count" />
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PlatformCheck
