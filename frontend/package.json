@@ -30,7 +30,7 @@
     "test:e2e:role-isolation": "playwright test --project=role-isolation",
     "test:e2e:phone": "playwright test --project=phone",
     "test:e2e:billing": "playwright test --project=billing",
-    "test:e2e:external": "playwright test --project=external-providers",
+    "test:e2e:external": "playwright test --project=whatsapp",
     "test:e2e:ci": "playwright test --project=auth --project=programs --project=customers --project=superadmin --project=role-isolation",
     "test:e2e:prod": "playwright test --config=playwright.production.config.ts --project=full",
     "test:e2e:prod:smoke": "playwright test --config=playwright.production.config.ts --project=auth --project=programs --project=customers --project=role-isolation",

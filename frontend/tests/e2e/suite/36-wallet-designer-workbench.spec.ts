@@ -476,14 +476,21 @@ test.describe('Workbench — Barcode formats @designer', () => {
       await openDesigner(page, programId);
       await clickTab(page, TAB.barcode);
 
-      // Try each format card — use data-testid from BarcodeTab
+      // Try each format card — testids are exposed by BarcodeTab for every
+      // supported format. The list is asserted so this test can never become
+      // vacuous again (the selector used to match nothing and looped zero
+      // times while reporting success).
+      const EXPECTED_FORMATS = ['QR_CODE', 'AZTEC', 'PDF417', 'CODE128', 'CODE39', 'CODABAR', 'EAN13', 'ITF'];
       const formatCards = page.locator('[data-testid^="barcode-format-"]');
       const formatCount = await formatCards.count();
-      for (let i = 0; i < Math.min(formatCount, 4); i++) {
-        await formatCards.nth(i).click();
-        await page.waitForTimeout(200);
+      expect(formatCount, 'BarcodeTab must expose a card for every barcode format').toBe(EXPECTED_FORMATS.length);
+      for (const format of EXPECTED_FORMATS) {
+        const card = page.getByTestId(`barcode-format-${format}`);
+        await expect(card, `format card ${format} must be rendered`).toBeVisible();
+        await card.click();
+        await expect(card, `format ${format} must become the selected format`).toHaveAttribute('aria-pressed', 'true');
         const barcode = canvasArea(page).locator('svg').first();
-        await expect(barcode, `Barcode SVG should render after format switch`).toBeVisible({ timeout: 5000 });
+        await expect(barcode, `Barcode SVG should render after format switch to ${format}`).toBeVisible({ timeout: 5000 });
       }
 
       await assertCanvasAlive(page, 'barcode tab');
@@ -844,13 +851,16 @@ test.describe('Workbench — WYSIWYG continuous @designer', () => {
       await hex.fill('#E91E63');
       await assertCanvasAlive(page, 'color changed');
 
-      // 5. Barcode tab — switch format
+      // 5. Barcode tab — switch format (assert the format cards exist and the
+      // click really selects a different format — never skip silently).
       await clickTab(page, TAB.barcode);
       const formatCards = page.locator('[data-testid^="barcode-format-"]');
-      if (await formatCards.count() > 0) {
-        await formatCards.nth(0).click();
-        await page.waitForTimeout(200);
-      }
+      const formatCount = await formatCards.count();
+      expect(formatCount, 'BarcodeTab must expose its format cards').toBeGreaterThan(0);
+      const aztecCard = page.getByTestId('barcode-format-AZTEC');
+      await expect(aztecCard, 'AZTEC format card must be rendered').toBeVisible();
+      await aztecCard.click();
+      await expect(aztecCard, 'AZTEC must become the selected format').toHaveAttribute('aria-pressed', 'true');
       await assertCanvasAlive(page, 'barcode switched');
 
       // 6. Advanced tab — verify apple section

@@ -212,7 +212,7 @@ export function BarcodeTab({ barcode, onUpdateBarcode }: BarcodeTabProps) {
           {FORMAT_CARDS.map((card) => {
             const isSelected = barcode.format === card.format;
             return (
-              <button key={card.format} type="button" onClick={() => handleFormatSelect(card.format)} className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors ${isSelected ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 bg-white dark:bg-neutral-800'}`} aria-pressed={isSelected}>
+              <button key={card.format} type="button" onClick={() => handleFormatSelect(card.format)} className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors ${isSelected ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 bg-white dark:bg-neutral-800'}`} aria-pressed={isSelected} data-testid={`barcode-format-${card.format}`}>
                 <div className="w-6 h-6 flex items-center justify-center">{getMiniSvg(card.format)}</div>
                 <span className="text-[9px] font-medium text-neutral-700 dark:text-neutral-300">{t(card.labelKey)}</span>
                 <span className={isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-neutral-400 dark:text-neutral-500'}>{isSelected ? <RadioCheckedSvg /> : <RadioUncheckedSvg />}</span>
