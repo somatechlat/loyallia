@@ -217,6 +217,12 @@ _MESSAGES_EN: dict[str, str] = {
 }
 
 _MESSAGES_FR: dict[str, str] = {
+    # Customer portal password email
+    "PORTAL_PASSWORD_EMAIL_SUBJECT": "Votre mot de passe du Portail Client",
+    "PORTAL_PASSWORD_EMAIL_TITLE": "Portail Client",
+    "PORTAL_PASSWORD_EMAIL_BODY": "Vous avez reçu un mot de passe temporaire pour accéder à votre portail client Loyallia.",  # noqa: E501
+    "PORTAL_PASSWORD_EMAIL_CTA": "Ouvrir le portail",
+    "PORTAL_PASSWORD_EMAIL_WARNING": "Par sécurité, changez votre mot de passe après votre première connexion.",
     "ACCOUNT_DELETION_ALREADY_SCHEDULED": "Account deletion has already been scheduled.",
     "ACCOUNT_DELETION_COMPLETED": "Account and all associated data permanently deleted.",
     "ACCOUNT_DELETION_SCHEDULED": "Your account will be permanently deleted in 24 hours. A backup of all your data has been generated.",
@@ -305,6 +311,12 @@ _MESSAGES_FR: dict[str, str] = {
 }
 
 _MESSAGES_DE: dict[str, str] = {
+    # Customer portal password email
+    "PORTAL_PASSWORD_EMAIL_SUBJECT": "Ihr Passwort für das Kundenportal",
+    "PORTAL_PASSWORD_EMAIL_TITLE": "Kundenportal",
+    "PORTAL_PASSWORD_EMAIL_BODY": "Sie haben ein vorübergehendes Passwort für den Zugang zu Ihrem Loyallia-Kundenportal erhalten.",  # noqa: E501
+    "PORTAL_PASSWORD_EMAIL_CTA": "Portal öffnen",
+    "PORTAL_PASSWORD_EMAIL_WARNING": "Ändern Sie Ihr Passwort aus Sicherheitsgründen nach der ersten Anmeldung.",
     "ACCOUNT_DELETION_ALREADY_SCHEDULED": "Account deletion has already been scheduled.",
     "ACCOUNT_DELETION_COMPLETED": "Account and all associated data permanently deleted.",
     "ACCOUNT_DELETION_SCHEDULED": "Your account will be permanently deleted in 24 hours. A backup of all your data has been generated.",

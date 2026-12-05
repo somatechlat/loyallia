@@ -61,6 +61,7 @@ _MESSAGES_EN: dict[str, str] = {
     "PASS_APPLE_NOT_CONFIGURED": "Apple Wallet is not configured. Apple Developer identifiers and certificates are required.",  # noqa: E501
     "PASS_GOOGLE_NOT_CONFIGURED": "Google Wallet is not configured. A Google Wallet service account is required.",
     "PASS_WALLET_PROVIDER_DISABLED": "This wallet provider is not enabled for the card.",
+    "PASS_DISENROLLED": "You have left the program successfully.",
     "PASS_QR_INVALID_SIGNATURE": "Invalid QR code signature.",
     "PASS_QR_EXPIRED": "QR code has expired. Open your card to refresh.",
     "ENROLL_MISSING_REQUIRED_FIELDS": "Missing required fields",
@@ -93,6 +94,7 @@ _MESSAGES_FR: dict[str, str] = {
     "ENROLLMENT_SUCCESS": "Welcome to {program_name}! Your card is ready.",
     "PASS_APPLE_GEN_ERROR": "Error generating Apple Wallet pass.",
     "PASS_APPLE_NOT_CONFIGURED": "Apple Wallet is not configured. Apple Developer identifiers and certificates are required.",
+    "ENROLL_MISSING_REQUIRED_FIELDS": "Champs obligatoires manquants",
     "PASS_DISENROLLED": "Vous avez quitté le programme avec succès.",
     "PASS_EXPIRED": "This card has expired.",
     "PASS_GOOGLE_GEN_ERROR": "Error generating Google Wallet URL.",
@@ -126,6 +128,7 @@ _MESSAGES_DE: dict[str, str] = {
     "ENROLLMENT_SUCCESS": "Welcome to {program_name}! Your card is ready.",
     "PASS_APPLE_GEN_ERROR": "Error generating Apple Wallet pass.",
     "PASS_APPLE_NOT_CONFIGURED": "Apple Wallet is not configured. Apple Developer identifiers and certificates are required.",
+    "ENROLL_MISSING_REQUIRED_FIELDS": "Pflichtfelder fehlen",
     "PASS_DISENROLLED": "Sie haben das Programm erfolgreich verlassen.",
     "PASS_EXPIRED": "This card has expired.",
     "PASS_GOOGLE_GEN_ERROR": "Error generating Google Wallet URL.",

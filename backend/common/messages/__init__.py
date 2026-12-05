@@ -6,7 +6,9 @@ Messages are retrieved via get_message(code, lang=None, **kwargs).
 
 Architecture:
     - Spanish (ES) is the canonical/primary language with full coverage.
-    - English (EN) has full coverage. FR and DE have partial coverage.
+    - English (EN) has full coverage. FR and DE carry every key too (enforced
+      by tests/test_message_catalog.py); some FR/DE values still use English
+      wording where a module seeds them from the EN catalog.
     - Fallback chain: requested lang → ES canonical catalog → KeyError.
     - Module-level dicts are loaded once at import time (no per-request cost).
 
