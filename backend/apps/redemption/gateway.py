@@ -189,8 +189,16 @@ class RedemptionGateway:
             return None
 
     def _deny(self, code: str, message: str) -> RedemptionResult:
-        """Build a simple denial result from a single reason code."""
-        return RedemptionResult.from_denial(reasons=[code])
+        """Build a denial result from a single reason code.
+
+        The human-readable message is carried in ``rules_evaluated`` (same
+        shape as validator denials) so API consumers can surface it instead of
+        silently dropping it.
+        """
+        return RedemptionResult.from_denial(
+            reasons=[code],
+            rules_evaluated=[{"rule_code": code, "message": message}],
+        )
 
     _RULE_TO_DENIAL: dict[str, str] = {
         "usage_limit_per_customer": "usage_limit_exceeded",

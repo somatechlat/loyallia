@@ -37,7 +37,10 @@ class RedemptionContext:
     is_remote: bool = False
 
     def __post_init__(self):
-        """Ensure mutable defaults are initialized."""
+        """Validate numeric inputs and initialize mutable defaults."""
+        from .command import validate_redemption_inputs
+
+        validate_redemption_inputs(self.amount, self.quantity)
         if self.rules_evaluated is None:
             self.rules_evaluated = []
 

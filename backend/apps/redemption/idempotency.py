@@ -69,6 +69,9 @@ def store(tenant_id: str, idempotency_key: str, result: RedemptionResult) -> Non
         "intent_resolved": result.intent_resolved,
         "new_balance": result.new_balance,
         "remaining_uses": result.remaining_uses,
+        "spent_amount": result.spent_amount,
+        "total_count": result.total_count,
+        "message_code": result.message_code,
         "new_state": result.new_state,
         "field_keys": result.field_keys,
         # Replays are flagged by the gateway at load time; the cached copy

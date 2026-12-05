@@ -21,7 +21,7 @@ from common.messages import get_message
 from common.permissions import is_scanner_operator, jwt_auth
 from common.rate_limit import rate_limit
 
-from .command import RedemptionCommand
+from .command import MAX_TRANSACTION_AMOUNT, MAX_TRANSACTION_QUANTITY, RedemptionCommand
 
 logger = logging.getLogger(__name__)
 
@@ -39,18 +39,28 @@ class ScanValidateIn(BaseModel):
 
 
 class ScanTransactIn(BaseModel):
-    """Input schema for the transaction endpoint."""
+    """Input schema for the transaction endpoint.
+
+    Amount and quantity are bounded (finite, non-negative / positive) so
+    untrusted scanner input can never poison aggregate stats or per-unit
+    loops downstream.
+    """
 
     qr_code: str
-    amount: float = 0
-    quantity: int = 1
+    amount: float = Field(default=0, ge=0, le=float(MAX_TRANSACTION_AMOUNT), allow_inf_nan=False)
+    quantity: int = Field(default=1, ge=1, le=MAX_TRANSACTION_QUANTITY)
     notes: str = ""
     intent: Literal["earn", "redeem", "auto"] = "auto"
     idempotency_key: str = Field(default="", description="UUIDv4 for exactly-once semantics")
 
 
 class RedemptionOut(BaseModel):
-    """Output schema for redemption results."""
+    """Output schema for redemption results.
+
+    Mirrors :meth:`RedemptionResult.to_api_response` (the scanner UI
+    contract) plus the ``new_state`` / ``field_keys`` mutation details and the
+    optional ``notification_skipped`` diagnostics of the v2 endpoint.
+    """
 
     success: bool
     transaction_id: str | None = None
@@ -63,7 +73,12 @@ class RedemptionOut(BaseModel):
     rules_evaluated: list[dict] = []
     new_balance: str | None = None
     remaining_uses: int | None = None
+    spent_amount: str | None = None
+    total_count: str | None = None
+    idempotent_replay: bool = False
     new_state: dict = {}
+    field_keys: list[str] = []
+    notification_skipped: list | None = None
 
 
 # ------------------------------------------------------------------
@@ -112,7 +127,7 @@ def validate_qr_v2(request: HttpRequest, data: ScanValidateIn) -> dict[str, Any]
     }
 
 
-@router.post("/transact/", auth=jwt_auth, summary="Registrar transacción (v2)")
+@router.post("/transact/", auth=jwt_auth, response=RedemptionOut, summary="Registrar transacción (v2)")
 @rate_limit(
     key_prefix="scanner_transact",
     max_requests=settings.SCANNER_VALIDATE_RATE_LIMIT_MAX,
@@ -202,20 +217,13 @@ def transact_v2(request: HttpRequest, data: ScanTransactIn) -> dict[str, Any]:
         )
         side_effects = {"enqueued": False, "skipped": [{"error": str(exc)}]}
 
-    response = {
-        "success": True,
-        "transaction_id": result.transaction_id,
-        "transaction_type": result.transaction_type,
-        "pass_updated": result.pass_updated,
-        "reward_earned": result.reward_earned,
-        "reward_description": result.reward_description,
-        "intent_resolved": result.intent_resolved,
-        "new_balance": result.new_balance,
-        "remaining_uses": result.remaining_uses,
-        "new_state": result.new_state,
-        "field_keys": result.field_keys,
-        "idempotent_replay": result.idempotent_replay,
-    }
+    # Single source of truth for the scanner contract: the canonical
+    # RedemptionResult serialization (incl. spent_amount/total_count) plus the
+    # mutation details the v2 UI consumes. A hand-built dict here used to
+    # drift from RedemptionResult.to_api_response().
+    response = result.to_api_response()
+    response["new_state"] = result.new_state
+    response["field_keys"] = result.field_keys
     if side_effects.get("skipped"):
         response["notification_skipped"] = side_effects["skipped"]
     return response

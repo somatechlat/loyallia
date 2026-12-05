@@ -7,12 +7,12 @@ and minimum purchase) and increments the per-customer redemption counter.
 """
 
 import logging
-from datetime import date, datetime
 
 from apps.transactions.models import Transaction, TransactionType
 from common.messages import get_message
 
 from ..context import RedemptionContext
+from ..rule_datetime import parse_rule_datetime
 from .base import BaseRedemptionStrategy, PassStateMutation
 
 logger = logging.getLogger(__name__)
@@ -44,8 +44,9 @@ class CouponRedeemStrategy(BaseRedemptionStrategy):
         """Validate the redemption request before locking.
 
         Checks (in order):
-        1. ``usage_limit_per_customer`` — count of prior ``coupon_redeemed``
-           transactions for this pass.
+        1. ``usage_limit_per_customer`` — canonical limit resolved from
+           ``redemption_rules`` (falling back to the legacy ``metadata`` keys)
+           against the pass's prior redemptions.
         2. ``valid_from`` / ``valid_until`` — time-window bounds.
         3. ``min_purchase`` — required spend threshold.
         """
@@ -54,20 +55,14 @@ class CouponRedeemStrategy(BaseRedemptionStrategy):
         customer_pass = context.customer_pass
         scanned_at = context.scanned_at
 
-        usage_limit = rules.get("usage_limit_per_customer")
-        if usage_limit is not None:
-            try:
-                usage_limit = int(usage_limit)
-            except (TypeError, ValueError):
-                usage_limit = None
-
-            if usage_limit is not None and usage_limit > 0:
-                redemption_count = Transaction.objects.filter(
-                    customer_pass=customer_pass,
-                    transaction_type=TransactionType.COUPON_REDEEMED,
-                ).count()
-                if redemption_count >= usage_limit:
-                    violations.append("usage_limit_exceeded")
+        usage_limit = context.card.usage_limit_per_customer()
+        # Legacy single-use flag is only honored when the effective limit is 1
+        # (see _compute_mutation).
+        over_limit = usage_limit == 1 and customer_pass.pass_data.get("coupon_used", False)
+        if not over_limit and usage_limit is not None:
+            over_limit = self._usage_count(customer_pass) >= usage_limit
+        if over_limit:
+            violations.append("usage_limit_exceeded")
 
         valid_from = rules.get("valid_from")
         valid_until = rules.get("valid_until")
@@ -94,40 +89,47 @@ class CouponRedeemStrategy(BaseRedemptionStrategy):
 
         return violations
 
+    @staticmethod
+    def _usage_count(customer_pass) -> int:
+        """Effective redemptions for this pass.
+
+        The persisted ``coupon_redemption_count`` and the recorded
+        ``coupon_redeemed`` transactions are both partial sources of truth
+        (pre-engine passes may have one without the other), so the higher of
+        the two wins.
+        """
+        txn_count = Transaction.objects.filter(
+            customer_pass=customer_pass,
+            transaction_type=TransactionType.COUPON_REDEEMED,
+        ).count()
+        return max(customer_pass.coupon_redemption_count or 0, txn_count)
+
     def _compute_mutation(self, locked_pass, context: RedemptionContext) -> PassStateMutation:
         """Compute the state change for a coupon redemption.
 
         Re-checks the usage limit after acquiring the row lock to guard
-        against race conditions. Also respects legacy ``pass_data.coupon_used``.
+        against race conditions. The legacy ``pass_data.coupon_used``
+        single-use flag is only honored when the effective limit is 1; with a
+        higher limit it must not permanently deny passes that still have
+        remaining uses.
         """
-        # Legacy pass_data flag or prior redemption via new engine
-        if locked_pass.pass_data.get("coupon_used", False) or (locked_pass.coupon_redemption_count or 0) > 0:
+        usage_limit = context.card.usage_limit_per_customer()
+
+        # Legacy single-use flag (pre-engine passes): meaningful only for
+        # single-use coupons.
+        if usage_limit == 1 and locked_pass.pass_data.get("coupon_used", False):
             return PassStateMutation(
                 is_valid=False,
                 violations=["usage_limit_exceeded"],
             )
 
-        rules = context.card.redemption_rules or {}
+        current_count = self._usage_count(locked_pass)
+        if usage_limit is not None and current_count >= usage_limit:
+            return PassStateMutation(
+                is_valid=False,
+                violations=["usage_limit_exceeded"],
+            )
 
-        usage_limit = rules.get("usage_limit_per_customer")
-        if usage_limit is not None:
-            try:
-                usage_limit = int(usage_limit)
-            except (TypeError, ValueError):
-                usage_limit = None
-
-            if usage_limit is not None and usage_limit > 0:
-                redemption_count = Transaction.objects.filter(
-                    customer_pass=locked_pass,
-                    transaction_type=TransactionType.COUPON_REDEEMED,
-                ).count()
-                if redemption_count >= usage_limit:
-                    return PassStateMutation(
-                        is_valid=False,
-                        violations=["usage_limit_exceeded"],
-                    )
-
-        current_count = locked_pass.coupon_redemption_count or 0
         new_count = current_count + 1
 
         metadata = context.card.metadata or {}
@@ -137,7 +139,7 @@ class CouponRedeemStrategy(BaseRedemptionStrategy):
         )
 
         remaining_uses = None
-        if usage_limit is not None and usage_limit > 0:
+        if usage_limit is not None:
             remaining_uses = max(usage_limit - new_count, 0)
 
         return PassStateMutation(
@@ -163,28 +165,10 @@ class CouponRedeemStrategy(BaseRedemptionStrategy):
     def _parse_rule_datetime(value, tz=None):
         """Parse a datetime/date value from ``redemption_rules`` JSON.
 
-        Supports ``datetime``, ``date``, and ISO-formatted strings.
-        ``date`` values are normalised to ``datetime`` at 00:00:00 so they
-        can be compared against ``context.scanned_at``.
-        Naive datetimes are assumed to be in the provided timezone.
+        Delegates to :func:`apps.redemption.rule_datetime.parse_rule_datetime`
+        (the shared parser also used by ``TimeWindowValidator``): supports
+        ``datetime``, ``date`` and ISO strings, normalizes ``date`` to 00:00:00
+        and localizes naive datetimes so they compare safely against the
+        aware ``context.scanned_at``.
         """
-        from django.utils import timezone
-
-        if tz is None:
-            tz = timezone.get_current_timezone()
-        parsed = None
-        if isinstance(value, datetime):
-            parsed = value
-        elif isinstance(value, str):
-            try:
-                parsed = datetime.fromisoformat(value)
-            except ValueError:
-                try:
-                    parsed = datetime.combine(date.fromisoformat(value), datetime.min.time())
-                except ValueError:
-                    return None
-        elif isinstance(value, date):
-            parsed = datetime.combine(value, datetime.min.time())
-        if parsed is not None and parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=tz)
-        return parsed
+        return parse_rule_datetime(value, tz)
