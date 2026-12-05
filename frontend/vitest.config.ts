@@ -9,6 +9,8 @@ export default defineConfig({
     include: [
       'tests/unit/**/*.test.ts',
       'tests/unit/**/*.test.tsx',
+      'src/components/programs/__tests__/**/*.test.ts',
+      'src/components/programs/__tests__/**/*.test.tsx',
       'src/components/wallet/__tests__/**/*.test.ts',
       'src/components/wallet/__tests__/**/*.test.tsx',
       'src/components/wallet/types/__tests__/**/*.test.ts',
