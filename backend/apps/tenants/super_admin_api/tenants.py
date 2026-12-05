@@ -181,7 +181,9 @@ def create_tenant(request, payload: CreateTenantWizardIn):
                 plan=plan_slug,  #
                 is_active=True,
             )
-            temp_password = secrets.token_urlsafe(8)
+            # Generated credentials must satisfy the password policy
+            # (>= 12 chars); token_urlsafe(8) yields only 11.
+            temp_password = secrets.token_urlsafe(16)
             owner = cast(UserManager, User.objects).create_user(
                 email=payload.owner_email,
                 password=temp_password,
@@ -292,14 +294,8 @@ def reset_owner_password(request, payload: ResetOwnerPasswordIn):
             ),
         )
 
-    if len(payload.new_password) < 8:
-        raise HttpError(
-            400,
-            get_message(
-                "VALIDATION_ERROR",
-                detail="La contraseña debe tener al menos 8 caracteres",
-            ),
-        )
+    if len(payload.new_password) < 12:
+        raise HttpError(400, get_message("AUTH_PASSWORD_MIN_LENGTH_12"))
 
     owner.set_password(payload.new_password)
     owner.save(update_fields=["password", "updated_at"])
