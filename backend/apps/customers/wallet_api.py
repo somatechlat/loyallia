@@ -11,6 +11,8 @@ Endpoints:
 """
 
 import logging
+import os
+import time
 import uuid
 
 from django.conf import settings
@@ -381,6 +383,19 @@ def get_public_pass(request, pass_id: str):
 
 # STUDIO PREVIEW EXPORT
 
+_PREVIEW_ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford base32
+
+
+def _preview_ulid() -> str:
+    """Return a ULID: 48-bit millisecond timestamp + 80 random bits, Crockford base32.
+
+    Temporary preview rows are named ``Preview-{ulid}`` so they are unique,
+    self-identifying throwaways that can never collide with a real program
+    name (e.g. a program literally named "Preview").
+    """
+    value = (int(time.time() * 1000) << 80) | int.from_bytes(os.urandom(10), "big")
+    return "".join(_PREVIEW_ULID_ALPHABET[(value >> shift) & 0x1F] for shift in range(125, -5, -5))
+
 
 @router.post(
     "/wallet/preview/",
@@ -394,7 +409,12 @@ def studio_preview_export(request, payload: StudioPreviewIn):
 
     - If `program_id` is provided: uses the existing program card.
     - If `studio_state` is provided: creates a temporary preview card
-      (deleted after generation).
+      named `Preview-{ulid}` (deleted after generation).
+
+    The temporary card and the temporary pass created for the render are
+    deleted after generation (or on any failure). The shared per-user preview
+    customer is retained: deleting it would cascade the passes other previews
+    created on it.
 
     Returns a download URL for Apple (.pkpass) or a save URL for Google.
     """
@@ -422,76 +442,92 @@ def studio_preview_export(request, payload: StudioPreviewIn):
         )
 
     card = None
-    temp_card = False
+    temp_card = None
+    temp_pass = None
 
-    if payload.studio_state:
-        # Create a temporary preview card from live studio state.
-        # Takes precedence over program_id so unsaved canvas edits export.
-        # studio_state is the full metadata object { wallet_studio: {...}, wallet_provider: ... }
-        metadata = payload.studio_state
-        studio = metadata.get("wallet_studio") or metadata
-        colors = studio.get("colors") or {}
-        images = studio.get("images") or {}
-        card_type = studio.get("cardType") or "stamp"
-        # Temp preview card: only a vehicle for pass rendering, deleted right
-        # after generation (see the finally block below). The studio state nests
-        # its type config under wallet_studio and may be mid-edit, so per-type
-        # business validation (Card.clean) must not reject it.
-        card = Card(
-            tenant=tenant,
-            card_type=card_type,
-            name=studio.get("name") or "Preview",
-            description=studio.get("description") or "",
-            background_color=colors.get("background") or "#1A1A2E",
-            text_color=colors.get("foreground") or "#FFFFFF",
-            logo_url=images.get("logo", {}).get("url") or "",
-            strip_image_url=images.get("strip", {}).get("url") or images.get("heroImage", {}).get("url") or "",
-            icon_url=images.get("icon", {}).get("url") or "",
-            barcode_type=studio.get("barcode", {}).get("format") or "qr_code",
-            metadata=(metadata if isinstance(metadata, dict) else {"wallet_studio": studio}),
-            is_active=True,
-            is_published=False,
-        )
-        card.save(skip_validation=True)
-        temp_card = True
-    elif payload.program_id:
-        try:
-            card = Card.objects.get(id=uuid.UUID(payload.program_id), tenant=tenant, is_active=True)
-        except (Card.DoesNotExist, ValueError):
-            raise HttpError(404, get_message("PROGRAM_NOT_FOUND"))
-    else:
-        raise HttpError(
-            400,
-            get_message("VALIDATION_ERROR", detail="Provide program_id or studio_state"),
-        )
-
-    # Get or create a preview customer for this user/tenant
-    preview_email = f"preview+{user.id}@{tenant.slug or 'loyallia.local'}"
-    customer, _ = Customer.objects.get_or_create(
-        tenant=tenant,
-        email=preview_email,
-        defaults={
-            "first_name": user.first_name or "Preview",
-            "last_name": user.last_name or "User",
-            "phone": "",
-            "is_active": True,
-        },
-    )
-
-    # Get or create a preview pass
-    pass_obj, _ = CustomerPass.objects.get_or_create(
-        customer=customer,
-        card=card,
-        defaults={
-            "tenant": tenant,
-            "qr_code": f"PREVIEW-{uuid.uuid4().hex[:8].upper()}",
-            "is_active": True,
-        },
-    )
-
-    result = StudioPreviewOut(pass_id=str(pass_obj.id))
-
+    # Temporary preview rows are created and destroyed inside one try/finally
+    # so a failure anywhere between creation and generation cannot leak them.
+    # Only rows created by this request are deleted: the preview Customer is
+    # shared per user (other previews hold passes on it) and real program rows
+    # are never touched.
     try:
+        if payload.studio_state:
+            # Create a temporary preview card from live studio state.
+            # Takes precedence over program_id so unsaved canvas edits export.
+            # studio_state is the full metadata object { wallet_studio: {...}, wallet_provider: ... }
+            metadata = payload.studio_state
+            studio = metadata.get("wallet_studio") or metadata
+            colors = studio.get("colors") or {}
+            images = studio.get("images") or {}
+            card_type = studio.get("cardType") or "stamp"
+            # Temp preview card: only a vehicle for pass rendering, deleted
+            # right after generation (see the finally block below). The studio
+            # state nests its type config under wallet_studio and may be
+            # mid-edit, so per-type business validation (Card.clean) must not
+            # reject it. The unique `Preview-{ulid}` name marks the row as a
+            # throwaway and can never collide with a real program name (e.g. a
+            # program literally called "Preview").
+            card = Card(
+                tenant=tenant,
+                card_type=card_type,
+                name=f"Preview-{_preview_ulid()}",
+                description=studio.get("description") or "",
+                background_color=colors.get("background") or "#1A1A2E",
+                text_color=colors.get("foreground") or "#FFFFFF",
+                logo_url=images.get("logo", {}).get("url") or "",
+                strip_image_url=images.get("strip", {}).get("url") or images.get("heroImage", {}).get("url") or "",
+                icon_url=images.get("icon", {}).get("url") or "",
+                barcode_type=studio.get("barcode", {}).get("format") or "qr_code",
+                metadata=(metadata if isinstance(metadata, dict) else {"wallet_studio": studio}),
+                is_active=True,
+                is_published=False,
+            )
+            card.save(skip_validation=True)
+            temp_card = card
+        elif payload.program_id:
+            try:
+                card = Card.objects.get(id=uuid.UUID(payload.program_id), tenant=tenant, is_active=True)
+            except (Card.DoesNotExist, ValueError):
+                raise HttpError(404, get_message("PROGRAM_NOT_FOUND"))
+        else:
+            raise HttpError(
+                400,
+                get_message("VALIDATION_ERROR", detail="Provide program_id or studio_state"),
+            )
+
+        # Preview customer for this user/tenant, shared across previews. It is
+        # kept after generation: deleting it would cascade the passes other
+        # previews created on it.
+        preview_email = f"preview+{user.id}@{tenant.slug or 'loyallia.local'}"
+        customer, _ = Customer.objects.get_or_create(
+            tenant=tenant,
+            email=preview_email,
+            defaults={
+                "first_name": user.first_name or "Preview",
+                "last_name": user.last_name or "User",
+                "phone": "",
+                "is_active": True,
+            },
+        )
+
+        # Preview pass for the render. Created inside the try so a failure
+        # after creation cannot leak it.
+        pass_obj, created = CustomerPass.objects.get_or_create(
+            customer=customer,
+            card=card,
+            defaults={
+                "tenant": tenant,
+                "qr_code": f"PREVIEW-{_preview_ulid()}",
+                "is_active": True,
+            },
+        )
+        if created:
+            # Only rows created by this request are cleaned up below; a
+            # pre-existing pass (e.g. a real enrollment) is never deleted.
+            temp_pass = pass_obj
+
+        result = StudioPreviewOut(pass_id=str(pass_obj.id))
+
         if platform == "apple":
             if not is_apple_wallet_configured():
                 result.message = get_message("PASS_APPLE_NOT_CONFIGURED")
@@ -521,16 +557,17 @@ def studio_preview_export(request, payload: StudioPreviewIn):
             result.save_url = save_url
             result.message = get_message("ENROLLMENT_PASS_READY")
     finally:
-        if temp_card:
-            # Clean up temporary preview records individually
-            from contextlib import suppress
+        # Delete only the rows this request created — never the shared
+        # preview Customer (its deletion cascades other previews' passes) and
+        # never real program rows.
+        from contextlib import suppress
 
+        if temp_pass is not None:
             with suppress(Exception):
-                pass_obj.delete()
+                temp_pass.delete()
+        if temp_card is not None:
             with suppress(Exception):
-                customer.delete()
-            with suppress(Exception):
-                card.delete()
+                temp_card.delete()
 
     return result
 
