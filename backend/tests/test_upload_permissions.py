@@ -30,9 +30,7 @@ class UploadPermissionTest(TestCase):
     def _post_upload(self, user):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
-        fake_file = SimpleUploadedFile(
-            "test.jpg", b"not-an-image", content_type="image/jpeg"
-        )
+        fake_file = SimpleUploadedFile("test.jpg", b"not-an-image", content_type="image/jpeg")
         return self.client.post(
             "/api/v1/upload/",
             HTTP_AUTHORIZATION=self._auth_header(user),

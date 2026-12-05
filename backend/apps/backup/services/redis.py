@@ -16,7 +16,7 @@ def _redis_cli_args(redis_url: str, rdb_path: str) -> list[str]:
     """Build redis-cli argv for an RDB dump. Uses explicit host/port/auth flags."""
     parsed = urlparse(redis_url) if redis_url else None
     host = parsed.hostname if parsed and parsed.hostname else "redis"
-    port = str(parsed.port or 6379)
+    port = str(parsed.port or 6379) if parsed else "6379"
     password = parsed.password if parsed else None
 
     cmd = ["redis-cli", "-h", host, "-p", port, "--no-auth-warning"]
@@ -39,9 +39,7 @@ def backup_redis(job_id: str) -> dict:
         subprocess.run(cmd, check=True, capture_output=True, timeout=120)
 
         file_size = os.path.getsize(redis_file)
-        logger.info(
-            "backup_redis: job %s completed, size=%d bytes", job_id, file_size
-        )
+        logger.info("backup_redis: job %s completed, size=%d bytes", job_id, file_size)
         return {
             "success": True,
             "component": "redis",
@@ -50,9 +48,7 @@ def backup_redis(job_id: str) -> dict:
             "file_size": file_size,
         }
     except Exception as e:
-        logger.exception(
-            "backup_redis failed for job %s: %s", job_id, scrub_error(str(e))
-        )
+        logger.exception("backup_redis failed for job %s: %s", job_id, scrub_error(str(e)))
         raise
 
 
@@ -65,11 +61,7 @@ def restore_redis(rdb_file: str) -> bool:
         redis_conn = get_redis_connection("default")
         config_get = redis_conn.execute_command("CONFIG", "GET", "dir")
         if isinstance(config_get, list | tuple) and len(config_get) >= 2:
-            redis_dir = (
-                config_get[1].decode()
-                if isinstance(config_get[1], bytes)
-                else config_get[1]
-            )
+            redis_dir = config_get[1].decode() if isinstance(config_get[1], bytes) else config_get[1]
         else:
             redis_dir = "/data"
 

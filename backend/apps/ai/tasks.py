@@ -36,9 +36,7 @@ def cleanup_expired_ai_chat_sessions() -> dict:
     left to process. A failed terminate is logged for operators.
     """
     now = timezone.now()
-    expired = AIChatSession.objects.filter(
-        is_active=True, expires_at__lt=now
-    ).order_by("expires_at")
+    expired = AIChatSession.objects.filter(is_active=True, expires_at__lt=now).order_by("expires_at")
 
     processed = 0
     terminated = 0
@@ -46,26 +44,20 @@ def cleanup_expired_ai_chat_sessions() -> dict:
     for session in expired.iterator():
         processed += 1
         try:
-            terminate_context(
-                context_id=session.context_id, tenant_id=session.tenant_id
-            )
+            terminate_context(context_id=session.context_id, tenant_id=session.tenant_id)
             terminated += 1
         except Exception as e:
             terminate_failed += 1
             logger.warning(
-                "AI chat cleanup: could not terminate context '%s' on the agent "
-                "(%s); deactivating the binding anyway.",
+                "AI chat cleanup: could not terminate context '%s' on the agent (%s); deactivating the binding anyway.",
                 session.context_id[:12],
                 e.__class__.__name__,
             )
-        AIChatSession.objects.filter(pk=session.pk, is_active=True).update(
-            is_active=False, updated_at=timezone.now()
-        )
+        AIChatSession.objects.filter(pk=session.pk, is_active=True).update(is_active=False, updated_at=timezone.now())
 
     if processed:
         logger.info(
-            "AI chat cleanup: %s expired session(s), %s terminated on the agent, "
-            "%s terminate failure(s).",
+            "AI chat cleanup: %s expired session(s), %s terminated on the agent, %s terminate failure(s).",
             processed,
             terminated,
             terminate_failed,

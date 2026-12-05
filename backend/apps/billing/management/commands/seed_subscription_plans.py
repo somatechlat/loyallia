@@ -29,9 +29,7 @@ from django.db.models import Count, Q
 
 from apps.billing.models import SubscriptionPlan
 
-FIXTURE_PATH = (
-    Path(__file__).parent.parent.parent / "fixtures" / "subscription_plans.json"
-)
+FIXTURE_PATH = Path(__file__).parent.parent.parent / "fixtures" / "subscription_plans.json"
 
 
 def load_fixture() -> list[dict]:
@@ -128,14 +126,10 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.NOTICE(f"  Updated: {obj.name}"))
             else:
                 skipped_count += 1
-                self.stdout.write(
-                    self.style.NOTICE(f"  Skipped: {obj.name} (already exists)")
-                )
+                self.stdout.write(self.style.NOTICE(f"  Skipped: {obj.name} (already exists)"))
 
         self.stdout.write(
-            self.style.SUCCESS(
-                f"\nDone: {created_count} created, {updated_count} updated, {skipped_count} skipped."
-            )
+            self.style.SUCCESS(f"\nDone: {created_count} created, {updated_count} updated, {skipped_count} skipped.")
         )
 
     # ── Report mode (--check): never modifies the database ───────────────
@@ -164,18 +158,12 @@ class Command(BaseCommand):
         else:
             self.stdout.write("  ORPHAN (in DB, not in fixture): none")
 
-        duplicates = (
-            db_plans.values("slug").annotate(cnt=Count("id")).filter(cnt__gt=1)
-        )
+        duplicates = db_plans.values("slug").annotate(cnt=Count("id")).filter(cnt__gt=1)
         if duplicates.exists():
             for row in duplicates:
-                self.stdout.write(
-                    f"  DUPLICATE SLUG: {row['slug']} ({row['cnt']} rows)"
-                )
+                self.stdout.write(f"  DUPLICATE SLUG: {row['slug']} ({row['cnt']} rows)")
         else:
-            self.stdout.write(
-                "  DUPLICATE SLUG: none (slug column is unique at DB level)"
-            )
+            self.stdout.write("  DUPLICATE SLUG: none (slug column is unique at DB level)")
 
         trial_like = db_plans.filter(
             Q(slug="trial") | Q(price_monthly=0),
@@ -194,9 +182,7 @@ class Command(BaseCommand):
         if archive_would_run:
             if orphans.exists():
                 slugs = ", ".join(p.slug for p in orphans)
-                self.stdout.write(
-                    f"  --archive-orphans would set status='archived' on: {slugs}"
-                )
+                self.stdout.write(f"  --archive-orphans would set status='archived' on: {slugs}")
             else:
                 self.stdout.write("  --archive-orphans would archive: none")
 
@@ -205,9 +191,7 @@ class Command(BaseCommand):
     # ── Orphan archiving (--archive-orphans): never deletes ──────────────
 
     def _archive_orphans(self, canonical_slugs: list[str]) -> None:
-        orphans = SubscriptionPlan.objects.exclude(slug__in=canonical_slugs).order_by(
-            "slug"
-        )
+        orphans = SubscriptionPlan.objects.exclude(slug__in=canonical_slugs).order_by("slug")
         archived_count = 0
         for plan in orphans:
             if plan.status == SubscriptionPlan.Status.ARCHIVED:
@@ -216,14 +200,6 @@ class Command(BaseCommand):
             plan.status = SubscriptionPlan.Status.ARCHIVED
             plan.save(update_fields=["status", "updated_at"])
             archived_count += 1
-            self.stdout.write(
-                self.style.WARNING(
-                    f"  Archived orphan: {plan.slug} (was status={previous_status})"
-                )
-            )
+            self.stdout.write(self.style.WARNING(f"  Archived orphan: {plan.slug} (was status={previous_status})"))
 
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"\nArchived {archived_count} orphan plan(s). No rows deleted."
-            )
-        )
+        self.stdout.write(self.style.SUCCESS(f"\nArchived {archived_count} orphan plan(s). No rows deleted."))

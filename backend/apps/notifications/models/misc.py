@@ -72,16 +72,10 @@ class Notification(models.Model):
     is_clicked = models.BooleanField(default=False, verbose_name="Clickeado")
 
     # Timestamps
-    created_at = models.DateTimeField(
-        auto_now_add=True, verbose_name="Fecha de creación"
-    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de creación")
     sent_at = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de envío")
-    read_at = models.DateTimeField(
-        null=True, blank=True, verbose_name="Fecha de lectura"
-    )
-    clicked_at = models.DateTimeField(
-        null=True, blank=True, verbose_name="Fecha de click"
-    )
+    read_at = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de lectura")
+    clicked_at = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de click")
 
     class Meta:
         db_table = "loyallia_notifications"
@@ -172,25 +166,15 @@ class WhatsAppSession(models.Model):
     )
     is_connected = models.BooleanField(default=False, verbose_name="Conectado")
     is_active = models.BooleanField(default=True, verbose_name="Activo")
-    last_qr_at = models.DateTimeField(
-        null=True, blank=True, verbose_name="Último QR generado"
-    )
+    last_qr_at = models.DateTimeField(null=True, blank=True, verbose_name="Último QR generado")
 
     # LOPDP/GDPR: owner consent before linking their personal WhatsApp.
-    consent_at = models.DateTimeField(
-        null=True, blank=True, verbose_name="Consentimiento"
-    )
-    consent_by = models.UUIDField(
-        null=True, blank=True, verbose_name="Consentimiento por"
-    )
+    consent_at = models.DateTimeField(null=True, blank=True, verbose_name="Consentimiento")
+    consent_by = models.UUIDField(null=True, blank=True, verbose_name="Consentimiento por")
 
     # Rate limiting state (per this account)
-    messages_sent_today = models.IntegerField(
-        default=0, verbose_name="Mensajes enviados hoy"
-    )
-    daily_limit = models.IntegerField(
-        default=200, verbose_name="Límite diario (legacy)"
-    )
+    messages_sent_today = models.IntegerField(default=0, verbose_name="Mensajes enviados hoy")
+    daily_limit = models.IntegerField(default=200, verbose_name="Límite diario (legacy)")
     warmup_day = models.IntegerField(
         default=0,
         verbose_name="Día de calentamiento",
@@ -288,9 +272,9 @@ class WhatsAppSession(models.Model):
             pool_limit = subscription.get_limit("whatsapp_day") if subscription else 0
             if pool_limit > 0:
                 used = (
-                    WhatsAppSession.objects.filter(tenant=locked.tenant).aggregate(
-                        total=Sum("messages_sent_today")
-                    )["total"]
+                    WhatsAppSession.objects.filter(tenant=locked.tenant).aggregate(total=Sum("messages_sent_today"))[
+                        "total"
+                    ]
                     or 0
                 )
                 if used >= pool_limit:

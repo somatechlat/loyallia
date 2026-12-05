@@ -43,9 +43,7 @@ def send_team_member_welcome_email(user, temp_password: str, tenant, payload) ->
         role_label: str = get_message(role_key) if role_key else (payload.role or "")
         tenant_name = tenant.name
 
-        dashboard_url = PlatformSetting.get(
-            "dashboard_url", django_settings.FRONTEND_URL
-        )
+        dashboard_url = PlatformSetting.get("dashboard_url", django_settings.FRONTEND_URL)
         login_url = dashboard_url.rstrip("/") + "/login"
         primary_color: str = getattr(tenant, "primary_color", "#6366f1") or "#6366f1"
 
@@ -56,17 +54,15 @@ def send_team_member_welcome_email(user, temp_password: str, tenant, payload) ->
             subtitle=get_message("TEAM_INVITE_WELCOME"),
             greeting=get_message("TEAM_INVITE_GREETING", first_name=payload.first_name),
             paragraphs=[
-                get_message("TEAM_INVITE_INTRO", role_label=role_label, tenant_name=tenant_name).replace(
-                    "<strong>", ""
-                ).replace("</strong>", "")
+                get_message("TEAM_INVITE_INTRO", role_label=role_label, tenant_name=tenant_name)
+                .replace("<strong>", "")
+                .replace("</strong>", "")
             ],
             credentials_email=payload.email,
             credentials_password=temp_password,
             cta_label=get_message("TEAM_INVITE_CTA"),
             cta_url=login_url,
-            warning=get_message("TEAM_INVITE_PASSWORD_WARNING").replace(
-                "<strong>", ""
-            ).replace("</strong>", ""),
+            warning=get_message("TEAM_INVITE_PASSWORD_WARNING").replace("<strong>", "").replace("</strong>", ""),
             primary_color=primary_color,
             brand_name=tenant_name,
         )
@@ -104,9 +100,7 @@ def send_owner_welcome_email(
         Exception: Logs the error but does not re-raise.
     """
     try:
-        dashboard_url = PlatformSetting.get(
-            "dashboard_url", django_settings.FRONTEND_URL
-        )
+        dashboard_url = PlatformSetting.get("dashboard_url", django_settings.FRONTEND_URL)
         login_url = f"{dashboard_url.rstrip('/')}/login"
         send_branded_email(
             subject=get_message("TENANT_WELCOME_EMAIL_SUBJECT"),

@@ -98,16 +98,12 @@ class TestRedeemCopyResolution:
         ]
         for card_type, suffix in cases:
             card = make_card(tenant, card_type=card_type)
-            cp = make_customer_pass(
-                make_customer(tenant, email=f"{card_type}@t.com"), card
-            )
+            cp = make_customer_pass(make_customer(tenant, email=f"{card_type}@t.com"), card)
             header, body = resolve_redeem_copy(cp, {"value": "1", "amount": "2"})
             assert header == get_message(f"WALLET_NOTIF_REDEEM_{suffix}_HEADER")
-            assert body == get_message(f"WALLET_NOTIF_REDEEM_{suffix}_BODY").replace(
-                "{program}", card.name
-            ).replace("{customer}", "Jane Doe").replace("{value}", "1").replace(
-                "{amount}", "2"
-            )
+            assert body == get_message(f"WALLET_NOTIF_REDEEM_{suffix}_BODY").replace("{program}", card.name).replace(
+                "{customer}", "Jane Doe"
+            ).replace("{value}", "1").replace("{amount}", "2")
 
     def test_catalog_fallback_when_no_program_config(self):
         tenant = make_tenant()
@@ -140,9 +136,7 @@ class TestIdempotentReplay:
         assert wallet_spy.trigger == []
         assert wallet_spy.message == []
 
-    def test_gateway_replay_fires_side_effects_once(
-        self, wallet_spy, django_capture_on_commit_callbacks
-    ):
+    def test_gateway_replay_fires_side_effects_once(self, wallet_spy, django_capture_on_commit_callbacks):
         """First call notifies; replay with the same idempotency key does not."""
         tenant = make_tenant()
         card = make_card(tenant, card_type="cashback")
@@ -187,9 +181,7 @@ class TestIdempotentReplay:
 
 @pytest.mark.django_db
 class TestFieldKeysFromMutation:
-    def test_field_keys_match_mutation_updates(
-        self, wallet_spy, django_capture_on_commit_callbacks
-    ):
+    def test_field_keys_match_mutation_updates(self, wallet_spy, django_capture_on_commit_callbacks):
         """field_keys are the real mutation.updates keys, not hardcoded names."""
         tenant = make_tenant()
         card = make_card(tenant, card_type="cashback")
@@ -306,9 +298,7 @@ class TestExactlyOnceNotify:
         request = _FakeRequest(tenant, staff)
 
         with django_capture_on_commit_callbacks(execute=True):
-            v2_result = transact_v2(
-                request, V2In(qr_code=qr, amount=40, intent="earn", idempotency_key="v2-only-1")
-            )
+            v2_result = transact_v2(request, V2In(qr_code=qr, amount=40, intent="earn", idempotency_key="v2-only-1"))
         assert v2_result["success"] is True
         v2_triggers = len(wallet_spy.trigger)
         v2_messages = len(wallet_spy.message)
@@ -399,9 +389,7 @@ class TestGoogleOutageIsolation:
             from apps.customers.models import CustomerPass
             from apps.customers.pass_engine.notify import notify_event
 
-            cp = CustomerPass.objects.select_related("customer", "card").get(
-                id=pass_id
-            )
+            cp = CustomerPass.objects.select_related("customer", "card").get(id=pass_id)
             outcome = notify_event(
                 cp,
                 event=event,
@@ -427,9 +415,7 @@ class TestGoogleOutageIsolation:
         with django_capture_on_commit_callbacks(execute=True):
             result = transact_v2(
                 request,
-                ScanTransactIn(
-                    qr_code=qr, amount=25, intent="earn", idempotency_key="outage-1"
-                ),
+                ScanTransactIn(qr_code=qr, amount=25, intent="earn", idempotency_key="outage-1"),
             )
 
         # Transaction succeeds despite Google being down.
@@ -438,23 +424,17 @@ class TestGoogleOutageIsolation:
         # Force a redeem event so the Google message path is exercised.
         redeem_result = _stamp_redeem_result(cp)
         with django_capture_on_commit_callbacks(execute=True):
-            side = post_redemption_side_effects(
-                redeem_result, tenant=tenant, qr_code=qr
-            )
+            side = post_redemption_side_effects(redeem_result, tenant=tenant, qr_code=qr)
         # The dispatched notify_event captured the Google failure in skipped.
         assert side["enqueued"] is True
         assert real_dispatch, "redeem message dispatch should have run"
-        assert any(
-            s.get("platform") == "google" for s in real_dispatch[0].get("skipped", [])
-        )
+        assert any(s.get("platform") == "google" for s in real_dispatch[0].get("skipped", []))
         # Apple wake task still enqueued — Google outage must not block it.
         assert len(wallet_spy.trigger) >= 1
 
         clear_idempotency(str(tenant.id), "outage-1")
 
-    def test_side_effects_never_raises_on_google_failure(
-        self, monkeypatch, wallet_spy
-    ):
+    def test_side_effects_never_raises_on_google_failure(self, monkeypatch, wallet_spy):
         monkeypatch.setattr(
             "apps.customers.pass_engine.google_pass.send_push_notification",
             lambda *a, **k: {"success": False, "error": "down"},
@@ -468,5 +448,3 @@ class TestGoogleOutageIsolation:
         outcome = post_redemption_side_effects(result, tenant=tenant, qr_code=qr)
         assert outcome["enqueued"] is True
         assert outcome["skipped"] == []
-
-

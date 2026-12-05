@@ -26,16 +26,10 @@ def _update_campaign_run_counters(campaign_run: CampaignRun) -> None:
     Called after webhook events update individual logs.
     """
     logs = CampaignDeliveryLog.objects.filter(campaign_run=campaign_run)
-    campaign_run.delivered_count = logs.filter(
-        status__in=(DeliveryStatus.DELIVERED, DeliveryStatus.READ)
-    ).count()
+    campaign_run.delivered_count = logs.filter(status__in=(DeliveryStatus.DELIVERED, DeliveryStatus.READ)).count()
     campaign_run.read_count = logs.filter(status=DeliveryStatus.READ).count()
-    campaign_run.failed_count = logs.filter(
-        status__in=(DeliveryStatus.FAILED, DeliveryStatus.BOUNCED)
-    ).count()
-    campaign_run.save(
-        update_fields=["delivered_count", "read_count", "failed_count", "updated_at"]
-    )
+    campaign_run.failed_count = logs.filter(status__in=(DeliveryStatus.FAILED, DeliveryStatus.BOUNCED)).count()
+    campaign_run.save(update_fields=["delivered_count", "read_count", "failed_count", "updated_at"])
 
 
 def _candidate_message_ids(event: dict[str, Any]) -> list[str]:
@@ -76,11 +70,7 @@ def _candidate_message_ids(event: dict[str, Any]) -> list[str]:
 def _resolve_delivery_log(event: dict[str, Any]) -> CampaignDeliveryLog | None:
     """Find the CampaignDeliveryLog for a Mailjet event via any known id."""
     for candidate in _candidate_message_ids(event):
-        log = (
-            CampaignDeliveryLog.objects.filter(external_message_id=candidate)
-            .select_related("campaign_run")
-            .first()
-        )
+        log = CampaignDeliveryLog.objects.filter(external_message_id=candidate).select_related("campaign_run").first()
         if log:
             return log
     return None
@@ -139,11 +129,7 @@ def _apply_event(log: CampaignDeliveryLog, event_type: str, event: dict[str, Any
             updated_fields.append("failed_at")
         log.error_code = event_type
         updated_fields.append("error_code")
-        log.error_message = (
-            event.get("error", "")
-            or event.get("error_related_to", "")
-            or event_type
-        )[:500]
+        log.error_message = (event.get("error", "") or event.get("error_related_to", "") or event_type)[:500]
         updated_fields.append("error_message")
 
     else:
@@ -173,7 +159,5 @@ def process_mailjet_event(event: dict[str, Any]) -> bool:
             _update_campaign_run_counters(log.campaign_run)
         return changed
     except Exception as e:
-        logger.error(
-            "Error processing mailjet webhook for event %s: %s", event_type, e
-        )
+        logger.error("Error processing mailjet webhook for event %s: %s", event_type, e)
         return False

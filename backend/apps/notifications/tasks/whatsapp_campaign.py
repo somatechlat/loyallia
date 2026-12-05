@@ -25,9 +25,7 @@ class _SessionRotation:
 
     def __init__(self, sessions) -> None:
         self.sessions = list(sessions)
-        self.remaining = {
-            str(s.id): max(0, s.messages_remaining_today) for s in self.sessions
-        }
+        self.remaining = {str(s.id): max(0, s.messages_remaining_today) for s in self.sessions}
         self._idx = 0
 
     def take(self):
@@ -62,10 +60,7 @@ def _resolve_send_sessions(tenant, whatsapp_session_id: str | None, whatsapp_fan
     if whatsapp_fanout:
         sessions = list(base_qs.filter(is_connected=True).order_by("created_at"))
         return sessions
-    session = (
-        base_qs.filter(is_connected=True).order_by("created_at").first()
-        or base_qs.order_by("created_at").first()
-    )
+    session = base_qs.filter(is_connected=True).order_by("created_at").first() or base_qs.order_by("created_at").first()
     return [session] if session else []
 
 
@@ -85,14 +80,11 @@ def _tenant_pool_used(tenant) -> int:
 
     from apps.notifications.models import WhatsAppSession
 
-    total = WhatsAppSession.objects.filter(tenant=tenant).aggregate(
-        total=Sum("messages_sent_today")
-    )["total"]
+    total = WhatsAppSession.objects.filter(tenant=tenant).aggregate(total=Sum("messages_sent_today"))["total"]
     return int(total or 0)
 
 
 @shared_task(
-    bind=True,
     max_retries=settings.CELERY_MAX_RETRIES_MINIMAL,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_EXTRA_LONG,
     queue="whatsapp_delivery",
@@ -101,7 +93,6 @@ def _tenant_pool_used(tenant) -> int:
     time_limit=settings.CELERY_TIME_LIMIT_NOTIFICATIONS_CAMPAIGN_LARGE,
 )
 def send_whatsapp_campaign(
-    self,
     tenant_id: str,
     title: str,
     message: str,
@@ -159,9 +150,7 @@ def send_whatsapp_campaign(
         return {"success": False, "error": gate_error, "blocked_by_plan": True}
 
     try:
-        send_sessions = _resolve_send_sessions(
-            tenant, whatsapp_session_id, whatsapp_fanout
-        )
+        send_sessions = _resolve_send_sessions(tenant, whatsapp_session_id, whatsapp_fanout)
     except ValueError:
         return {"success": False, "error": get_message("WHATSAPP_SESSION_NOT_FOUND")}
     if not send_sessions:
@@ -197,14 +186,10 @@ def send_whatsapp_campaign(
     if target_program_ids:
         from apps.cards.models import Card
 
-        program_cards = Card.objects.filter(
-            tenant=tenant, id__in=target_program_ids
-        )
+        program_cards = Card.objects.filter(tenant=tenant, id__in=target_program_ids)
         campaign_run.target_programs.set(program_cards)
     if target_customer_ids:
-        target_customers = Customer.objects.filter(
-            tenant=tenant, id__in=target_customer_ids
-        )
+        target_customers = Customer.objects.filter(tenant=tenant, id__in=target_customer_ids)
         campaign_run.target_customers.set(target_customers)
 
     # Check bridge availability
@@ -218,13 +203,9 @@ def send_whatsapp_campaign(
         # Ensure sockets exist (file auth reconnect) before enqueueing.
         for sess in send_sessions:
             try:
-                wa_client.ensure_session_running(
-                    str(sess.id), str(sess.tenant_id)
-                )
+                wa_client.ensure_session_running(str(sess.id), str(sess.tenant_id))
             except Exception as exc:
-                logger.warning(
-                    "ensure_session_running failed for %s: %s", sess.id, exc
-                )
+                logger.warning("ensure_session_running failed for %s: %s", sess.id, exc)
 
     rotation = _SessionRotation(send_sessions)
     enqueued = 0
@@ -314,9 +295,7 @@ def send_whatsapp_campaign(
                 )
                 succeeded += 1
                 # Keep run counter live so late webhooks do not double-write.
-                CampaignRun.objects.filter(id=campaign_run.id).update(
-                    sent_count=succeeded
-                )
+                CampaignRun.objects.filter(id=campaign_run.id).update(sent_count=succeeded)
             except Exception as exc:
                 error_msg = str(exc)[:500]
                 logger.error(
@@ -330,9 +309,7 @@ def send_whatsapp_campaign(
 
                 from apps.notifications.models import WhatsAppSession
 
-                WhatsAppSession.objects.filter(id=session.id).update(
-                    messages_sent_today=F("messages_sent_today") - 1
-                )
+                WhatsAppSession.objects.filter(id=session.id).update(messages_sent_today=F("messages_sent_today") - 1)
                 delivery_log.status = DeliveryStatus.FAILED
                 delivery_log.failed_at = timezone.now()
                 delivery_log.error_code = "BRIDGE_ERROR"
@@ -397,9 +374,7 @@ def send_whatsapp_campaign(
         campaign_run.error_summary = get_message("WHATSAPP_CAMPAIGN_BRIDGE_FALLBACK")
     elif quota_skipped:
         campaign_run.error_summary = get_message("WHATSAPP_QUOTA_REACHED")
-    campaign_run.status = (
-        CampaignStatus.FAILED if campaign_run.error_summary else CampaignStatus.COMPLETED
-    )
+    campaign_run.status = CampaignStatus.FAILED if campaign_run.error_summary else CampaignStatus.COMPLETED
     campaign_run.completed_at = timezone.now()
     campaign_run.save(
         update_fields=[

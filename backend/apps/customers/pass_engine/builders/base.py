@@ -106,9 +106,7 @@ def _resolve_url(url: str, base_url: str) -> str:
         return url
     if url.startswith("/"):
         if not base_url:
-            base_url = get_platform_config(
-                "public_base_url", getattr(settings, "PUBLIC_BASE_URL", "")
-            )
+            base_url = get_platform_config("public_base_url", getattr(settings, "PUBLIC_BASE_URL", ""))
         if not base_url:
             logger.warning("Cannot resolve relative URL %s: no base_url available", url)
             return url
@@ -132,16 +130,12 @@ def _get_google_locations(card) -> list:
     """Build location array from tenant locations for Google Wallet geo-push."""
     locations = []
     # Locations belong to the Tenant
-    tenant_locations = card.tenant.locations.filter(is_active=True)[
-        : settings.PASS_GOOGLE_MAX_LOCATIONS
-    ]
+    tenant_locations = card.tenant.locations.filter(is_active=True)[: settings.PASS_GOOGLE_MAX_LOCATIONS]
 
     for loc in tenant_locations:
         try:
             if loc.latitude and loc.longitude:
-                locations.append(
-                    {"latitude": float(loc.latitude), "longitude": float(loc.longitude)}
-                )
+                locations.append({"latitude": float(loc.latitude), "longitude": float(loc.longitude)})
         except (ValueError, TypeError):
             continue
     return locations
@@ -175,9 +169,7 @@ def _get_v2_image_url(v2_images: dict, key: str) -> str:
     return ""
 
 
-def _resolve_v2_dynamic_value(
-    template: str, card, customer_pass, customer, tenant
-) -> str:
+def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tenant) -> str:
     """Resolve WalletStudio V2 dynamic templates to real values.
 
     Target vocabulary is pass-schema `{{namespace.leaf}}` via
@@ -209,11 +201,7 @@ def _resolve_v2_dynamic_value(
         or getattr(card, "stamps_required", 0)
         or 0
     )
-    reward = (
-        card_type_config.get("rewardDescription")
-        or metadata.get("reward_description")
-        or ""
-    )
+    reward = card_type_config.get("rewardDescription") or metadata.get("reward_description") or ""
     schema_context = {
         "customer": {
             "name": customer_name,
@@ -229,10 +217,7 @@ def _resolve_v2_dynamic_value(
         },
         "cashback": {
             "balance": str(getattr(customer_pass, "cashback_balance_val", 0)),
-            "percentage": str(
-                card_type_config.get("cashbackPercentage")
-                or metadata.get("cashback_percentage", 0)
-            ),
+            "percentage": str(card_type_config.get("cashbackPercentage") or metadata.get("cashback_percentage", 0)),
         },
         "gift": {
             "balance": str(getattr(customer_pass, "gift_balance_val", 0)),
@@ -280,13 +265,9 @@ def _resolve_v2_dynamic_value(
         if key == "corporate_discount":
             return str(getattr(customer_pass, "corporate_discount", 0))
         if key == "discount_tier":
-            return getattr(customer_pass, "discount_tier", "") or pass_data.get(
-                "discount_tier", ""
-            )
+            return getattr(customer_pass, "discount_tier", "") or pass_data.get("discount_tier", "")
         if key == "current_tier":
-            return getattr(customer_pass, "discount_tier", "") or pass_data.get(
-                "discount_tier", ""
-            )
+            return getattr(customer_pass, "discount_tier", "") or pass_data.get("discount_tier", "")
         if key == "membership_tier":
             return pass_data.get("membership_tier", "")
         if key == "qr_code":
@@ -301,24 +282,16 @@ def _resolve_v2_dynamic_value(
             return str(getattr(customer_pass, "multipass_remaining_val", 0))
         if key == "bundle_size":
             metadata = card.metadata or {}
-            return str(
-                metadata.get("bundle_size", settings.PASS_GOOGLE_BUNDLE_SIZE_DEFAULT)
-            )
+            return str(metadata.get("bundle_size", settings.PASS_GOOGLE_BUNDLE_SIZE_DEFAULT))
         if key == "coupon_end_date":
             metadata = card.metadata or {}
-            return str(
-                metadata.get("coupon_end_date", pass_data.get("expiry_date", ""))
-            )
+            return str(metadata.get("coupon_end_date", pass_data.get("expiry_date", "")))
         if key == "usage_limit":
             metadata = card.metadata or {}
-            return str(
-                metadata.get("usage_limit", metadata.get("usage_limit_per_customer", 1))
-            )
+            return str(metadata.get("usage_limit", metadata.get("usage_limit_per_customer", 1)))
         if key == "company_name":
             metadata = card.metadata or {}
-            return str(
-                pass_data.get("company_name", metadata.get("company_name", card.name))
-            )
+            return str(pass_data.get("company_name", metadata.get("company_name", card.name)))
 
         # Unknown token: leave as-is so the pass still shows the literal token
         return match.group(0)
@@ -347,16 +320,10 @@ def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
         # Always resolve schema tokens in the field value (not only when
         # isDynamic is set — seeded defaults mark isDynamic but may omit
         # dynamicTemplate).
-        if isinstance(template, str) and (
-            "{{" in template or (isinstance(value, str) and "{" in value)
-        ):
-            value = _resolve_v2_dynamic_value(
-                template, card, customer_pass, customer, tenant
-            )
+        if isinstance(template, str) and ("{{" in template or (isinstance(value, str) and "{" in value)):
+            value = _resolve_v2_dynamic_value(template, card, customer_pass, customer, tenant)
         header = field.get("label", "")
-        body = _resolve_v2_dynamic_value(
-            str(value), card, customer_pass, customer, tenant
-        )
+        body = _resolve_v2_dynamic_value(str(value), card, customer_pass, customer, tenant)
         field_id = field.get("id")
         if not field_id:
             field_id = f"field_{len(modules)}"
@@ -364,9 +331,7 @@ def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
             continue
         # Skip modules whose body is still an unresolved template token.
         if body and "{{" in body and "}}" in body:
-            logger.warning(
-                "Unresolved Wallet Studio token left in field %s: %s", field_id, body
-            )
+            logger.warning("Unresolved Wallet Studio token left in field %s: %s", field_id, body)
         # Deduplicate by id so default + designer modules never double-render.
         if any(m.get("id") == field_id for m in modules):
             continue
@@ -466,17 +431,7 @@ def _transform_google_rows(rows: list) -> list:
             if row_type == "oneItem" and len(items) >= 1:
                 field_path = items[0].get("fieldPath", "")
                 if field_path:
-                    result.append(
-                        {
-                            "oneItem": {
-                                "item": {
-                                    "firstValue": {
-                                        "fields": [{"fieldPath": field_path}]
-                                    }
-                                }
-                            }
-                        }
-                    )
+                    result.append({"oneItem": {"item": {"firstValue": {"fields": [{"fieldPath": field_path}]}}}})
             elif row_type == "twoItems" and len(items) >= 2:
                 start_fp = items[0].get("fieldPath", "")
                 end_fp = items[1].get("fieldPath", "")
@@ -484,12 +439,8 @@ def _transform_google_rows(rows: list) -> list:
                     result.append(
                         {
                             "twoItems": {
-                                "startItem": {
-                                    "firstValue": {"fields": [{"fieldPath": start_fp}]}
-                                },
-                                "endItem": {
-                                    "firstValue": {"fields": [{"fieldPath": end_fp}]}
-                                },
+                                "startItem": {"firstValue": {"fields": [{"fieldPath": start_fp}]}},
+                                "endItem": {"firstValue": {"fields": [{"fieldPath": end_fp}]}},
                             }
                         }
                     )
@@ -501,15 +452,9 @@ def _transform_google_rows(rows: list) -> list:
                     result.append(
                         {
                             "threeItems": {
-                                "startItem": {
-                                    "firstValue": {"fields": [{"fieldPath": start_fp}]}
-                                },
-                                "middleItem": {
-                                    "firstValue": {"fields": [{"fieldPath": middle_fp}]}
-                                },
-                                "endItem": {
-                                    "firstValue": {"fields": [{"fieldPath": end_fp}]}
-                                },
+                                "startItem": {"firstValue": {"fields": [{"fieldPath": start_fp}]}},
+                                "middleItem": {"firstValue": {"fields": [{"fieldPath": middle_fp}]}},
+                                "endItem": {"firstValue": {"fields": [{"fieldPath": end_fp}]}},
                             }
                         }
                     )
@@ -557,9 +502,7 @@ def _is_valid_google_field_path(path: str, family: str = "loyalty") -> bool:
     if not isinstance(path, str) or not path:
         return False
     path = path.strip()
-    prefixes = _GOOGLE_FIELD_PATHS_BY_FAMILY.get(
-        family, _GOOGLE_FIELD_PATHS_BY_FAMILY["loyalty"]
-    )
+    prefixes = _GOOGLE_FIELD_PATHS_BY_FAMILY.get(family, _GOOGLE_FIELD_PATHS_BY_FAMILY["loyalty"])
     return path.startswith(prefixes)
 
 
@@ -663,15 +606,12 @@ def _apply_card_template_override(card, payload: dict) -> None:
         valid_items = [
             item
             for item in items
-            if isinstance(item, dict)
-            and _is_valid_google_field_path(item.get("fieldPath", ""), family)
+            if isinstance(item, dict) and _is_valid_google_field_path(item.get("fieldPath", ""), family)
         ]
         if not valid_items:
             continue
         row_type = row.get("type") or (
-            "oneItem"
-            if len(valid_items) == 1
-            else "twoItems" if len(valid_items) == 2 else "threeItems"
+            "oneItem" if len(valid_items) == 1 else "twoItems" if len(valid_items) == 2 else "threeItems"
         )
         cleaned.append({**row, "type": row_type, "items": valid_items})
     if not cleaned:
@@ -759,9 +699,7 @@ def _apply_google_advanced_to_class(card, payload: dict) -> None:
     # V2 hero image for Google
     hero_url = _get_v2_image_url(_get_wallet_studio(card).get("images") or {}, "strip")
     if not hero_url:
-        hero_url = _get_v2_image_url(
-            _get_wallet_studio(card).get("images") or {}, "strip2x"
-        )
+        hero_url = _get_v2_image_url(_get_wallet_studio(card).get("images") or {}, "strip2x")
     google_hero = advanced.get("heroImage")
     if isinstance(google_hero, dict) and google_hero.get("url"):
         hero_url = google_hero["url"]
@@ -771,9 +709,7 @@ def _apply_google_advanced_to_class(card, payload: dict) -> None:
             "contentDescription": {
                 "defaultValue": {
                     "language": "es",
-                    "value": payload.get("programName", "")
-                    or payload.get("title", "")
-                    or "Hero",
+                    "value": payload.get("programName", "") or payload.get("title", "") or "Hero",
                 }
             },
         }
@@ -800,22 +736,16 @@ def _apply_google_advanced_to_object(card, payload: dict) -> None:
     if isinstance(google_hero, dict) and google_hero.get("url"):
         hero_url = google_hero["url"]
     if not hero_url:
-        hero_url = _get_v2_image_url(
-            _get_wallet_studio(card).get("images") or {}, "strip"
-        )
+        hero_url = _get_v2_image_url(_get_wallet_studio(card).get("images") or {}, "strip")
     if not hero_url:
-        hero_url = _get_v2_image_url(
-            _get_wallet_studio(card).get("images") or {}, "strip2x"
-        )
+        hero_url = _get_v2_image_url(_get_wallet_studio(card).get("images") or {}, "strip2x")
     if hero_url and "heroImage" not in payload:
         payload["heroImage"] = {
             "sourceUri": {"uri": _resolve_url(hero_url, "")},
             "contentDescription": {
                 "defaultValue": {
                     "language": "es",
-                    "value": payload.get("programName", "")
-                    or payload.get("title", "")
-                    or "Hero",
+                    "value": payload.get("programName", "") or payload.get("title", "") or "Hero",
                 }
             },
         }
@@ -834,9 +764,7 @@ def _apply_links_module_uris(advanced: dict, payload: dict) -> None:
                 {
                     "uri": link["uri"],
                     "description": link["description"],
-                    "id": link.get(
-                        "id", f"custom_link_{len(existing) + len(new_uris)}"
-                    ),
+                    "id": link.get("id", f"custom_link_{len(existing) + len(new_uris)}"),
                 }
             )
     if new_uris:

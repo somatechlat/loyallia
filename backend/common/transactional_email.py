@@ -31,17 +31,12 @@ class TransactionalEmailError(Exception):
 
 
 def _txn_settings() -> dict:
-    host = (
-        getattr(settings, "TRANSACTIONAL_EMAIL_HOST", "")
-        or getattr(settings, "EMAIL_HOST", "")
-    )
+    host = getattr(settings, "TRANSACTIONAL_EMAIL_HOST", "") or getattr(settings, "EMAIL_HOST", "")
     port = int(getattr(settings, "TRANSACTIONAL_EMAIL_PORT", 0) or getattr(settings, "EMAIL_PORT", 587))
     use_tls = getattr(settings, "TRANSACTIONAL_EMAIL_USE_TLS", None)
     if use_tls is None:
         use_tls = getattr(settings, "EMAIL_USE_TLS", True)
-    user = getattr(settings, "TRANSACTIONAL_EMAIL_HOST_USER", "") or getattr(
-        settings, "EMAIL_HOST_USER", ""
-    )
+    user = getattr(settings, "TRANSACTIONAL_EMAIL_HOST_USER", "") or getattr(settings, "EMAIL_HOST_USER", "")
     password = getattr(settings, "TRANSACTIONAL_EMAIL_HOST_PASSWORD", "") or getattr(
         settings, "EMAIL_HOST_PASSWORD", ""
     )
@@ -58,8 +53,7 @@ def _txn_settings() -> dict:
 def _has_dedicated_smtp() -> bool:
     """True when the dedicated transactional SMTP transport is fully configured."""
     return bool(
-        getattr(settings, "TRANSACTIONAL_EMAIL_HOST", "")
-        and getattr(settings, "TRANSACTIONAL_EMAIL_HOST_USER", "")
+        getattr(settings, "TRANSACTIONAL_EMAIL_HOST", "") and getattr(settings, "TRANSACTIONAL_EMAIL_HOST_USER", "")
     )
 
 
@@ -131,9 +125,7 @@ def send_transactional_email(
             to,
             transport,
         )
-        raise TransactionalEmailError(
-            f"transactional email send failed (transport={transport})"
-        ) from exc
+        raise TransactionalEmailError(f"transactional email send failed (transport={transport})") from exc
     logger.info(
         "Transactional email subject=%r to=%s sent=%s transport=%s",
         subject,

@@ -42,23 +42,17 @@ class CustomerSegmentRoutingTest(TestCase):
         self.auth = _auth_header(self.client, self.owner)
 
     def test_segment_list_at_single_prefix(self):
-        resp = self.client.get(
-            "/api/v1/customers/segments/", HTTP_AUTHORIZATION=self.auth
-        )
+        resp = self.client.get("/api/v1/customers/segments/", HTTP_AUTHORIZATION=self.auth)
         self.assertEqual(resp.status_code, 200)
         self.assertIn("segments", resp.json())
 
     def test_segment_members_at_single_prefix(self):
-        resp = self.client.get(
-            "/api/v1/customers/segments/all/members/", HTTP_AUTHORIZATION=self.auth
-        )
+        resp = self.client.get("/api/v1/customers/segments/all/members/", HTTP_AUTHORIZATION=self.auth)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["segment_id"], "all")
 
     def test_segment_export_at_single_prefix(self):
-        resp = self.client.get(
-            "/api/v1/customers/segments/all/export/", HTTP_AUTHORIZATION=self.auth
-        )
+        resp = self.client.get("/api/v1/customers/segments/all/export/", HTTP_AUTHORIZATION=self.auth)
         self.assertEqual(resp.status_code, 200)
         self.assertIn("text/csv", resp["Content-Type"])
 
@@ -76,19 +70,13 @@ class MalformedIdIs404Test(TestCase):
         self.auth = _auth_header(self.client, self.owner)
 
     def test_malformed_customer_id_is_404(self):
-        resp = self.client.get(
-            "/api/v1/customers/not-a-uuid/", HTTP_AUTHORIZATION=self.auth
-        )
+        resp = self.client.get("/api/v1/customers/not-a-uuid/", HTTP_AUTHORIZATION=self.auth)
         self.assertEqual(resp.status_code, 404)
 
     def test_malformed_program_id_is_404(self):
-        resp = self.client.get(
-            "/api/v1/programs/not-a-uuid/", HTTP_AUTHORIZATION=self.auth
-        )
+        resp = self.client.get("/api/v1/programs/not-a-uuid/", HTTP_AUTHORIZATION=self.auth)
         self.assertEqual(resp.status_code, 404)
 
     def test_malformed_customer_passes_id_is_404(self):
-        resp = self.client.get(
-            "/api/v1/customers/also-bad/passes/", HTTP_AUTHORIZATION=self.auth
-        )
+        resp = self.client.get("/api/v1/customers/also-bad/passes/", HTTP_AUTHORIZATION=self.auth)
         self.assertEqual(resp.status_code, 404)

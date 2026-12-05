@@ -160,9 +160,7 @@ def list_campaigns(request: TenantRequest) -> dict:
     if not is_owner(request):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
 
-    runs = CampaignRun.objects.filter(tenant=request.tenant).order_by("-created_at")[
-        :50
-    ]
+    runs = CampaignRun.objects.filter(tenant=request.tenant).order_by("-created_at")[:50]
     if runs:
         return {
             "campaigns": [
@@ -250,9 +248,7 @@ def create_campaign(request: TenantRequest, data: CampaignCreateIn) -> dict:
         from django.utils import timezone
 
         try:
-            scheduled_time = datetime.fromisoformat(
-                data.scheduled_at.replace("Z", "+00:00")
-            )
+            scheduled_time = datetime.fromisoformat(data.scheduled_at.replace("Z", "+00:00"))
         except ValueError:
             raise HttpError(
                 400,

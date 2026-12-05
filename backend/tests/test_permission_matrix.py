@@ -136,9 +136,7 @@ class TestScannerNeverForbidden:
             **_header(user),
         )
         assert resp.status_code != 403, f"{role} got 403 on {path}"
-        assert resp.status_code in (200, 422), (
-            f"{role} got {resp.status_code} on {path}"
-        )
+        assert resp.status_code in (200, 422), f"{role} got {resp.status_code} on {path}"
 
 
 class TestTransactionHistoryGate:
@@ -186,9 +184,7 @@ class TestProgramDesignGate:
         )
         assert resp.status_code == 403
 
-    @pytest.mark.parametrize(
-        "role", (UserRole.OWNER.value, UserRole.SUPER_ADMIN.value)
-    )
+    @pytest.mark.parametrize("role", (UserRole.OWNER.value, UserRole.SUPER_ADMIN.value))
     def test_owner_and_superadmin_can_update_program(self, db, role):
         tenant = make_tenant()
         card = make_card(tenant)
@@ -247,9 +243,7 @@ class TestStaffRoleValidator:
         tenant = make_tenant()
         card, _customer, customer_pass = _make_scan_stack(tenant)
         staff = make_staff(tenant=tenant)
-        violations = StaffRoleValidator().validate(
-            _context(tenant, card, customer_pass, str(staff.id)), {}
-        )
+        violations = StaffRoleValidator().validate(_context(tenant, card, customer_pass, str(staff.id)), {})
         assert violations == []
 
     def test_none_allows(self, db):
@@ -289,15 +283,8 @@ class TestStaffRoleValidator:
         manager = make_manager(tenant=tenant)
         rules = {"allowed_staff_roles": [UserRole.STAFF.value]}
 
-        assert (
-            StaffRoleValidator().validate(
-                _context(tenant, card, customer_pass, str(staff.id)), rules
-            )
-            == []
-        )
-        violations = StaffRoleValidator().validate(
-            _context(tenant, card, customer_pass, str(manager.id)), rules
-        )
+        assert StaffRoleValidator().validate(_context(tenant, card, customer_pass, str(staff.id)), rules) == []
+        violations = StaffRoleValidator().validate(_context(tenant, card, customer_pass, str(manager.id)), rules)
         assert len(violations) == 1
         assert violations[0].rule_code == "allowed_staff_roles"
 
@@ -319,16 +306,9 @@ class TestStaffRoleValidator:
         manager = make_manager(tenant=tenant)
         rules = {"allowed_staff_roles": ["Personal"]}
 
-        assert (
-            StaffRoleValidator().validate(
-                _context(tenant, card, customer_pass, str(staff.id)), rules
-            )
-            == []
-        )
+        assert StaffRoleValidator().validate(_context(tenant, card, customer_pass, str(staff.id)), rules) == []
         # Manager is outside the normalized set — denied, not everyone denied.
-        violations = StaffRoleValidator().validate(
-            _context(tenant, card, customer_pass, str(manager.id)), rules
-        )
+        violations = StaffRoleValidator().validate(_context(tenant, card, customer_pass, str(manager.id)), rules)
         assert len(violations) == 1
         assert violations[0].rule_code == "allowed_staff_roles"
 
@@ -347,9 +327,7 @@ class TestStaffRoleValidator:
         card, _customer, customer_pass = _make_scan_stack(tenant)
         manager = make_manager(tenant=tenant)
         violations = StaffRoleValidator().validate(
-            _context(
-                tenant, card, customer_pass, str(manager.id), intent="validate"
-            ),
+            _context(tenant, card, customer_pass, str(manager.id), intent="validate"),
             {"allowed_staff_roles": [UserRole.STAFF.value]},
         )
         assert violations == []
@@ -415,9 +393,7 @@ class TestSuperAdminAllCardTypes:
                 staff_id=str(admin.id),
             )
             result = gateway.process(command, tenant)
-            assert "staff_role_denied" not in result.denial_reasons, (
-                f"{card_type}: {result.denial_reasons}"
-            )
+            assert "staff_role_denied" not in result.denial_reasons, f"{card_type}: {result.denial_reasons}"
 
     def test_staff_is_denied_when_roles_restricted(self, db):
         """Control: the optional restriction still bites non-allowed roles."""

@@ -79,13 +79,13 @@ def test_save_jwt_embeds_class_on_create(db):
         "private_key": _test_rsa_key(),
     }
 
-    with mock.patch.object(
-        google_pass, "_load_service_account", return_value=sa
-    ), mock.patch.object(google_pass, "_get_issuer_id", return_value="issuer-1"):
-        url = google_pass.generate_google_wallet_url(
-            customer_pass, base_url="https://app.test"
-        )
+    with (
+        mock.patch.object(google_pass, "_load_service_account", return_value=sa),
+        mock.patch.object(google_pass, "_get_issuer_id", return_value="issuer-1"),
+    ):
+        url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
 
+    assert url is not None
     claims = _decode_save_jwt(url)
     payload = claims["payload"]
     assert any(k.endswith("Classes") for k in payload)
@@ -110,13 +110,13 @@ def test_save_jwt_omits_class_on_update(db):
         "private_key": _test_rsa_key(),
     }
 
-    with mock.patch.object(
-        google_pass, "_load_service_account", return_value=sa
-    ), mock.patch.object(google_pass, "_get_issuer_id", return_value="issuer-1"):
-        url = google_pass.generate_google_wallet_url(
-            customer_pass, base_url="https://app.test"
-        )
+    with (
+        mock.patch.object(google_pass, "_load_service_account", return_value=sa),
+        mock.patch.object(google_pass, "_get_issuer_id", return_value="issuer-1"),
+    ):
+        url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
 
+    assert url is not None
     payload = _decode_save_jwt(url)["payload"]
     assert any(k.endswith("Objects") for k in payload)
     assert not any(k.endswith("Classes") for k in payload)

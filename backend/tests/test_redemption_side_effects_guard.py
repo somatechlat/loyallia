@@ -68,17 +68,13 @@ class TestGuards:
                 }
             },
         )
-        cp = make_customer_pass(
-            make_customer(tenant), card, pass_data={"notification_consent": False}
-        )
+        cp = make_customer_pass(make_customer(tenant), card, pass_data={"notification_consent": False})
 
         result = notify_event(cp, event="redeemed")
 
         assert result["google"] == {}
         assert result["apple_devices"] == 0
-        assert any(
-            s.get("reason") == SKIP_CONSENT_REQUIRED for s in result["skipped"]
-        )
+        assert any(s.get("reason") == SKIP_CONSENT_REQUIRED for s in result["skipped"])
         assert wallet_spy.google == []
         assert wallet_spy.apple == []
 

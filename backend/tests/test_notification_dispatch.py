@@ -55,12 +55,8 @@ def platform_spy(monkeypatch):
         google_calls.append({"pass": customer_pass, "header": header, "body": body})
         return {"success": True, "message_id": "msg_test"}
 
-    monkeypatch.setattr(
-        "apps.customers.pass_engine.apple_push.notify_pass_updated", fake_apple
-    )
-    monkeypatch.setattr(
-        "apps.customers.pass_engine.google_pass.send_push_notification", fake_google
-    )
+    monkeypatch.setattr("apps.customers.pass_engine.apple_push.notify_pass_updated", fake_apple)
+    monkeypatch.setattr("apps.customers.pass_engine.google_pass.send_push_notification", fake_google)
     return SimpleNamespace(apple=apple_calls, google=google_calls)
 
 
@@ -122,9 +118,7 @@ class TestNotifyEvent:
         tenant = make_tenant()
         card = make_card(
             tenant,
-            metadata=_wallet_settings(
-                onRedeem={"enabled": False, "apple": True, "google": True}
-            ),
+            metadata=_wallet_settings(onRedeem={"enabled": False, "apple": True, "google": True}),
         )
         customer = make_customer(tenant)
         cp = make_customer_pass(customer, card)
@@ -141,9 +135,7 @@ class TestNotifyEvent:
         tenant = make_tenant()
         card = make_card(
             tenant,
-            metadata=_wallet_settings(
-                onRedeem={"enabled": True, "apple": False, "google": True}
-            ),
+            metadata=_wallet_settings(onRedeem={"enabled": True, "apple": False, "google": True}),
         )
         customer = make_customer(tenant)
         cp = make_customer_pass(customer, card)
@@ -159,9 +151,7 @@ class TestNotifyEvent:
         tenant = make_tenant()
         card = make_card(
             tenant,
-            metadata=_wallet_settings(
-                onRedeem={"enabled": False, "apple": True, "google": True}
-            ),
+            metadata=_wallet_settings(onRedeem={"enabled": False, "apple": True, "google": True}),
         )
         customer = make_customer(tenant)
         cp = make_customer_pass(customer, card)
@@ -231,15 +221,11 @@ class TestProgramNotificationsConfig:
         welcome = get_message("WALLET_NOTIF_ENROLL_BODY", program="X")
         card_camel = make_card(
             tenant,
-            metadata=_wallet_settings(
-                onEnroll={"enabled": True, "message": welcome}
-            ),
+            metadata=_wallet_settings(onEnroll={"enabled": True, "message": welcome}),
         )
         card_snake = make_card(
             tenant,
-            metadata=_wallet_settings(
-                on_enroll={"enabled": True, "message": welcome}
-            ),
+            metadata=_wallet_settings(on_enroll={"enabled": True, "message": welcome}),
         )
 
         assert get_program_notifications(card_camel)["onEnroll"]["enabled"] is True
@@ -263,9 +249,7 @@ class TestProgramNotificationsConfig:
                                 },
                                 "googleMessage": {
                                     "enabled": True,
-                                    "header": get_message(
-                                        "WALLET_NOTIF_VALUE_CHANGED_HEADER"
-                                    ),
+                                    "header": get_message("WALLET_NOTIF_VALUE_CHANGED_HEADER"),
                                     "body": google_body,
                                     "trigger": "onChange",
                                 },
@@ -313,9 +297,7 @@ class TestFieldChangeNotifications:
                 },
             },
         }
-        return make_card(
-            tenant, metadata={"wallet_studio": {"fields": [field]}}
-        )
+        return make_card(tenant, metadata={"wallet_studio": {"fields": [field]}})
 
     def test_compute_changed_field_ids_diffs_before_after(self, platform_spy):
         tenant = make_tenant()
@@ -329,9 +311,7 @@ class TestFieldChangeNotifications:
         changed = compute_changed_field_ids(card, cp, previous_values=before)
         assert changed["points"] == ("0", "125")
 
-    def test_emit_field_change_sends_google_with_value_substitution(
-        self, platform_spy
-    ):
+    def test_emit_field_change_sends_google_with_value_substitution(self, platform_spy):
         tenant = make_tenant()
         cp = make_customer_pass(make_customer(tenant), self._studio_card(tenant))
         cp.cashback_balance = 50
@@ -341,21 +321,13 @@ class TestFieldChangeNotifications:
 
         assert outcome["emitted"] == 1
         assert len(platform_spy.google) == 1
-        assert platform_spy.google[0]["header"] == get_message(
-            "WALLET_NOTIF_VALUE_CHANGED_HEADER"
-        )
-        expected = (
-            get_message("WALLET_NOTIF_VALUE_CHANGED_BODY")
-            .replace("{value}", "50")
-            .replace("%@", "50")
-        )
+        assert platform_spy.google[0]["header"] == get_message("WALLET_NOTIF_VALUE_CHANGED_HEADER")
+        expected = get_message("WALLET_NOTIF_VALUE_CHANGED_BODY").replace("{value}", "50").replace("%@", "50")
         assert platform_spy.google[0]["body"] == expected
 
     def test_emit_skips_when_google_disabled(self, platform_spy):
         tenant = make_tenant()
-        cp = make_customer_pass(
-            make_customer(tenant), self._studio_card(tenant, google_enabled=False)
-        )
+        cp = make_customer_pass(make_customer(tenant), self._studio_card(tenant, google_enabled=False))
         cp.cashback_balance = 50
         cp.save()
 
@@ -367,9 +339,7 @@ class TestFieldChangeNotifications:
 
     def test_emit_skips_when_trigger_is_not_on_change(self, platform_spy):
         tenant = make_tenant()
-        cp = make_customer_pass(
-            make_customer(tenant), self._studio_card(tenant, trigger="scheduled")
-        )
+        cp = make_customer_pass(make_customer(tenant), self._studio_card(tenant, trigger="scheduled"))
         cp.cashback_balance = 50
         cp.save()
 
@@ -440,9 +410,7 @@ class TestEnrollNotification:
     def test_schema_notify_on_enroll_defaults_false(self):
         base = {"first_name": "Ana", "last_name": "Ruiz", "email": "ana@example.com"}
         assert CustomerCreateIn.model_validate(base).notify_on_enroll is False
-        assert CustomerCreateIn.model_validate(
-            {**base, "notify_on_enroll": True}
-        ).notify_on_enroll is True
+        assert CustomerCreateIn.model_validate({**base, "notify_on_enroll": True}).notify_on_enroll is True
 
     def test_enroll_opt_in_default_off(
         self,
@@ -456,7 +424,8 @@ class TestEnrollNotification:
 
         with django_capture_on_commit_callbacks(execute=True):
             pass_obj, customer, already, created = public_enroll(
-                card, {"first_name": "Laura", "last_name": "Paz", "email": "laura@example.com"},
+                card,
+                {"first_name": "Laura", "last_name": "Paz", "email": "laura@example.com"},
             )
 
         assert already is False
@@ -546,9 +515,7 @@ class TestNotifyCardEvent:
         )
 
         with django_capture_on_commit_callbacks(execute=True):
-            result = notify_card_event(
-                card, event="design_updated", header="H", body="B", force=True
-            )
+            result = notify_card_event(card, event="design_updated", header="H", body="B", force=True)
 
         assert result["apple_devices"] == 3
         assert result["google"]["enqueued"] is True
@@ -612,9 +579,7 @@ class TestScheduledFieldNotifications:
         [(-1, 1), (48, 0)],
         ids=["due", "future"],
     )
-    def test_scheduled_field_emits_only_when_due(
-        self, platform_spy, offset_hours, expect_sent
-    ):
+    def test_scheduled_field_emits_only_when_due(self, platform_spy, offset_hours, expect_sent):
         tenant = make_tenant()
         scheduled_at = (timezone.now() + timedelta(hours=offset_hours)).isoformat()
         card = make_card(
@@ -627,12 +592,8 @@ class TestScheduledFieldNotifications:
                             "notifications": {
                                 "googleMessage": {
                                     "enabled": True,
-                                    "header": get_message(
-                                        "WALLET_NOTIF_DESIGN_UPDATED_HEADER"
-                                    ),
-                                    "body": get_message(
-                                        "WALLET_NOTIF_DESIGN_UPDATED_BODY"
-                                    ),
+                                    "header": get_message("WALLET_NOTIF_DESIGN_UPDATED_HEADER"),
+                                    "body": get_message("WALLET_NOTIF_DESIGN_UPDATED_BODY"),
                                     "trigger": "scheduled",
                                     "scheduledAt": scheduled_at,
                                 }

@@ -69,9 +69,7 @@ FAILING_EMAIL_SETTINGS = {
 def _extract_temp_password(message) -> str:
     """Extract the temporary password from the plain-text email body."""
     label = get_message("EMAIL_TEMPLATE_PASSWORD_LABEL")
-    match = re.search(
-        rf"^{re.escape(label)}:\s*(\S+)$", message.body, flags=re.MULTILINE
-    )
+    match = re.search(rf"^{re.escape(label)}:\s*(\S+)$", message.body, flags=re.MULTILINE)
     assert match is not None, f"temp password not found in email body: {message.body!r}"
     return match.group(1)
 

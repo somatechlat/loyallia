@@ -81,9 +81,7 @@ def create_program(tenant, data: dict) -> Card:
 
         update_loyalty_class_async.delay(str(card.id))
     except Exception as e:
-        logger.error(
-            "Failed to enqueue Google Wallet class creation for Card %s: %s", card.id, e
-        )
+        logger.error("Failed to enqueue Google Wallet class creation for Card %s: %s", card.id, e)
 
     return card
 
@@ -93,11 +91,7 @@ def update_program(card: Card, data: dict, tenant) -> Card:
     update_fields = []
 
     if data.get("name") is not None:
-        if (
-            Card.objects.filter(tenant=tenant, name=data["name"])
-            .exclude(id=card.id)
-            .exists()
-        ):
+        if Card.objects.filter(tenant=tenant, name=data["name"]).exclude(id=card.id).exists():
             raise ValueError("PROGRAM_DUPLICATE_NAME")
         card.name = data["name"]
         update_fields.append("name")
@@ -189,7 +183,7 @@ def update_program(card: Card, data: dict, tenant) -> Card:
                     transaction.on_commit(lambda: update_loyalty_class_async.delay(str(card.id)))  # type: ignore[reportCallIssue]
                 # Design edits must reach installed passes, not only the class.
                 if redistribute_card_design is not None:
-                    transaction.on_commit(lambda: redistribute_card_design.delay(str(card.id)))  # type: ignore[reportCallIssue]
+                    transaction.on_commit(lambda: redistribute_card_design.delay(str(card.id)))
         except ValueError as exc:
             raise ValueError(f"VALIDATION_ERROR:{exc}")
 
@@ -201,13 +195,9 @@ def _enqueue_design_redistribution(card: Card) -> None:
     try:
         from apps.customers.tasks import redistribute_card_design
 
-        transaction.on_commit(
-            lambda: redistribute_card_design.delay(str(card.id))  # type: ignore[reportCallIssue]
-        )
+        transaction.on_commit(lambda: redistribute_card_design.delay(str(card.id)))
     except Exception as e:
-        logger.error(
-            "Failed to enqueue design redistribution for Card %s: %s", card.id, e
-        )
+        logger.error("Failed to enqueue design redistribution for Card %s: %s", card.id, e)
 
 
 def publish_program(card: Card) -> Card:
@@ -236,9 +226,7 @@ def delete_program(card: Card) -> dict:
     pass_count = CustomerPass.objects.filter(card=card).count()
     active_pass_count = CustomerPass.objects.filter(card=card, is_active=True).count()
     google_ids = list(
-        CustomerPass.objects.filter(card=card)
-        .exclude(google_pass_id="")
-        .values_list("google_pass_id", flat=True)
+        CustomerPass.objects.filter(card=card).exclude(google_pass_id="").values_list("google_pass_id", flat=True)
     )
     card_id = str(card.id)
 
@@ -363,9 +351,7 @@ def program_transactions(card: Card, limit: int, offset: int) -> dict:
     """Return paginated transactions for a program."""
     from apps.transactions.models import Transaction
 
-    qs = Transaction.objects.filter(customer_pass__card=card).select_related(
-        "customer_pass__customer"
-    )
+    qs = Transaction.objects.filter(customer_pass__card=card).select_related("customer_pass__customer")
     total = qs.count()
     transactions = qs.order_by("-created_at")[offset : offset + limit]
 

@@ -102,9 +102,7 @@ def get_plan_features(request):
             "whatsapp_today": get_current_usage(tenant, "whatsapp_day"),
             "emails_this_month": get_current_usage(tenant, "emails_month"),
             "sms_today": get_current_usage(tenant, "sms_day"),
-            "wallet_pushes_this_month": get_current_usage(
-                tenant, "wallet_pushes_month"
-            ),
+            "wallet_pushes_this_month": get_current_usage(tenant, "wallet_pushes_month"),
             "customers": get_current_usage(tenant, "customers"),
         }
 
@@ -119,16 +117,12 @@ def get_plan_features(request):
 # TENANT ENDPOINTS
 
 
-@router.get(
-    "/me/", auth=jwt_auth, response=TenantOut, summary="Perfil del negocio actual"
-)
+@router.get("/me/", auth=jwt_auth, response=TenantOut, summary="Perfil del negocio actual")
 def get_tenant(request):
     return TenantOut.from_tenant(request.tenant)
 
 
-@router.patch(
-    "/me/", auth=jwt_auth, response=TenantOut, summary="Actualizar perfil del negocio"
-)
+@router.patch("/me/", auth=jwt_auth, response=TenantOut, summary="Actualizar perfil del negocio")
 def update_tenant(request, payload: TenantUpdateIn):
     if not is_owner(request):
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
@@ -165,9 +159,7 @@ def update_tenant(request, payload: TenantUpdateIn):
     return TenantOut.from_tenant(tenant)
 
 
-@router.get(
-    "/settings/", auth=jwt_auth, response=TenantOut, summary="Configuración del negocio"
-)
+@router.get("/settings/", auth=jwt_auth, response=TenantOut, summary="Configuración del negocio")
 def get_tenant_settings(request):
     return get_tenant(request)
 
@@ -224,9 +216,7 @@ def create_location(request, payload: LocationCreateIn):
     )
 
     if payload.is_primary:
-        Location.objects.filter(tenant=request.tenant).exclude(id=loc.id).update(
-            is_primary=False
-        )
+        Location.objects.filter(tenant=request.tenant).exclude(id=loc.id).update(is_primary=False)
 
     return LocationOut.from_location(loc)
 
@@ -253,9 +243,7 @@ def update_location(request, location_id: str):
         payload = LocationUpdateIn(**body)
     except Exception as e:
         logger.error("Invalid request body: %s", e)
-        raise HttpError(
-            422, get_message("VALIDATION_ERROR", detail="Invalid request body")
-        )
+        raise HttpError(422, get_message("VALIDATION_ERROR", detail="Invalid request body"))
 
     update_fields = ["updated_at"]
 
@@ -284,9 +272,7 @@ def update_location(request, location_id: str):
         loc.is_primary = payload.is_primary
         update_fields.append("is_primary")
         if payload.is_primary:
-            Location.objects.filter(tenant=request.tenant).exclude(id=loc.id).update(
-                is_primary=False
-            )
+            Location.objects.filter(tenant=request.tenant).exclude(id=loc.id).update(is_primary=False)
 
     loc.save(update_fields=update_fields)
     return LocationOut.from_location(loc)
@@ -329,11 +315,7 @@ def list_team(request):
 
     from apps.authentication.models import User
 
-    users = (
-        User.objects.filter(tenant=request.tenant)
-        .exclude(role="SUPER_ADMIN")
-        .order_by("-date_joined")
-    )
+    users = User.objects.filter(tenant=request.tenant).exclude(role="SUPER_ADMIN").order_by("-date_joined")
     return [TeamMemberOut.from_user(u) for u in users]
 
 
@@ -354,14 +336,10 @@ def add_team_member(request, payload: TeamMemberCreateIn):
     from apps.authentication.models import User, UserManager, UserRole
 
     if payload.role not in (UserRole.MANAGER, UserRole.STAFF):
-        raise HttpError(
-            400, get_message("VALIDATION_ERROR", detail="Role must be MANAGER or STAFF")
-        )
+        raise HttpError(400, get_message("VALIDATION_ERROR", detail="Role must be MANAGER or STAFF"))
 
     if User.objects.filter(email=payload.email, tenant=request.tenant).exists():
-        raise HttpError(
-            400, get_message("VALIDATION_ERROR", detail="Email ya registrado")
-        )
+        raise HttpError(400, get_message("VALIDATION_ERROR", detail="Email ya registrado"))
 
     temp_password = secrets.token_urlsafe(8)
     user = cast(UserManager, User.objects).create_user(
@@ -375,7 +353,10 @@ def add_team_member(request, payload: TeamMemberCreateIn):
 
     logger.info(
         "OWNER %s added team member %s (%s) to tenant %s",
-        request.user.email, user.email, user.role, request.tenant.name,
+        request.user.email,
+        user.email,
+        user.role,
+        request.tenant.name,
     )
 
     # email_sent=False means the welcome email was NOT delivered (disabled by the
@@ -399,9 +380,7 @@ def add_team_member(request, payload: TeamMemberCreateIn):
 
     return {
         "success": True,
-        "message": get_message(
-            "TEAM_MEMBER_ADDED", default="Miembro del equipo añadido con éxito"
-        ),
+        "message": get_message("TEAM_MEMBER_ADDED", default="Miembro del equipo añadido con éxito"),
         "user_id": str(user.id),
         "email_sent": email_sent,
     }
@@ -431,17 +410,11 @@ def ai_chat_proxy(request, payload: AIChatIn):
     if not get_platform_config_bool("ai_agent_enabled", True):
         raise HttpError(503, get_message("AI_ASSISTANT_UNAVAILABLE"))
 
-    session = AIChatSession.resolve_for_tenant(
-        tenant=request.tenant, context_id=payload.context_id
-    )
+    session = AIChatSession.resolve_for_tenant(tenant=request.tenant, context_id=payload.context_id)
     # Existing sessions keep the profile they were created with (the agent
     # rejects profile changes on a live context); new sessions take the
     # SysAdmin-configured default.
-    agent_profile = (
-        session.agent_profile
-        if session
-        else get_platform_config("ai_agent_profile", "loyallia-help")
-    )
+    agent_profile = session.agent_profile if session else get_platform_config("ai_agent_profile", "loyallia-help")
     lifetime_hours = max(
         1,
         min(get_platform_config_int("ai_agent_context_lifetime_hours", 24), 24 * 7),
@@ -475,23 +448,19 @@ def ai_chat_proxy(request, payload: AIChatIn):
             lifetime_hours=lifetime_hours,
         )
     except AIProxyConfigError as exc:
-        cost_tracker.discard_cost(
-            log_id=usage.get("log_id"), tenant_id=request.tenant.id
-        )
+        cost_tracker.discard_cost(log_id=usage.get("log_id"), tenant_id=request.tenant.id)
         raise HttpError(503, str(exc)) from exc
     except AIProxyRequestError as exc:
-        cost_tracker.discard_cost(
-            log_id=usage.get("log_id"), tenant_id=request.tenant.id
-        )
+        cost_tracker.discard_cost(log_id=usage.get("log_id"), tenant_id=request.tenant.id)
         raise HttpError(exc.status_code or 503, str(exc)) from exc
 
     superseded_context = result.get("superseded_context_id") or ""
     if superseded_context:
         # A fresh-session retry abandoned this context (the proxy terminated
         # its agent-side copy): the stale binding must never be resurrected.
-        AIChatSession.objects.filter(
-            tenant=request.tenant, context_id=superseded_context, is_active=True
-        ).update(is_active=False, updated_at=timezone.now())
+        AIChatSession.objects.filter(tenant=request.tenant, context_id=superseded_context, is_active=True).update(
+            is_active=False, updated_at=timezone.now()
+        )
 
     new_context = result.get("context_id")
     if not new_context and session and session.context_id != superseded_context:

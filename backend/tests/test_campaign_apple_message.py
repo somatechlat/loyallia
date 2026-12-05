@@ -56,30 +56,20 @@ def platform_spy(monkeypatch):
         return 2
 
     def fake_google(customer_pass, header, body, action_url=""):
-        google_calls.append(
-            {"pass": customer_pass, "header": header, "body": body}
-        )
+        google_calls.append({"pass": customer_pass, "header": header, "body": body})
         return {"success": True, "message_id": "msg_test"}
 
     def fake_google_class(card, header, body, action_url=""):
-        google_class_calls.append(
-            {"card": card, "header": header, "body": body}
-        )
+        google_class_calls.append({"card": card, "header": header, "body": body})
         return {"success": True, "message_id": "msg_class"}
 
     def fake_card_wake(card):
         card_wake_calls.append(card)
         return 1
 
-    monkeypatch.setattr(
-        "apps.customers.pass_engine.apple_push.notify_pass_updated", fake_apple
-    )
-    monkeypatch.setattr(
-        "apps.customers.pass_engine.apple_push.notify_card_updated", fake_card_wake
-    )
-    monkeypatch.setattr(
-        "apps.customers.pass_engine.google_pass.send_push_notification", fake_google
-    )
+    monkeypatch.setattr("apps.customers.pass_engine.apple_push.notify_pass_updated", fake_apple)
+    monkeypatch.setattr("apps.customers.pass_engine.apple_push.notify_card_updated", fake_card_wake)
+    monkeypatch.setattr("apps.customers.pass_engine.google_pass.send_push_notification", fake_google)
     monkeypatch.setattr(
         "apps.customers.pass_engine.google_pass.send_push_notification_to_class",
         fake_google_class,
@@ -221,9 +211,7 @@ class TestWalletCampaignPlatformIsolation:
         assert len(platform_spy.apple) == 1
         assert len(platform_spy.google) == 1
 
-    def test_google_broadcast_uses_class_addmessage_without_mutation(
-        self, platform_spy
-    ):
+    def test_google_broadcast_uses_class_addmessage_without_mutation(self, platform_spy):
         tenant = _campaign_tenant()
         card = make_card(tenant, metadata={"wallet_provider": "both"})
         cp = make_customer_pass(make_customer(tenant), card)

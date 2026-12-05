@@ -29,11 +29,7 @@ def send_portal_password_email(email: str, password: str) -> None:
             Also raised when the transport accepts 0 messages, so a silent
             no-op can never be mistaken for a successful send.
     """
-    base = (
-        getattr(settings, "PUBLIC_BASE_URL", "")
-        or getattr(settings, "APP_URL", "")
-        or "http://localhost"
-    )
+    base = getattr(settings, "PUBLIC_BASE_URL", "") or getattr(settings, "APP_URL", "") or "http://localhost"
     login_url = f"{base.rstrip('/')}/portal/login"
 
     try:

@@ -72,10 +72,7 @@ def _apple_token_matches(provided_token: str, customer_pass) -> bool:
     """
     expected = (customer_pass.pass_data or {}).get("apple_auth_token") or ""
     legacy = str(customer_pass.id).replace("-", "")
-    return any(
-        candidate and hmac.compare_digest(provided_token, str(candidate))
-        for candidate in (expected, legacy)
-    )
+    return any(candidate and hmac.compare_digest(provided_token, str(candidate)) for candidate in (expected, legacy))
 
 
 def _validate_apple_auth(request: HttpRequest, serial_number: str) -> bool:
@@ -134,16 +131,12 @@ def _get_customer_pass(pass_type_id: str, serial_number: str):
         return None
 
     try:
-        return CustomerPass.objects.select_related(
-            "card", "card__tenant", "customer"
-        ).get(id=serial_number)
+        return CustomerPass.objects.select_related("card", "card__tenant", "customer").get(id=serial_number)
     except CustomerPass.DoesNotExist:
         logger.warning("Apple Web Service: Pass not found: serial=%s", serial_number)
         return None
     except Exception as exc:
-        logger.error(
-            "Apple Web Service: Error looking up pass %s: %s", serial_number, exc
-        )
+        logger.error("Apple Web Service: Error looking up pass %s: %s", serial_number, exc)
         return None
 
 
@@ -305,9 +298,9 @@ def list_updated_passes(
     """
     from apps.customers.models import ApplePassRegistration
 
-    device_regs = ApplePassRegistration.objects.filter(
-        device_library_id=device_library_id
-    ).select_related("customer_pass")
+    device_regs = ApplePassRegistration.objects.filter(device_library_id=device_library_id).select_related(
+        "customer_pass"
+    )
 
     # Validate ApplePass token when the device sends one. Some iOS pollers
     # omit the header on this endpoint; those requests are still gated by
@@ -315,10 +308,7 @@ def list_updated_passes(
     auth_header = request.META.get("HTTP_AUTHORIZATION", "")
     if auth_header.startswith("ApplePass "):
         provided_token = auth_header[len("ApplePass ") :].strip()
-        token_ok = any(
-            _apple_token_matches(provided_token, reg.customer_pass)
-            for reg in device_regs
-        )
+        token_ok = any(_apple_token_matches(provided_token, reg.customer_pass) for reg in device_regs)
         if not token_ok:
             logger.warning(
                 "Apple Web Service: list_updated invalid token device=%s",
@@ -386,9 +376,7 @@ def list_updated_passes(
     # gets `+` turned into a space and the tag stops parsing.
     last_updated_tag = ""
     if latest_update:
-        last_updated_tag = (
-            latest_update.astimezone(UTC).isoformat().replace("+00:00", "Z")
-        )
+        last_updated_tag = latest_update.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
     return JsonResponse(
         {
@@ -454,9 +442,7 @@ def get_updated_pass(
         content_type="application/vnd.apple.pkpass",
         status=200,
     )
-    response["Content-Disposition"] = (
-        f'attachment; filename="pass-{serial_number}.pkpass"'
-    )
+    response["Content-Disposition"] = f'attachment; filename="pass-{serial_number}.pkpass"'
 
     # Set Last-Modified header so Apple can use If-Modified-Since
     if customer_pass.last_updated:

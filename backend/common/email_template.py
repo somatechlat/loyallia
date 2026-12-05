@@ -143,14 +143,14 @@ def render_email_html(
             <td style="background:linear-gradient(135deg,{_escape(primary)} 0%,#312e81 100%);padding:28px 24px;text-align:center;color:#ffffff;">
               <div style="font-size:12px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;opacity:0.85;margin-bottom:8px;">{_escape(brand_name)}</div>
               <h1 style="margin:0;font-size:22px;font-weight:800;line-height:1.25;">{_escape(title)}</h1>
-              {f'<p style="margin:8px 0 0;font-size:13px;opacity:0.88;">{_escape(subtitle)}</p>' if subtitle else ''}
+              {f'<p style="margin:8px 0 0;font-size:13px;opacity:0.88;">{_escape(subtitle)}</p>' if subtitle else ""}
             </td>
           </tr>
           <tr>
             <td style="padding:28px 24px 8px;">
-              {f'<p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#0f172a;">{_escape(greeting)}</p>' if greeting else ''}
+              {f'<p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#0f172a;">{_escape(greeting)}</p>' if greeting else ""}
               {_paragraphs_html(paragraphs)}
-              {_code_block(code, code_label) if code else ''}
+              {_code_block(code, code_label) if code else ""}
               {_credentials_block(credentials_email, credentials_password)}
               {_cta_block(cta_label, cta_url, primary)}
               {_warning_block(warning)}

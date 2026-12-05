@@ -42,14 +42,9 @@ class MultipassRedeemStrategy(BaseRedemptionStrategy):
     # Post-lock mutation
     # ------------------------------------------------------------------
 
-    def _compute_mutation(
-        self, locked_pass, context: RedemptionContext
-    ) -> PassStateMutation:
+    def _compute_mutation(self, locked_pass, context: RedemptionContext) -> PassStateMutation:
         """Compute the use deduction after acquiring the row lock."""
-        current_remaining = (
-            locked_pass.multipass_remaining
-            or locked_pass.pass_data.get("multipass_remaining", 0)
-        )
+        current_remaining = locked_pass.multipass_remaining or locked_pass.pass_data.get("multipass_remaining", 0)
 
         if current_remaining <= 0:
             return PassStateMutation(
@@ -63,9 +58,7 @@ class MultipassRedeemStrategy(BaseRedemptionStrategy):
             is_valid=True,
             updates={
                 "multipass_remaining": new_remaining,
-                "last_message": get_message(
-                    "TRANSACTION_MULTIPASS_USED", remaining=new_remaining
-                ),
+                "last_message": get_message("TRANSACTION_MULTIPASS_USED", remaining=new_remaining),
             },
             transaction_type=TransactionType.MULTIPASS_USED,
             transaction_quantity=1,

@@ -50,9 +50,7 @@ class AgentApiAuthTestBase(TestCase):
     def _get(self, raw_key: str | None = None):
         client = Client()
         token = self.raw_key if raw_key is None else raw_key
-        return client.get(
-            AGENT_CONTEXT_URL, HTTP_AUTHORIZATION=f"Bearer {token}"
-        )
+        return client.get(AGENT_CONTEXT_URL, HTTP_AUTHORIZATION=f"Bearer {token}")
 
 
 class AgentApiAuthCodesTest(AgentApiAuthTestBase):
@@ -98,22 +96,14 @@ class AgentApiAuthCodesTest(AgentApiAuthTestBase):
         self._subscribe(max_api_calls_day=10)
         resp = self._get()
         self.assertEqual(resp.status_code, 403)
-        self.assertTrue(
-            AuditLog.objects.filter(
-                status=AuditStatus.DENIED, resource_id="plan_feature"
-            ).exists()
-        )
+        self.assertTrue(AuditLog.objects.filter(status=AuditStatus.DENIED, resource_id="plan_feature").exists())
 
     def test_quota_disabled_returns_403(self):
         self._subscribe(features=["agent_api"], max_api_calls_day=0)
         resp = self._get()
         self.assertEqual(resp.status_code, 403)
         self.assertIn("límite", resp.json().get("error", "").lower())
-        self.assertTrue(
-            AuditLog.objects.filter(
-                status=AuditStatus.DENIED, resource_id="quota_disabled"
-            ).exists()
-        )
+        self.assertTrue(AuditLog.objects.filter(status=AuditStatus.DENIED, resource_id="quota_disabled").exists())
 
     def test_daily_quota_exceeded_returns_429(self):
         self._subscribe(features=["agent_api"], max_api_calls_day=1)
@@ -126,11 +116,7 @@ class AgentApiAuthCodesTest(AgentApiAuthTestBase):
         )
         resp = self._get()
         self.assertEqual(resp.status_code, 429)
-        self.assertTrue(
-            AuditLog.objects.filter(
-                status=AuditStatus.DENIED, resource_id="quota_exceeded"
-            ).exists()
-        )
+        self.assertTrue(AuditLog.objects.filter(status=AuditStatus.DENIED, resource_id="quota_exceeded").exists())
 
     def test_valid_key_returns_200_and_records_call(self):
         self._subscribe(features=["agent_api"], max_api_calls_day=10)
@@ -173,9 +159,7 @@ class AgentApiAuthConfigTest(TestCase):
         cache.clear()
 
     def test_response_body_is_json_error_contract(self):
-        resp = Client().get(
-            AGENT_CONTEXT_URL, HTTP_AUTHORIZATION="Bearer lyl_invalid"
-        )
+        resp = Client().get(AGENT_CONTEXT_URL, HTTP_AUTHORIZATION="Bearer lyl_invalid")
         self.assertEqual(resp.status_code, 401)
         body = json.loads(resp.content)
         self.assertIn("error", body)

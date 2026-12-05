@@ -88,9 +88,7 @@ def _post(url: str, payload: dict, headers: dict) -> httpx.Response:
         logger.error("AI agent timeout calling %s", url)
         raise AIProxyRequestError(get_message("AI_ASSISTANT_UNAVAILABLE")) from e
     except httpx.HTTPError as e:
-        logger.error(
-            "AI agent transport error calling %s: %s", url, e.__class__.__name__
-        )
+        logger.error("AI agent transport error calling %s: %s", url, e.__class__.__name__)
         raise AIProxyRequestError(get_message("AI_ASSISTANT_UNAVAILABLE")) from e
 
 
@@ -164,9 +162,7 @@ def terminate_context(
     )
 
 
-def _terminate_abandoned_context(
-    context_id: str, *, tenant_id=None, user_id=None
-) -> None:
+def _terminate_abandoned_context(context_id: str, *, tenant_id=None, user_id=None) -> None:
     """Synchronous best-effort teardown of a context abandoned by a fresh-session
     retry (bounded by the proxy HTTP timeout; see terminate_context).
 
@@ -275,16 +271,13 @@ def chat_with_ai(
                 continue
             if resp.status_code == 400 and "profile" in resp.text.lower():
                 logger.info(
-                    "AI agent rejected the stored profile for context '%s'; "
-                    "starting a fresh session.",
+                    "AI agent rejected the stored profile for context '%s'; starting a fresh session.",
                     active_context[:12],
                 )
                 # The agent still HOLDS this context (mutable-profile error),
                 # so it must be terminated or it leaks agent-side. Only the
                 # binding is abandoned, never the agent's copy.
-                _terminate_abandoned_context(
-                    active_context, tenant_id=tenant_id, user_id=user_id
-                )
+                _terminate_abandoned_context(active_context, tenant_id=tenant_id, user_id=user_id)
                 superseded_context = active_context
                 payload.pop("context_id", None)
                 active_context = None

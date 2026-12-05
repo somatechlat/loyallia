@@ -208,9 +208,7 @@ def recommend_audience(
             "total": 0,
         }
 
-    exclude_ids = _recently_campaigned_ids(
-        tenant, now - timedelta(days=params.exclude_recent_campaign_days)
-    )
+    exclude_ids = _recently_campaigned_ids(tenant, now - timedelta(days=params.exclude_recent_campaign_days))
     vip_floor = _vip_threshold(tenant, params.vip_spend_percentile)
 
     # Active stamp passes for near-reward / reward-ready signals.
@@ -234,9 +232,7 @@ def recommend_audience(
         has_email = bool(customer.email)
         has_phone = bool(customer.phone)
         customer_passes = passes_by_customer.get(cid, [])
-        has_wallet = any(
-            (p.apple_pass_id or p.google_pass_id) for p in customer_passes
-        )
+        has_wallet = any((p.apple_pass_id or p.google_pass_id) for p in customer_passes)
         if existing is None:
             existing = RecommendationHit(
                 customer_id=cid,
@@ -296,9 +292,7 @@ def recommend_audience(
         if (
             "BIRTHDAY" in rules
             and customer.date_of_birth
-            and _birthday_within(
-                customer.date_of_birth, now.date(), params.birthday_window_days
-            )
+            and _birthday_within(customer.date_of_birth, now.date(), params.birthday_window_days)
         ):
             _hit(customer, RULE_WEIGHTS["BIRTHDAY"], "BIRTHDAY")
 
@@ -358,11 +352,7 @@ def recommend_audience(
 
 def _stamps_required(cp) -> int:
     card = cp.card
-    return int(
-        getattr(card, "stamps_required", 0)
-        or card.get_metadata_field("stamps_required", 0)
-        or 0
-    )
+    return int(getattr(card, "stamps_required", 0) or card.get_metadata_field("stamps_required", 0) or 0)
 
 
 def _pass_expiry(cp) -> date | None:

@@ -54,8 +54,8 @@ class ImageUrlValidationTest(TestCase):
 class EmailHtmlEscapingTest(TestCase):
     def test_subject_and_tenant_are_escaped(self):
         html_out = _build_campaign_html(
-            tenant_name='<img src=x onerror=alert(1)>',
-            subject='<script>alert(2)</script>',
+            tenant_name="<img src=x onerror=alert(1)>",
+            subject="<script>alert(2)</script>",
             html_body="<p>body</p>",
             image_url="",
             primary_color="#6366f1",
@@ -140,9 +140,7 @@ class EmailCampaignQuotaTest(TestCase):
         self.assertEqual(logs.filter(status=DeliveryStatus.SENT).count(), 1)
         skipped = logs.filter(error_code="SKIPPED_QUOTA")
         self.assertEqual(skipped.count(), 1)
-        self.assertEqual(
-            skipped.first().error_message, get_message("EMAIL_QUOTA_REACHED")
-        )
+        self.assertEqual(skipped.first().error_message, get_message("EMAIL_QUOTA_REACHED"))
 
     def test_quota_zero_blocks_at_fire_time(self):
         """Quota 0 is blocked by the fire-time plan gate before any send."""
@@ -242,20 +240,14 @@ class EmailCampaignCorrelationTest(TestCase):
         )
         self.assertTrue(result["success"])
 
-        log = CampaignDeliveryLog.objects.filter(
-            campaign_run_id=result["campaign_run_id"]
-        ).first()
+        log = CampaignDeliveryLog.objects.filter(campaign_run_id=result["campaign_run_id"]).first()
         self.assertEqual(log.status, DeliveryStatus.SENT)
         self.assertTrue(log.external_message_id)
         self.assertIn("@", log.external_message_id)
 
         sent = mail.outbox[-1]
-        self.assertEqual(
-            sent.extra_headers.get("Message-ID"), f"<{log.external_message_id}>"
-        )
-        self.assertEqual(
-            sent.extra_headers.get("X-MJCUSTOMID"), log.external_message_id
-        )
+        self.assertEqual(sent.extra_headers.get("Message-ID"), f"<{log.external_message_id}>")
+        self.assertEqual(sent.extra_headers.get("X-MJCUSTOMID"), log.external_message_id)
 
 
 class MailjetEventProcessingTest(TestCase):
@@ -285,9 +277,7 @@ class MailjetEventProcessingTest(TestCase):
         log.sent_at = None
         log.save()
 
-        ok = process_mailjet_event(
-            {"event": "sent", "CustomID": "sent-id@x.com"}
-        )
+        ok = process_mailjet_event({"event": "sent", "CustomID": "sent-id@x.com"})
         self.assertTrue(ok)
         log.refresh_from_db()
         self.assertEqual(log.status, DeliveryStatus.SENT)
@@ -296,9 +286,7 @@ class MailjetEventProcessingTest(TestCase):
     def test_delivered_event_sets_delivered_status_and_timestamp(self):
         _, log = self._make_log("delivered-id@x.com")
 
-        ok = process_mailjet_event(
-            {"event": "delivered", "Message_GUID": "delivered-id@x.com"}
-        )
+        ok = process_mailjet_event({"event": "delivered", "Message_GUID": "delivered-id@x.com"})
         self.assertTrue(ok)
         log.refresh_from_db()
         self.assertEqual(log.status, DeliveryStatus.DELIVERED)
@@ -350,9 +338,7 @@ class MailjetEventProcessingTest(TestCase):
         self.assertEqual(log.status, DeliveryStatus.READ)
 
         _, log2 = self._make_log("guid-id@x.com")
-        ok2 = process_mailjet_event(
-            {"event": "delivered", "Message_GUID": "guid-id@x.com"}
-        )
+        ok2 = process_mailjet_event({"event": "delivered", "Message_GUID": "guid-id@x.com"})
         self.assertTrue(ok2)
         log2.refresh_from_db()
         self.assertEqual(log2.status, DeliveryStatus.DELIVERED)
@@ -386,18 +372,14 @@ class MailjetWebhookEndpointTest(TestCase):
         clear_test_overrides()
 
     def _sign(self, body: bytes) -> str:
-        return hmac.new(
-            self.secret.encode("utf-8"), body, hashlib.sha256
-        ).hexdigest()
+        return hmac.new(self.secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
 
     def _post(self, payload, signature=None):
         body = json.dumps(payload).encode("utf-8")
         headers = {"content_type": "application/json"}
         if signature is not None:
             headers["HTTP_X_MAILJET_SIGNATURE"] = signature
-        return self.client.post(
-            "/api/v1/webhooks/mailjet/", data=body, **headers
-        )
+        return self.client.post("/api/v1/webhooks/mailjet/", data=body, **headers)
 
     def _make_log(self, external_message_id: str):
         tenant = _prepare_tenant_with_quota(max_emails_month=10)
@@ -441,9 +423,7 @@ class MailjetWebhookEndpointTest(TestCase):
         self.assertEqual(resp.status_code, 401)
 
     def test_invalid_signature_rejected(self):
-        resp = self._post(
-            [{"event": "open", "CustomID": "x@y.com"}], signature="bad-signature"
-        )
+        resp = self._post([{"event": "open", "CustomID": "x@y.com"}], signature="bad-signature")
         self.assertEqual(resp.status_code, 401)
 
     def test_missing_secret_returns_503(self):

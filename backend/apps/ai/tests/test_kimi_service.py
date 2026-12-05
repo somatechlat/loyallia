@@ -71,18 +71,14 @@ class KimiServiceTests(TestCase):
     """Tests for KimiService with mocked chat completions."""
 
     def setUp(self):
-        self._patch = mock.patch.object(
-            KimiService, "_call_chat_completion", side_effect=_mock_chat_completion
-        )
+        self._patch = mock.patch.object(KimiService, "_call_chat_completion", side_effect=_mock_chat_completion)
         self._patch.start()
         self.service = KimiService()
         self.addCleanup(self._patch.stop)
 
     def test_constructs_without_api_key(self):
         """KimiService() must not require Vault config — only a real API call does."""
-        with mock.patch(
-            "apps.ai.services.kimi_service._get_ai_setting", return_value=""
-        ):
+        with mock.patch("apps.ai.services.kimi_service._get_ai_setting", return_value=""):
             service = KimiService()
             assert service.api_key == ""
 

@@ -50,9 +50,7 @@ def count_failed_attempt(ip: str) -> None:
         FAILED_ATTEMPTS_WINDOW_SECONDS,
     )
     if not allowed:
-        logger.warning(
-            "Agent API authentication failures exceeded for ip=%s", ip
-        )
+        logger.warning("Agent API authentication failures exceeded for ip=%s", ip)
         raise HttpError(429, get_message("RATE_LIMIT_EXCEEDED"))
 
 
@@ -112,14 +110,10 @@ class AgentAPIKeyAuth(HttpBearer):
 
         if api_key.expires_at and api_key.expires_at < timezone.now():
             audit_denial(request, reason="expired_key", tenant=tenant)
-            logger.warning(
-                "Agent API key expired: prefix=%s ip=%s", api_key.key_prefix, ip
-            )
+            logger.warning("Agent API key expired: prefix=%s ip=%s", api_key.key_prefix, ip)
             raise HttpError(401, get_message("AGENT_API_KEY_EXPIRED"))
 
-        today_start = timezone.now().replace(
-            hour=0, minute=0, second=0, microsecond=0
-        )
+        today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
         from apps.billing.models import Subscription
 
         denial: str | None = None
@@ -127,9 +121,7 @@ class AgentAPIKeyAuth(HttpBearer):
         with transaction.atomic():
             # SEC: serialize concurrent auth calls per tenant so the quota
             # check and the log insert commit as one unit.
-            subscription = (
-                Subscription.objects.select_for_update().filter(tenant=tenant).first()
-            )
+            subscription = Subscription.objects.select_for_update().filter(tenant=tenant).first()
             if not subscription or not subscription.has_feature("agent_api"):
                 denial = "plan_feature"
             else:

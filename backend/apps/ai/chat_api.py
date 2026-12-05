@@ -116,9 +116,7 @@ def get_ai_chat_session(request):
         context_id=session.context_id,
         agent_profile=session.agent_profile,
         created_at=session.created_at.isoformat(),
-        last_message_at=(
-            session.last_message_at.isoformat() if session.last_message_at else None
-        ),
+        last_message_at=(session.last_message_at.isoformat() if session.last_message_at else None),
         message_count=session.message_count,
         expires_at=session.expires_at.isoformat(),
     )
@@ -144,9 +142,7 @@ def end_ai_chat_session(request, payload: AIChatEndIn | None = None):
     # teardown traffic or manipulate session state.
     check_feature_access(request.tenant, "ai_assistant")
 
-    requested_context = (
-        payload.context_id.strip() if payload and payload.context_id else None
-    )
+    requested_context = payload.context_id.strip() if payload and payload.context_id else None
     if requested_context:
         session = AIChatSession.objects.filter(
             tenant=request.tenant,
@@ -180,9 +176,7 @@ def end_ai_chat_session(request, payload: AIChatEndIn | None = None):
             session.context_id[:12],
         )
 
-    AIChatSession.objects.filter(pk=session.pk).update(
-        is_active=False, updated_at=timezone.now()
-    )
+    AIChatSession.objects.filter(pk=session.pk).update(is_active=False, updated_at=timezone.now())
 
     try:
         log_action(

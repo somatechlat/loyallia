@@ -14,7 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 @shared_task(
-    bind=True,
     max_retries=settings.CELERY_MAX_RETRIES_MINIMAL,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_EXTRA_LONG,
     queue="default",
@@ -23,7 +22,6 @@ logger = logging.getLogger(__name__)
     time_limit=settings.CELERY_TIME_LIMIT_NOTIFICATIONS_CAMPAIGN,
 )
 def send_wallet_notification_campaign(
-    self,
     tenant_id: str,
     title: str,
     message: str,
@@ -101,12 +99,7 @@ def send_wallet_notification_campaign(
         target_customer_ids=target_customer_ids,
         require_notification_consent=True,
     )
-    total = (
-        CustomerPass.objects.filter(customer__in=audience, is_active=True)
-        .values("customer_id")
-        .distinct()
-        .count()
-    )
+    total = CustomerPass.objects.filter(customer__in=audience, is_active=True).values("customer_id").distinct().count()
 
     logger.info(
         "Wallet campaign: tenant=%s segment=%s audience=%d",
@@ -130,14 +123,10 @@ def send_wallet_notification_campaign(
     if target_program_ids:
         from apps.cards.models import Card
 
-        program_cards = Card.objects.filter(
-            tenant=tenant, id__in=target_program_ids
-        )
+        program_cards = Card.objects.filter(tenant=tenant, id__in=target_program_ids)
         campaign_run.target_programs.set(program_cards)
     if target_customer_ids:
-        target_customers = Customer.objects.filter(
-            tenant=tenant, id__in=target_customer_ids
-        )
+        target_customers = Customer.objects.filter(tenant=tenant, id__in=target_customer_ids)
         campaign_run.target_customers.set(target_customers)
 
     succeeded = 0
@@ -171,48 +160,38 @@ def send_wallet_notification_campaign(
                 else:
                     from apps.tenants.models import PlatformSetting
 
-                    dashboard_url = PlatformSetting.get(
-                        "dashboard_url", settings.PUBLIC_BASE_URL
-                    )
+                    dashboard_url = PlatformSetting.get("dashboard_url", settings.PUBLIC_BASE_URL)
                     broadcast_url = f"{dashboard_url}/enroll/{str(card.id)}"
 
                 if wallet_platform in ("google", "both"):
                     # Google Wallet broadcast
-                    result = send_push_notification_to_class(
-                        card, header=title, body=message, action_url=broadcast_url
-                    )
+                    result = send_push_notification_to_class(card, header=title, body=message, action_url=broadcast_url)
                     if result.get("success"):
                         logger.info("Google broadcast push sent for card %s", card.name)
                         if result.get("message_id"):
                             broadcast_message_ids[str(card.id)] = result["message_id"]
                     else:
-                        error_msg = result.get("error") or result.get(
-                            "response", "Unknown error"
-                        )
+                        error_msg = result.get("error") or result.get("response", "Unknown error")
                         logger.error(
                             "Google broadcast push FAILED for card %s: %s",
                             card.name,
                             error_msg,
                         )
-                        error_summary += (
-                            f"Google push failed for {card.name}: {error_msg}; "
-                        )
+                        error_summary += f"Google push failed for {card.name}: {error_msg}; "
 
                 # Apple: no class-level wake in broadcast mode — changeMessage
                 # only fires after a per-pass last_message mutation, so Apple is
                 # handled per pass in the customer loop below.
 
         # Pre-fetch all active CustomerPass records for the audience to avoid N+1
-        all_passes = CustomerPass.objects.filter(
-            customer__in=audience, is_active=True
-        ).select_related("card", "card__tenant")
+        all_passes = CustomerPass.objects.filter(customer__in=audience, is_active=True).select_related(
+            "card", "card__tenant"
+        )
         passes_by_customer: dict[str, list] = {}
         for cp in all_passes:
             passes_by_customer.setdefault(str(cp.customer_id), []).append(cp)
 
-        for customer in audience.iterator(
-            chunk_size=settings.ITERATOR_CHUNK_SIZE_SMALL
-        ):
+        for customer in audience.iterator(chunk_size=settings.ITERATOR_CHUNK_SIZE_SMALL):
             passes = passes_by_customer.get(str(customer.id), [])
             if not passes:
                 continue
@@ -247,11 +226,7 @@ def send_wallet_notification_campaign(
                     # re-served pass.json carries a changed changeMessage value.
                     message_changed = True
                     if wallet_platform in ("apple", "both"):
-                        message_changed = bool(
-                            apply_campaign_message(pass_obj, message).get(
-                                "changed", True
-                            )
-                        )
+                        message_changed = bool(apply_campaign_message(pass_obj, message).get("changed", True))
                         # Pin (identical text) is still a successful delivery.
                         platform_ok = True
 
@@ -260,12 +235,8 @@ def send_wallet_notification_campaign(
                     else:
                         from apps.tenants.models import PlatformSetting
 
-                        dashboard_url = PlatformSetting.get(
-                            "dashboard_url", settings.PUBLIC_BASE_URL
-                        )
-                        pass_action_url = (
-                            f"{dashboard_url}/enroll/{str(pass_obj.card.id)}"
-                        )
+                        dashboard_url = PlatformSetting.get("dashboard_url", settings.PUBLIC_BASE_URL)
+                        pass_action_url = f"{dashboard_url}/enroll/{str(pass_obj.card.id)}"
 
                     if wallet_platform in ("apple", "both") and message_changed:
                         # Apple Wallet wake AFTER mutation
@@ -279,18 +250,14 @@ def send_wallet_notification_campaign(
                             if apple_count > 0:
                                 platform_ok = True
                             else:
-                                platform_errors.append(
-                                    f"Apple push failed for pass {pass_obj.id}"
-                                )
+                                platform_errors.append(f"Apple push failed for pass {pass_obj.id}")
                         except Exception as exc:
                             logger.warning(
                                 "Apple push failed for pass %s: %s",
                                 pass_obj.id,
                                 exc,
                             )
-                            platform_errors.append(
-                                f"Apple push exception for pass {pass_obj.id}: {str(exc)[:100]}"
-                            )
+                            platform_errors.append(f"Apple push exception for pass {pass_obj.id}: {str(exc)[:100]}")
 
                     if wallet_platform in ("google", "both") and not use_broadcast:
                         # Google Wallet individual push (broadcast segments
@@ -306,9 +273,7 @@ def send_wallet_notification_campaign(
                             platform_ok = True
                             logger.info("Google push sent to pass %s", pass_obj.id)
                             if result.get("message_id"):
-                                delivery_log.external_message_id = result[
-                                    "message_id"
-                                ]
+                                delivery_log.external_message_id = result["message_id"]
                         else:
                             platform_errors.append(
                                 f"Google push failed for pass {pass_obj.id}: {str(result.get('error', 'unknown'))[:80]}"
@@ -318,25 +283,19 @@ def send_wallet_notification_campaign(
                     first_pass = passes[0] if passes else None
                     card_id = str(first_pass.card.id) if first_pass else ""
                     if card_id and card_id in broadcast_message_ids:
-                        delivery_log.external_message_id = broadcast_message_ids[
-                            card_id
-                        ]
+                        delivery_log.external_message_id = broadcast_message_ids[card_id]
                         platform_ok = True
 
                 if platform_ok:
                     delivery_log.status = DeliveryStatus.SENT
                     delivery_log.sent_at = timezone.now()
-                    delivery_log.save(
-                        update_fields=["status", "sent_at", "external_message_id"]
-                    )
+                    delivery_log.save(update_fields=["status", "sent_at", "external_message_id"])
                     succeeded += 1
                 else:
                     delivery_log.status = DeliveryStatus.FAILED
                     delivery_log.failed_at = timezone.now()
                     delivery_log.error_code = "WALLET_PUSH_FAILED"
-                    delivery_log.error_message = "; ".join(platform_errors)[:500] or (
-                        get_message("WALLET_PUSH_FAILED")
-                    )
+                    delivery_log.error_message = "; ".join(platform_errors)[:500] or (get_message("WALLET_PUSH_FAILED"))
                     delivery_log.save(
                         update_fields=[
                             "status",
@@ -371,9 +330,7 @@ def send_wallet_notification_campaign(
     finally:
         campaign_run.sent_count = succeeded
         campaign_run.failed_count = failed
-        campaign_run.status = (
-            CampaignStatus.FAILED if error_summary else CampaignStatus.COMPLETED
-        )
+        campaign_run.status = CampaignStatus.FAILED if error_summary else CampaignStatus.COMPLETED
         campaign_run.completed_at = timezone.now()
         campaign_run.error_summary = error_summary
         campaign_run.save(
