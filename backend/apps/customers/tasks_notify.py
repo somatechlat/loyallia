@@ -39,13 +39,12 @@ SKIP_NOT_DUE = "not_due"
 
 
 @shared_task(
-    bind=True,
     max_retries=settings.CELERY_MAX_RETRIES_DEFAULT,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_SHORT,
     queue=settings.CELERY_QUEUE_PASS_GENERATION,
     name="apps.customers.tasks_notify.redistribute_card_design",
 )
-def redistribute_card_design(self, card_id: str) -> dict:
+def redistribute_card_design(card_id: str) -> dict:
     """Rebuild and re-push the pass for every active device of a card.
 
     Called after a program design edit so installed Apple/Google passes pick up
@@ -71,11 +70,7 @@ def redistribute_card_design(self, card_id: str) -> dict:
         logger.error("redistribute_card_design: card %s not found", card_id)
         return {"success": False, "error": get_message("PROGRAM_NOT_FOUND")}
 
-    pass_ids = list(
-        CustomerPass.objects.filter(card_id=card.id, is_active=True).values_list(
-            "id", flat=True
-        )
-    )
+    pass_ids = list(CustomerPass.objects.filter(card_id=card.id, is_active=True).values_list("id", flat=True))
     total = len(pass_ids)
     enqueued = 0
     chunk_size = settings.WALLET_NOTIFY_CHUNK_SIZE
@@ -94,18 +89,14 @@ def redistribute_card_design(self, card_id: str) -> dict:
             transaction.on_commit(_enqueue_chunk)
             enqueued += len(chunk_ids)
     except Exception as exc:
-        logger.error(
-            "redistribute_card_design: enqueue failed for card %s: %s", card_id, exc
-        )
+        logger.error("redistribute_card_design: enqueue failed for card %s: %s", card_id, exc)
         return {"success": False, "error": str(exc), "total_passes": total}
 
     apple_devices = 0
     try:
         apple_devices = notify_card_updated(card)
     except Exception as exc:
-        logger.warning(
-            "redistribute_card_design: Apple card push failed for %s: %s", card_id, exc
-        )
+        logger.warning("redistribute_card_design: Apple card push failed for %s: %s", card_id, exc)
 
     logger.info(
         "Notified %d/%d devices for card %s",
@@ -122,15 +113,12 @@ def redistribute_card_design(self, card_id: str) -> dict:
 
 
 @shared_task(
-    bind=True,
     max_retries=settings.CELERY_MAX_RETRIES_DEFAULT,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_SHORT,
     queue=settings.CELERY_QUEUE_PASS_GENERATION,
     name="apps.customers.tasks_notify.notify_card_google_fanout",
 )
-def notify_card_google_fanout(
-    self, card_id: str, header: str, body: str, chunk_size: int | None = None
-) -> dict:
+def notify_card_google_fanout(card_id: str, header: str, body: str, chunk_size: int | None = None) -> dict:
     """Send a Google addMessage to every active pass of a card.
 
     Chunks the installed base so one request thread never walks thousands of
@@ -149,35 +137,25 @@ def notify_card_google_fanout(
         return {"success": False, "error": get_message("PROGRAM_NOT_FOUND")}
 
     if not chunk_size:
-        chunk_size = settings.WALLET_NOTIFY_CHUNK_SIZE
+        chunk_size = int(settings.WALLET_NOTIFY_CHUNK_SIZE)
 
-    pass_ids = list(
-        CustomerPass.objects.filter(card_id=card_uuid, is_active=True).values_list(
-            "id", flat=True
-        )
-    )
+    pass_ids = list(CustomerPass.objects.filter(card_id=card_uuid, is_active=True).values_list("id", flat=True))
     sent = 0
     failed = 0
 
     for start in range(0, len(pass_ids), chunk_size):
         chunk = pass_ids[start : start + chunk_size]
-        passes = CustomerPass.objects.filter(id__in=chunk).select_related(
-            "customer", "card", "card__tenant"
-        )
+        passes = CustomerPass.objects.filter(id__in=chunk).select_related("customer", "card", "card__tenant")
         for pass_obj in passes:
             try:
-                result = send_push_notification(
-                    pass_obj, header=header, body=body
-                )
+                result = send_push_notification(pass_obj, header=header, body=body)
                 if result.get("success"):
                     sent += 1
                 else:
                     failed += 1
             except Exception as exc:
                 failed += 1
-                logger.warning(
-                    "notify_card_google_fanout: pass %s failed: %s", pass_obj.id, exc
-                )
+                logger.warning("notify_card_google_fanout: pass %s failed: %s", pass_obj.id, exc)
 
     logger.info(
         "Google fan-out for card %s: sent=%d failed=%d total=%d",
@@ -190,13 +168,12 @@ def notify_card_google_fanout(
 
 
 @shared_task(
-    bind=True,
     max_retries=settings.CELERY_MAX_RETRIES_MINIMAL,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_SHORT,
     queue=settings.CELERY_QUEUE_PASS_GENERATION,
     name="apps.customers.tasks_notify.dispatch_scheduled_field_notifications",
 )
-def dispatch_scheduled_field_notifications(self) -> dict:
+def dispatch_scheduled_field_notifications() -> dict:
     """Beat job: emit scheduled field notifications whose `scheduledAt` is due.
 
     Scans every card's `wallet_studio.fields[].notifications.googleMessage`
@@ -234,9 +211,9 @@ def dispatch_scheduled_field_notifications(self) -> dict:
             if not header and not body:
                 continue
 
-            for pass_obj in CustomerPass.objects.filter(
-                card_id=card.id, is_active=True
-            ).iterator(chunk_size=settings.ITERATOR_CHUNK_SIZE_DEFAULT):
+            for pass_obj in CustomerPass.objects.filter(card_id=card.id, is_active=True).iterator(
+                chunk_size=settings.ITERATOR_CHUNK_SIZE_DEFAULT
+            ):
                 if _already_sent(pass_obj, EVENT_SCHEDULED, field_id, scheduled_at):
                     skipped += 1
                     continue
@@ -251,20 +228,17 @@ def dispatch_scheduled_field_notifications(self) -> dict:
                 _mark_sent(pass_obj, EVENT_SCHEDULED, field_id, scheduled_at)
                 sent += 1
 
-    logger.info(
-        "dispatch_scheduled_field_notifications: sent=%d skipped=%d", sent, skipped
-    )
+    logger.info("dispatch_scheduled_field_notifications: sent=%d skipped=%d", sent, skipped)
     return {"success": True, "sent": sent, "skipped": skipped}
 
 
 @shared_task(
-    bind=True,
     max_retries=settings.CELERY_MAX_RETRIES_MINIMAL,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_SHORT,
     queue=settings.CELERY_QUEUE_PASS_GENERATION,
     name="apps.customers.tasks_notify.dispatch_expiry_warning_notifications",
 )
-def dispatch_expiry_warning_notifications(self) -> dict:
+def dispatch_expiry_warning_notifications() -> dict:
     """Beat job: warn holders whose pass expires in `daysBeforeExpiry` days.
 
     Uses `googleMessage.trigger == "beforeExpiry"` with `daysBeforeExpiry`
@@ -293,9 +267,7 @@ def dispatch_expiry_warning_notifications(self) -> dict:
 
         for field_id in field_ids:
             cfg = resolve_field_notification_settings(card, field_id)["googleMessage"]
-            days_before = cfg.get("daysBeforeExpiry") or (
-                settings.WALLET_NOTIFY_EXPIRY_WARNING_DAYS
-            )
+            days_before = cfg.get("daysBeforeExpiry") or (settings.WALLET_NOTIFY_EXPIRY_WARNING_DAYS)
             try:
                 days_before = int(days_before)
             except (TypeError, ValueError):
@@ -306,9 +278,9 @@ def dispatch_expiry_warning_notifications(self) -> dict:
             if not header and not body:
                 continue
 
-            for pass_obj in CustomerPass.objects.filter(
-                card_id=card.id, is_active=True
-            ).iterator(chunk_size=settings.ITERATOR_CHUNK_SIZE_DEFAULT):
+            for pass_obj in CustomerPass.objects.filter(card_id=card.id, is_active=True).iterator(
+                chunk_size=settings.ITERATOR_CHUNK_SIZE_DEFAULT
+            ):
                 expiry = _resolve_pass_expiry(pass_obj, card)
                 if expiry is None:
                     skipped += 1
@@ -331,21 +303,17 @@ def dispatch_expiry_warning_notifications(self) -> dict:
                 _mark_sent(pass_obj, EVENT_BEFORE_EXPIRY, field_id, window_start)
                 sent += 1
 
-    logger.info(
-        "dispatch_expiry_warning_notifications: sent=%d skipped=%d", sent, skipped
-    )
+    logger.info("dispatch_expiry_warning_notifications: sent=%d skipped=%d", sent, skipped)
     return {"success": True, "sent": sent, "skipped": skipped}
 
 
 @shared_task(
-    bind=True,
     max_retries=settings.CELERY_MAX_RETRIES_DEFAULT,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_SHORT,
     queue=settings.CELERY_QUEUE_PASS_GENERATION,
     name="apps.customers.tasks_notify.dispatch_redeem_wallet_message",
 )
 def dispatch_redeem_wallet_message(
-    self,
     customer_pass_id: str,
     event: str = "redeemed",
     field_keys: list[str] | None = None,
@@ -364,13 +332,11 @@ def dispatch_redeem_wallet_message(
     from apps.customers.pass_engine.notify import notify_event
 
     try:
-        pass_obj = CustomerPass.objects.select_related(
-            "customer", "card", "card__tenant"
-        ).get(id=uuid.UUID(customer_pass_id))
-    except (CustomerPass.DoesNotExist, ValueError):
-        logger.error(
-            "dispatch_redeem_wallet_message: pass %s not found", customer_pass_id
+        pass_obj = CustomerPass.objects.select_related("customer", "card", "card__tenant").get(
+            id=uuid.UUID(customer_pass_id)
         )
+    except (CustomerPass.DoesNotExist, ValueError):
+        logger.error("dispatch_redeem_wallet_message: pass %s not found", customer_pass_id)
         return {"success": False, "error": get_message("PASS_NOT_FOUND")}
 
     try:
@@ -485,6 +451,4 @@ def _mark_sent(pass_obj, event: str, field_id: str, anchor) -> None:
     try:
         pass_obj.update_pass_data({"wallet_notification_log": log})
     except Exception as exc:
-        logger.warning(
-            "Failed to record notification log for pass %s: %s", pass_obj.id, exc
-        )
+        logger.warning("Failed to record notification log for pass %s: %s", pass_obj.id, exc)

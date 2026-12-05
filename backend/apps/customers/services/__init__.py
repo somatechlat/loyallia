@@ -112,9 +112,7 @@ def search_customers(
     from apps.notifications.models import PushDevice
 
     devices_map = {}
-    for device in PushDevice.objects.filter(
-        customer_id__in=customer_ids, is_active=True
-    ):
+    for device in PushDevice.objects.filter(customer_id__in=customer_ids, is_active=True):
         devices_map.setdefault(device.customer_id, set()).add(device.device_type)
 
     results = []
@@ -209,19 +207,11 @@ def _schedule_enroll_notification(pass_obj, opted_in: bool) -> None:
         on_enroll.get("header") or get_message("WALLET_NOTIF_ENROLL_HEADER"),
         pass_obj,
     )
-    body_template = (
-        on_enroll.get("message")
-        or on_enroll.get("body")
-        or get_message("WALLET_NOTIF_ENROLL_BODY")
-    )
+    body_template = on_enroll.get("message") or on_enroll.get("body") or get_message("WALLET_NOTIF_ENROLL_BODY")
     body = apply_message_template(body_template, pass_obj)
 
     try:
-        transaction.on_commit(
-            lambda: notify_event(
-                pass_obj, event=EVENT_ENROLLED, header=header, body=body
-            )
-        )
+        transaction.on_commit(lambda: notify_event(pass_obj, event=EVENT_ENROLLED, header=header, body=body))
     except Exception as e:
         logger.warning(
             "Could not schedule enroll notification for pass %s: %s",
@@ -231,9 +221,7 @@ def _schedule_enroll_notification(pass_obj, opted_in: bool) -> None:
         )
 
 
-def public_enroll(
-    card: Card, customer_data: dict
-) -> tuple[CustomerPass, Customer, bool, bool]:
+def public_enroll(card: Card, customer_data: dict) -> tuple[CustomerPass, Customer, bool, bool]:
     """Public endpoint for customer self-enrollment via QR code scan.
 
     Does NOT overwrite existing customer profile data — only creates/updates the pass.
@@ -292,9 +280,7 @@ def public_enroll(
         "notify_on_enroll",
         "name",
     }
-    dynamic_fields = {
-        k: v for k, v in customer_data.items() if k not in standard_fields
-    }
+    dynamic_fields = {k: v for k, v in customer_data.items() if k not in standard_fields}
 
     with transaction.atomic():
         pass_obj = CustomerPass.objects.create(customer=customer, card=card)
@@ -462,9 +448,7 @@ def get_customer_passes(customer: Customer) -> list[CustomerPass]:
     return list(CustomerPass.objects.filter(customer=customer).select_related("card"))
 
 
-def enroll_customer(
-    tenant, customer: Customer, card: Card, notify_on_enroll: bool = False
-) -> CustomerPass:
+def enroll_customer(tenant, customer: Customer, card: Card, notify_on_enroll: bool = False) -> CustomerPass:
     """Enroll customer in a loyalty program.
 
     Args:
@@ -480,9 +464,7 @@ def enroll_customer(
     with transaction.atomic():
         pass_obj = CustomerPass.objects.create(customer=customer, card=card)
 
-        Enrollment.objects.create(
-            tenant=tenant, customer=customer, card=card, enrollment_method="manual"
-        )
+        Enrollment.objects.create(tenant=tenant, customer=customer, card=card, enrollment_method="manual")
 
         from apps.automation.engine import fire_trigger_async
 

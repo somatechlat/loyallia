@@ -98,16 +98,8 @@ def run_full_backup(self, tenant_id: str = "", manual: bool = False) -> dict:
 
         update_job(
             job_id,
-            status=(
-                BackupJobStatus.COMPLETED.value
-                if success
-                else BackupJobStatus.FAILED.value
-            ),
-            error_message=(
-                scrub_error(str(failed[0].get("error", "component backup failed")))
-                if failed
-                else ""
-            ),
+            status=(BackupJobStatus.COMPLETED.value if success else BackupJobStatus.FAILED.value),
+            error_message=(scrub_error(str(failed[0].get("error", "component backup failed"))) if failed else ""),
             completed_at=timezone.now(),
         )
 
@@ -143,9 +135,7 @@ def run_full_backup(self, tenant_id: str = "", manual: bool = False) -> dict:
     time_limit=settings.CELERY_TIME_LIMIT_BACKUP_STANDARD,
     soft_time_limit=settings.CELERY_SOFT_TIME_LIMIT_BACKUP_STANDARD,
 )
-def run_selective_backup_task(
-    self, component: str, tenant_id: str = "", manual: bool = False
-) -> dict:
+def run_selective_backup_task(self, component: str, tenant_id: str = "", manual: bool = False) -> dict:
     """Run a selective component backup via the Python service layer."""
     from apps.backup.models import BackupJobStatus
     from apps.backup.services.media import backup_media as backup_media_svc
@@ -165,16 +155,12 @@ def run_selective_backup_task(
         compression_enabled=config["compression_enabled"],
     )
 
-    logger.info(
-        "run_selective_backup_task: starting job %s (component=%s)", job_id, component
-    )
+    logger.info("run_selective_backup_task: starting job %s (component=%s)", job_id, component)
     update_job(job_id, status=BackupJobStatus.RUNNING.value, started_at=timezone.now())
 
     try:
         runners = {
-            "postgres": lambda: backup_postgresql_svc(
-                job_id, config["compression_enabled"]
-            ),
+            "postgres": lambda: backup_postgresql_svc(job_id, config["compression_enabled"]),
             "redis": lambda: backup_redis_svc(job_id),
             "vault": lambda: backup_vault_svc(job_id),
             "media": lambda: backup_media_svc(job_id),
@@ -188,16 +174,8 @@ def run_selective_backup_task(
 
         update_job(
             job_id,
-            status=(
-                BackupJobStatus.COMPLETED.value
-                if success
-                else BackupJobStatus.FAILED.value
-            ),
-            error_message=(
-                scrub_error(str(result.get("error", "component backup failed")))
-                if not success
-                else ""
-            ),
+            status=(BackupJobStatus.COMPLETED.value if success else BackupJobStatus.FAILED.value),
+            error_message=(scrub_error(str(result.get("error", "component backup failed"))) if not success else ""),
             completed_at=timezone.now(),
         )
 
@@ -334,9 +312,7 @@ def cleanup_old_backups(self) -> dict:
     name="apps.backup.tasks.restore_from_backup_task",
     time_limit=settings.CELERY_TIME_LIMIT_BACKUP_RESTORE,
 )
-def restore_from_backup_task(
-    self, backup_id: str, s3_key: str, target_tenant_id: str = ""
-) -> dict:
+def restore_from_backup_task(self, backup_id: str, s3_key: str, target_tenant_id: str = "") -> dict:
     """Celery wrapper for restore service.
 
     WARNING: Destructive operation. Only SUPER_ADMIN can trigger.
@@ -380,11 +356,7 @@ def run_restore_task(self, component: str, source: str, date: str) -> dict:
 
         update_job(
             job_id,
-            status=(
-                BackupJobStatus.COMPLETED.value
-                if success
-                else BackupJobStatus.FAILED.value
-            ),
+            status=(BackupJobStatus.COMPLETED.value if success else BackupJobStatus.FAILED.value),
             error_message=result.get("stderr", "") if not success else "",
             completed_at=timezone.now(),
         )

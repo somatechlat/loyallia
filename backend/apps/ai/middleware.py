@@ -118,9 +118,7 @@ class AIRateLimitMiddleware:
 
         # Hourly check
         hourly_key = f"ai:rl:hourly:{user_key}"
-        allowed_hourly, retry_hourly = _check_limit(
-            hourly_key, AI_HOURLY_LIMIT, AI_HOURLY_WINDOW
-        )
+        allowed_hourly, retry_hourly = _check_limit(hourly_key, AI_HOURLY_LIMIT, AI_HOURLY_WINDOW)
         if not allowed_hourly:
             logger.warning(
                 "AI hourly rate limit exceeded: path=%s user=%s",
@@ -141,9 +139,7 @@ class AIRateLimitMiddleware:
 
         # Daily check
         daily_key = f"ai:rl:daily:{user_key}"
-        allowed_daily, retry_daily = _check_limit(
-            daily_key, AI_DAILY_LIMIT, AI_DAILY_WINDOW
-        )
+        allowed_daily, retry_daily = _check_limit(daily_key, AI_DAILY_LIMIT, AI_DAILY_WINDOW)
         if not allowed_daily:
             logger.warning(
                 "AI daily rate limit exceeded: path=%s user=%s",

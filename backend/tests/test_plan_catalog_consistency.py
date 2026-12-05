@@ -102,12 +102,8 @@ class ConsumerPlanCatalogFilteringTest(TestCase):
         make_plan(slug="qs-a", sort_order=10)
         make_plan(slug="qs-b", sort_order=20)
 
-        slugs = list(
-            SubscriptionPlan.published_catalog().values_list("slug", flat=True)
-        )
-        self.assertListEqual(
-            ["qs-a", "qs-b", "qs-c"], [s for s in slugs if s.startswith("qs-")]
-        )
+        slugs = list(SubscriptionPlan.published_catalog().values_list("slug", flat=True))
+        self.assertListEqual(["qs-a", "qs-b", "qs-c"], [s for s in slugs if s.startswith("qs-")])
 
 
 class SeedCommandCheckModeTest(TestCase):
@@ -119,9 +115,7 @@ class SeedCommandCheckModeTest(TestCase):
         return out.getvalue()
 
     def test_check_reports_orphans_and_missing_without_changes(self):
-        orphan = make_plan(
-            slug="legacy-orphan-plan", status=SubscriptionPlan.Status.DRAFT
-        )
+        orphan = make_plan(slug="legacy-orphan-plan", status=SubscriptionPlan.Status.DRAFT)
         plan_count_before = SubscriptionPlan.objects.count()
 
         output = self._run("--check")
@@ -204,9 +198,7 @@ class SeedCommandArchiveOrphansTest(TestCase):
         self.assertEqual(fixture_plan.status, SubscriptionPlan.Status.DRAFT)
 
     def test_default_run_keeps_existing_behavior_and_leaves_orphans_alone(self):
-        orphan = make_plan(
-            slug="legacy-orphan-plan", status=SubscriptionPlan.Status.DRAFT
-        )
+        orphan = make_plan(slug="legacy-orphan-plan", status=SubscriptionPlan.Status.DRAFT)
 
         output = self._run()
 

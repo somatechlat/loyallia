@@ -70,11 +70,7 @@ def validate_plan_config(data: dict, changed_fields: set[str] | None = None) -> 
             ),
         )
     whatsapp_limit = int(data.get("max_whatsapp_day") or 0)
-    if (
-        validate_all
-        or "max_whatsapp_day" in changed
-        or "max_whatsapp_accounts" in changed
-    ):
+    if validate_all or "max_whatsapp_day" in changed or "max_whatsapp_accounts" in changed:
         # Pool is shared across linked numbers. Each number is anti-ban capped at 200.
         pool_ceiling = max(1, whatsapp_accounts or 1) * 200
         if whatsapp_limit > pool_ceiling:

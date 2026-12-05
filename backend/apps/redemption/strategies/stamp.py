@@ -37,9 +37,7 @@ class StampEarnStrategy(BaseRedemptionStrategy):
             violations.append("invalid_quantity")
         return violations
 
-    def _compute_mutation(
-        self, locked_pass: "CustomerPass", context: RedemptionContext
-    ) -> PassStateMutation:
+    def _compute_mutation(self, locked_pass: "CustomerPass", context: RedemptionContext) -> PassStateMutation:
         """Compute stamp accumulation and reward readiness."""
         metadata = context.card.metadata or {}
 
@@ -50,24 +48,18 @@ class StampEarnStrategy(BaseRedemptionStrategy):
         except (TypeError, ValueError):
             stamps_required = 10
 
-        current_stamps = locked_pass.stamp_count or locked_pass.pass_data.get(
-            "stamp_count", 0
-        )
+        current_stamps = locked_pass.stamp_count or locked_pass.pass_data.get("stamp_count", 0)
         added = context.quantity
         new_stamps = current_stamps + added
 
         updates: dict = {}
         reward_earned = False
         reward_description = ""
-        reward_label = metadata.get("reward_description") or get_message(
-            "WALLET_REWARD_DEFAULT"
-        )
+        reward_label = metadata.get("reward_description") or get_message("WALLET_REWARD_DEFAULT")
 
         if new_stamps >= stamps_required:
             reward_earned = True
-            reward_description = get_message(
-                "TRANSACTION_REWARD_READY", reward=reward_label
-            )
+            reward_description = get_message("TRANSACTION_REWARD_READY", reward=reward_label)
             updates["reward_ready"] = True
             updates["lifecycle_state"] = CustomerPass.LifecycleState.REWARD_READY
             new_stamps = new_stamps % stamps_required
@@ -119,9 +111,7 @@ class StampRedeemStrategy(BaseRedemptionStrategy):
             violations.append("reward_not_ready")
         return violations
 
-    def _compute_mutation(
-        self, locked_pass: "CustomerPass", context: RedemptionContext
-    ) -> PassStateMutation:
+    def _compute_mutation(self, locked_pass: "CustomerPass", context: RedemptionContext) -> PassStateMutation:
         """Compute the reward consumption and state reset."""
         if not self._is_reward_ready(locked_pass):
             return PassStateMutation(
@@ -149,9 +139,8 @@ class StampRedeemStrategy(BaseRedemptionStrategy):
     @staticmethod
     def _is_reward_ready(customer_pass: "CustomerPass") -> bool:
         """Check whether the pass has a reward ready for redemption."""
-        return (
-            customer_pass.lifecycle_state == CustomerPass.LifecycleState.REWARD_READY
-            or customer_pass.pass_data.get("reward_ready", False)
+        return customer_pass.lifecycle_state == CustomerPass.LifecycleState.REWARD_READY or customer_pass.pass_data.get(
+            "reward_ready", False
         )
 
     def _resolve_intent(self, context: RedemptionContext) -> str:

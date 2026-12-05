@@ -48,9 +48,7 @@ def _http_error(code: int) -> urllib.error.HTTPError:
 
 
 def _existing_secrets_body() -> bytes:
-    return json.dumps(
-        {"data": {"data": {"ai_agent_base_url": "http://old-base:8000"}}}
-    ).encode("utf-8")
+    return json.dumps({"data": {"data": {"ai_agent_base_url": "http://old-base:8000"}}}).encode("utf-8")
 
 
 class _Recorder:
@@ -114,9 +112,7 @@ def _wire(monkeypatch, recorder: _Recorder) -> None:
         vault,
         "urllib",
         SimpleNamespace(
-            request=SimpleNamespace(
-                Request=urllib.request.Request, urlopen=recorder
-            ),
+            request=SimpleNamespace(Request=urllib.request.Request, urlopen=recorder),
             error=urllib.error,
         ),
     )

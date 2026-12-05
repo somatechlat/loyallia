@@ -37,9 +37,7 @@ CELERY_TIMEZONE = "UTC"
 CELERY_ENABLE_UTC = True
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 300  # 5 minutes hard limit
-CELERY_TASK_SOFT_TIME_LIMIT = (
-    240  # 4 minutes soft time limit (triggers SoftTimeLimitExceeded)
-)
+CELERY_TASK_SOFT_TIME_LIMIT = 240  # 4 minutes soft time limit (triggers SoftTimeLimitExceeded)
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # Fair task distribution
 CELERY_ACKS_LATE = True  # Acknowledge after completion (prevents task loss)
 
@@ -52,45 +50,19 @@ CELERY_TASK_EAGER_PROPAGATES = "test" in sys.argv
 CELERY_TASK_ROUTES = {
     "apps.customers.tasks.generate_qr_for_pass": {"queue": CELERY_QUEUE_PASS_GENERATION},
     "apps.customers.tasks.trigger_pass_update": {"queue": CELERY_QUEUE_PASS_GENERATION},
-    "apps.customers.tasks.update_customer_analytics": {
-        "queue": CELERY_QUEUE_PASS_GENERATION
-    },
-    "apps.customers.tasks_notify.redistribute_card_design": {
-        "queue": CELERY_QUEUE_PASS_GENERATION
-    },
-    "apps.customers.tasks_notify.notify_card_google_fanout": {
-        "queue": CELERY_QUEUE_PASS_GENERATION
-    },
-    "apps.customers.tasks_notify.dispatch_scheduled_field_notifications": {
-        "queue": CELERY_QUEUE_PASS_GENERATION
-    },
-    "apps.customers.tasks_notify.dispatch_expiry_warning_notifications": {
-        "queue": CELERY_QUEUE_PASS_GENERATION
-    },
-    "apps.notifications.tasks.send_single_notification": {
-        "queue": CELERY_QUEUE_PUSH_DELIVERY
-    },
-    "apps.notifications.tasks.send_campaign_blast": {
-        "queue": CELERY_QUEUE_PUSH_DELIVERY
-    },
-    "apps.notifications.tasks.send_birthday_notifications": {
-        "queue": CELERY_QUEUE_PUSH_DELIVERY
-    },
-    "apps.notifications.tasks.send_inactive_reminders": {
-        "queue": CELERY_QUEUE_PUSH_DELIVERY
-    },
-    "apps.automation.tasks.evaluate_trigger_for_customer": {
-        "queue": CELERY_QUEUE_DEFAULT
-    },
-    "apps.automation.tasks.evaluate_scheduled_automations": {
-        "queue": CELERY_QUEUE_DEFAULT
-    },
-    "apps.automation.tasks.evaluate_inactive_triggers": {
-        "queue": CELERY_QUEUE_DEFAULT
-    },
-    "apps.automation.tasks.evaluate_birthday_triggers": {
-        "queue": CELERY_QUEUE_DEFAULT
-    },
+    "apps.customers.tasks.update_customer_analytics": {"queue": CELERY_QUEUE_PASS_GENERATION},
+    "apps.customers.tasks_notify.redistribute_card_design": {"queue": CELERY_QUEUE_PASS_GENERATION},
+    "apps.customers.tasks_notify.notify_card_google_fanout": {"queue": CELERY_QUEUE_PASS_GENERATION},
+    "apps.customers.tasks_notify.dispatch_scheduled_field_notifications": {"queue": CELERY_QUEUE_PASS_GENERATION},
+    "apps.customers.tasks_notify.dispatch_expiry_warning_notifications": {"queue": CELERY_QUEUE_PASS_GENERATION},
+    "apps.notifications.tasks.send_single_notification": {"queue": CELERY_QUEUE_PUSH_DELIVERY},
+    "apps.notifications.tasks.send_campaign_blast": {"queue": CELERY_QUEUE_PUSH_DELIVERY},
+    "apps.notifications.tasks.send_birthday_notifications": {"queue": CELERY_QUEUE_PUSH_DELIVERY},
+    "apps.notifications.tasks.send_inactive_reminders": {"queue": CELERY_QUEUE_PUSH_DELIVERY},
+    "apps.automation.tasks.evaluate_trigger_for_customer": {"queue": CELERY_QUEUE_DEFAULT},
+    "apps.automation.tasks.evaluate_scheduled_automations": {"queue": CELERY_QUEUE_DEFAULT},
+    "apps.automation.tasks.evaluate_inactive_triggers": {"queue": CELERY_QUEUE_DEFAULT},
+    "apps.automation.tasks.evaluate_birthday_triggers": {"queue": CELERY_QUEUE_DEFAULT},
     "apps.notifications.tasks.send_sms_campaign": {"queue": "sms_delivery"},
     "*": {"queue": CELERY_QUEUE_DEFAULT},
 }

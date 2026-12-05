@@ -124,9 +124,7 @@ def _serialize_session(session: WhatsAppSession) -> SessionOut:
     linked_by_label = None
     if session.linked_by_id:
         # Prefer email so the UI does not show a raw UUID.
-        linked_by_label = getattr(session.linked_by, "email", None) or str(
-            session.linked_by_id
-        )
+        linked_by_label = getattr(session.linked_by, "email", None) or str(session.linked_by_id)
     return SessionOut(
         id=str(session.id),
         phone_number=session.phone_number or "",
@@ -172,11 +170,7 @@ def _get_managed_session(request, session_id: str) -> WhatsAppSession:
     SEC: cross-tenant lookups return 404 (no existence leak).
     """
     sid = _parse_session_uuid(session_id)
-    session = (
-        WhatsAppSession.objects.select_related("tenant", "linked_by")
-        .filter(id=sid)
-        .first()
-    )
+    session = WhatsAppSession.objects.select_related("tenant", "linked_by").filter(id=sid).first()
     if session is None:
         raise HttpError(404, get_message("WHATSAPP_SESSION_NOT_FOUND"))
 
@@ -211,9 +205,7 @@ def _audit_session(request, event: str, session: WhatsAppSession) -> None:
             status=AuditStatus.SUCCESS,
         )
     except Exception as audit_exc:
-        logger.warning(
-            "Failed to audit WhatsApp session event %s: %s", event, audit_exc
-        )
+        logger.warning("Failed to audit WhatsApp session event %s: %s", event, audit_exc)
 
 
 # SESSION MANAGEMENT
@@ -298,9 +290,7 @@ def get_session(request, session_id: str):
     return _serialize_session(session)
 
 
-@router.post(
-    "/sessions/{session_id}/disconnect/", auth=jwt_auth, response=MessageOut
-)
+@router.post("/sessions/{session_id}/disconnect/", auth=jwt_auth, response=MessageOut)
 @require_feature("whatsapp_campaigns")
 def disconnect_session(request, session_id: str):
     """Disconnect one WhatsApp session (bridge + local status).
@@ -321,9 +311,7 @@ def disconnect_session(request, session_id: str):
             exc,
         )
 
-    WhatsAppSession.objects.filter(id=session.id).update(
-        is_connected=False, phone_number=""
-    )
+    WhatsAppSession.objects.filter(id=session.id).update(is_connected=False, phone_number="")
     _audit_session(request, "disconnected", session)
     message = get_message("WHATSAPP_DISCONNECTED")
     if not bridge_ok:
@@ -331,9 +319,7 @@ def disconnect_session(request, session_id: str):
     return MessageOut(success=True, message=message)
 
 
-@router.delete(
-    "/sessions/{session_id}/", auth=jwt_auth, response=MessageOut
-)
+@router.delete("/sessions/{session_id}/", auth=jwt_auth, response=MessageOut)
 @require_feature("whatsapp_campaigns")
 def unlink_session(request, session_id: str):
     """Fully unlink a WhatsApp session (bridge cleanup + delete row)."""
@@ -362,9 +348,7 @@ def get_session_qr(request, session_id: str):
     try:
         result = wa_client.get_qr(str(session.id), tenant_id=str(session.tenant_id))
     except Exception as exc:
-        logger.error(
-            "WhatsApp QR request failed for session %s: %s", session.id, exc
-        )
+        logger.error("WhatsApp QR request failed for session %s: %s", session.id, exc)
         raise HttpError(502, get_message("WHATSAPP_BRIDGE_UNAVAILABLE"))
 
     session.last_qr_at = timezone.now()
@@ -417,9 +401,7 @@ def _resolve_webhook_session(
         try:
             sid = uuid.UUID(session_id)
         except (ValueError, TypeError):
-            logger.warning(
-                "SECURITY: Invalid session_id in webhook: %s", session_id
-            )
+            logger.warning("SECURITY: Invalid session_id in webhook: %s", session_id)
             return None
         return WhatsAppSession.objects.filter(id=sid).first()
 
@@ -427,9 +409,7 @@ def _resolve_webhook_session(
         try:
             tid = uuid.UUID(tenant_id)
         except (ValueError, TypeError):
-            logger.warning(
-                "SECURITY: Invalid tenant_id in webhook: %s", tenant_id
-            )
+            logger.warning("SECURITY: Invalid tenant_id in webhook: %s", tenant_id)
             return None
         qs = WhatsAppSession.objects.filter(tenant_id=tid)
         if phone:
@@ -475,29 +455,27 @@ def delivery_webhook(request, payload: DeliveryWebhookIn):
                 # Campaign task reserves quota at enqueue. Direct /send and
                 # late webhooks must still count toward the daily UI counter.
                 if not already_sent and payload.session_id:
-                    WhatsAppSession.objects.filter(
-                        id=payload.session_id
-                    ).update(messages_sent_today=models.F("messages_sent_today") + 1)
-                if not already_sent and log.campaign_run_id:
-                    CampaignRun.objects.filter(id=log.campaign_run_id).update(
-                        sent_count=models.F("sent_count") + 1
+                    WhatsAppSession.objects.filter(id=payload.session_id).update(
+                        messages_sent_today=models.F("messages_sent_today") + 1
                     )
+                if not already_sent and log.campaign_run_id:
+                    CampaignRun.objects.filter(id=log.campaign_run_id).update(sent_count=models.F("sent_count") + 1)
 
             elif payload.status == "delivered":
                 log.status = DeliveryStatus.DELIVERED
                 log.delivered_at = now
                 log.save(update_fields=["status", "delivered_at"])
-                CampaignRun.objects.filter(
-                    id=getattr(log, "campaign_run_id", None)
-                ).update(delivered_count=models.F("delivered_count") + 1)
+                CampaignRun.objects.filter(id=getattr(log, "campaign_run_id", None)).update(
+                    delivered_count=models.F("delivered_count") + 1
+                )
 
             elif payload.status == "read":
                 log.status = DeliveryStatus.READ
                 log.read_at = now
                 log.save(update_fields=["status", "read_at"])
-                CampaignRun.objects.filter(
-                    id=getattr(log, "campaign_run_id", None)
-                ).update(read_count=models.F("read_count") + 1)
+                CampaignRun.objects.filter(id=getattr(log, "campaign_run_id", None)).update(
+                    read_count=models.F("read_count") + 1
+                )
 
             elif payload.status == "failed":
                 log.status = DeliveryStatus.FAILED
@@ -512,9 +490,9 @@ def delivery_webhook(request, payload: DeliveryWebhookIn):
                         "error_message",
                     ]
                 )
-                CampaignRun.objects.filter(
-                    id=getattr(log, "campaign_run_id", None)
-                ).update(failed_count=models.F("failed_count") + 1)
+                CampaignRun.objects.filter(id=getattr(log, "campaign_run_id", None)).update(
+                    failed_count=models.F("failed_count") + 1
+                )
 
         except CampaignDeliveryLog.DoesNotExist:
             logger.warning(
@@ -556,9 +534,7 @@ def session_webhook(request, payload: SessionWebhookIn):
     """
     _verify_bridge_api_key(request)
 
-    session = _resolve_webhook_session(
-        payload.session_id, payload.tenant_id, payload.phone
-    )
+    session = _resolve_webhook_session(payload.session_id, payload.tenant_id, payload.phone)
     if session is None:
         logger.warning(
             "Session webhook for unknown session (session_id=%s tenant_id=%s)",

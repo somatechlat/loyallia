@@ -71,9 +71,7 @@ class AIChatSessionModelTest(TestCase):
         )
         assert session is not None
         # Simulate a session close to expiry: a re-bind must extend it.
-        AIChatSession.objects.filter(pk=session.pk).update(
-            expires_at=timezone.now() + timedelta(minutes=5)
-        )
+        AIChatSession.objects.filter(pk=session.pk).update(expires_at=timezone.now() + timedelta(minutes=5))
         rebound = AIChatSession.bind(
             tenant=self.tenant,
             context_id="ctx-refresh",
@@ -110,12 +108,8 @@ class AIChatSessionModelTest(TestCase):
             agent_profile="loyallia-help",
             created_by_id=self.user.id,
         )
-        AIChatSession.objects.filter(context_id="ctx-expired").update(
-            expires_at=timezone.now() - timedelta(seconds=1)
-        )
-        self.assertIsNone(
-            AIChatSession.resolve_for_tenant(self.tenant, "ctx-expired")
-        )
+        AIChatSession.objects.filter(context_id="ctx-expired").update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, "ctx-expired"))
 
     def test_resolve_rejects_inactive_context(self):
         AIChatSession.bind(
@@ -133,9 +127,7 @@ class AIChatSessionModelTest(TestCase):
             context_id="ctx-foreign",
             agent_profile="loyallia-help",
         )
-        self.assertIsNone(
-            AIChatSession.resolve_for_tenant(self.tenant, "ctx-foreign")
-        )
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, "ctx-foreign"))
         self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, None))
         self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, ""))
 
@@ -226,9 +218,7 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
 
     def test_session_returns_latest_active_session(self):
         self._bind("ctx-older")
-        AIChatSession.objects.filter(context_id="ctx-older").update(
-            updated_at=timezone.now() - timedelta(hours=2)
-        )
+        AIChatSession.objects.filter(context_id="ctx-older").update(updated_at=timezone.now() - timedelta(hours=2))
         self._bind("ctx-newest")
         resp = self.client.get(SESSION_URL, HTTP_AUTHORIZATION=self.header)
         self.assertEqual(resp.status_code, 200)
@@ -240,9 +230,7 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
 
     def test_session_expired_or_inactive_returns_204(self):
         self._bind("ctx-expired")
-        AIChatSession.objects.filter(context_id="ctx-expired").update(
-            expires_at=timezone.now() - timedelta(seconds=1)
-        )
+        AIChatSession.objects.filter(context_id="ctx-expired").update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(
             self.client.get(SESSION_URL, HTTP_AUTHORIZATION=self.header).status_code,
             204,
@@ -274,9 +262,7 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
     def test_session_and_end_require_ai_assistant_plan_feature(self):
         limited_tenant = make_tenant()
         make_subscription(limited_tenant, plan=make_plan(features=["basic"]))
-        limited_header = _get_auth_header(
-            make_user(tenant=limited_tenant, role=UserRole.OWNER)
-        )
+        limited_header = _get_auth_header(make_user(tenant=limited_tenant, role=UserRole.OWNER))
         self.assertEqual(
             self.client.get(SESSION_URL, HTTP_AUTHORIZATION=limited_header).status_code,
             403,
@@ -290,9 +276,7 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
         self.assertEqual(resp.status_code, 403)
 
     def test_endpoints_require_a_subscription(self):
-        bare_header = _get_auth_header(
-            make_user(tenant=make_tenant(), role=UserRole.OWNER)
-        )
+        bare_header = _get_auth_header(make_user(tenant=make_tenant(), role=UserRole.OWNER))
         self.assertEqual(
             self.client.get(SESSION_URL, HTTP_AUTHORIZATION=bare_header).status_code,
             402,
@@ -343,12 +327,8 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
         self._bind("ctx-explicit")
         _FakeClient.queue = [_FakeResponse(200, {"success": True})]
         with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
-            resp = self._post_json(
-                END_URL, {"context_id": "ctx-explicit"}, self.header
-            )
-            no_body = self.client.post(
-                END_URL, content_type="application/json", HTTP_AUTHORIZATION=self.header
-            )
+            resp = self._post_json(END_URL, {"context_id": "ctx-explicit"}, self.header)
+            no_body = self.client.post(END_URL, content_type="application/json", HTTP_AUTHORIZATION=self.header)
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["ended"])
         self.assertEqual(_FakeClient.calls[0]["body"]["context_id"], "ctx-explicit")
@@ -469,9 +449,7 @@ class FreshRetryTerminateTest(_AgentHTTPTestCase):
 
     def test_profile_mismatch_terminates_abandoned_context_before_retry(self):
         _FakeClient.queue = [
-            _FakeResponse(
-                400, {"error": "Cannot override agent profile on existing context"}
-            ),
+            _FakeResponse(400, {"error": "Cannot override agent profile on existing context"}),
             _FakeResponse(200, {"success": True}),
             _FakeResponse(200, {"context_id": "ctx-recreated", "response": "ok"}),
         ]
@@ -501,9 +479,7 @@ class FreshRetryTerminateTest(_AgentHTTPTestCase):
         import httpx
 
         _FakeClient.queue = [
-            _FakeResponse(
-                400, {"error": "Cannot override agent profile on existing context"}
-            ),
+            _FakeResponse(400, {"error": "Cannot override agent profile on existing context"}),
             httpx.TimeoutException("deadline"),
             _FakeResponse(200, {"context_id": "ctx-after-timeout", "response": "ok"}),
         ]
@@ -526,9 +502,7 @@ class FreshRetryTerminateTest(_AgentHTTPTestCase):
         self.assertNotIn("api_terminate_chat", urls[1])
 
     def test_no_retry_means_no_superseded_context(self):
-        _FakeClient.queue = [
-            _FakeResponse(200, {"context_id": "ctx-1", "response": "ok"})
-        ]
+        _FakeClient.queue = [_FakeResponse(200, {"context_id": "ctx-1", "response": "ok"})]
         result = self._call(context_id="ctx-1")
         self.assertNotIn("superseded_context_id", result)
         self.assertEqual(len(_FakeClient.calls), 1)
@@ -563,9 +537,7 @@ class CleanupTaskTest(_AgentHTTPTestCase):
 
     def test_cleanup_terminates_expired_and_deactivates(self):
         self._bind("ctx-expired")
-        AIChatSession.objects.filter(context_id="ctx-expired").update(
-            expires_at=timezone.now() - timedelta(hours=1)
-        )
+        AIChatSession.objects.filter(context_id="ctx-expired").update(expires_at=timezone.now() - timedelta(hours=1))
         self._bind("ctx-live")
         self._bind("ctx-dead")
         AIChatSession.objects.filter(context_id="ctx-dead").update(
@@ -580,9 +552,7 @@ class CleanupTaskTest(_AgentHTTPTestCase):
         self.assertEqual(result["terminated"], 1)
         self.assertEqual(result["terminate_failed"], 0)
         self.assertEqual(len(_FakeClient.calls), 1)
-        self.assertTrue(
-            _FakeClient.calls[0]["url"].endswith("/api/api_terminate_chat")
-        )
+        self.assertTrue(_FakeClient.calls[0]["url"].endswith("/api/api_terminate_chat"))
         self.assertEqual(_FakeClient.calls[0]["body"]["context_id"], "ctx-expired")
 
         self.assertFalse(AIChatSession.objects.get(context_id="ctx-expired").is_active)
@@ -591,9 +561,7 @@ class CleanupTaskTest(_AgentHTTPTestCase):
 
     def test_cleanup_is_idempotent(self):
         self._bind("ctx-expired")
-        AIChatSession.objects.filter(context_id="ctx-expired").update(
-            expires_at=timezone.now() - timedelta(hours=1)
-        )
+        AIChatSession.objects.filter(context_id="ctx-expired").update(expires_at=timezone.now() - timedelta(hours=1))
         _FakeClient.queue = [_FakeResponse(200, {"success": True})]
         with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
             first = cleanup_expired_ai_chat_sessions()
@@ -604,9 +572,7 @@ class CleanupTaskTest(_AgentHTTPTestCase):
 
     def test_cleanup_agent_failure_still_deactivates(self):
         self._bind("ctx-expired")
-        AIChatSession.objects.filter(context_id="ctx-expired").update(
-            expires_at=timezone.now() - timedelta(hours=1)
-        )
+        AIChatSession.objects.filter(context_id="ctx-expired").update(expires_at=timezone.now() - timedelta(hours=1))
         import httpx
 
         _FakeClient.queue = [httpx.TimeoutException("deadline")]

@@ -55,16 +55,20 @@ class WhatsAppCampaignTaskTest(TestCase):
     def test_campaign_targets_customer_with_phone_and_marks_sent(self):
         tenant, session, customer = _prepare_tenant_with_session()
 
-        with mock.patch(
-            "apps.notifications.whatsapp.client.is_bridge_available",
-            return_value=True,
-        ), mock.patch(
-            "apps.notifications.whatsapp.client.check_whatsapp_cooldown",
-            return_value=False,
-        ), mock.patch(
-            "apps.notifications.whatsapp.client.send_message",
-            return_value={"job_id": "42", "queued": True},
-        ) as send_mock:
+        with (
+            mock.patch(
+                "apps.notifications.whatsapp.client.is_bridge_available",
+                return_value=True,
+            ),
+            mock.patch(
+                "apps.notifications.whatsapp.client.check_whatsapp_cooldown",
+                return_value=False,
+            ),
+            mock.patch(
+                "apps.notifications.whatsapp.client.send_message",
+                return_value={"job_id": "42", "queued": True},
+            ) as send_mock,
+        ):
             result = send_whatsapp_campaign(
                 tenant_id=str(tenant.id),
                 title="Campaña WhatsApp UI",
@@ -101,15 +105,19 @@ class WhatsAppCampaignTaskTest(TestCase):
         tenant, _session, _customer = _prepare_tenant_with_session()
         make_customer(tenant, phone="", email="nophone@loyallia.com")
 
-        with mock.patch(
-            "apps.notifications.whatsapp.client.is_bridge_available",
-            return_value=True,
-        ), mock.patch(
-            "apps.notifications.whatsapp.client.check_whatsapp_cooldown",
-            return_value=False,
-        ), mock.patch(
-            "apps.notifications.whatsapp.client.send_message",
-            return_value={"job_id": "ok"},
+        with (
+            mock.patch(
+                "apps.notifications.whatsapp.client.is_bridge_available",
+                return_value=True,
+            ),
+            mock.patch(
+                "apps.notifications.whatsapp.client.check_whatsapp_cooldown",
+                return_value=False,
+            ),
+            mock.patch(
+                "apps.notifications.whatsapp.client.send_message",
+                return_value={"job_id": "ok"},
+            ),
         ):
             result = send_whatsapp_campaign(
                 tenant_id=str(tenant.id),
@@ -139,15 +147,19 @@ class WhatsAppCampaignTaskTest(TestCase):
 @pytest.mark.django_db
 def test_campaign_pytest_style_marks_sent():
     tenant, _session, customer = _prepare_tenant_with_session()
-    with mock.patch(
-        "apps.notifications.whatsapp.client.is_bridge_available",
-        return_value=True,
-    ), mock.patch(
-        "apps.notifications.whatsapp.client.check_whatsapp_cooldown",
-        return_value=False,
-    ), mock.patch(
-        "apps.notifications.whatsapp.client.send_message",
-        return_value={"job_id": "pytest-1"},
+    with (
+        mock.patch(
+            "apps.notifications.whatsapp.client.is_bridge_available",
+            return_value=True,
+        ),
+        mock.patch(
+            "apps.notifications.whatsapp.client.check_whatsapp_cooldown",
+            return_value=False,
+        ),
+        mock.patch(
+            "apps.notifications.whatsapp.client.send_message",
+            return_value={"job_id": "pytest-1"},
+        ),
     ):
         result = send_whatsapp_campaign(
             tenant_id=str(tenant.id),
@@ -155,9 +167,7 @@ def test_campaign_pytest_style_marks_sent():
             message="Desde pytest hacia el celular del cliente",
         )
     assert result["succeeded"] == 1
-    log = CampaignDeliveryLog.objects.filter(
-        campaign_run_id=result["campaign_run_id"]
-    ).first()
+    log = CampaignDeliveryLog.objects.filter(campaign_run_id=result["campaign_run_id"]).first()
     assert log is not None
     assert log.recipient_phone == customer.phone
     assert log.status == DeliveryStatus.SENT

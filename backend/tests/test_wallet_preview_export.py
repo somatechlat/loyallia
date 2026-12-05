@@ -31,9 +31,7 @@ class TestStudioPreviewExport:
 
         tenant = make_tenant()
         owner = make_owner(tenant)
-        request = SimpleNamespace(
-            tenant=tenant, user=owner, META={"REMOTE_ADDR": "127.0.0.1"}
-        )
+        request = SimpleNamespace(tenant=tenant, user=owner, META={"REMOTE_ADDR": "127.0.0.1"})
         payload = StudioPreviewIn(platform="apple", studio_state=STUDIO_STATE)
 
         result = studio_preview_export(request, payload)
@@ -51,9 +49,7 @@ class TestStudioPreviewExport:
 
         tenant = make_tenant()
         owner = make_owner(tenant)
-        request = SimpleNamespace(
-            tenant=tenant, user=owner, META={"REMOTE_ADDR": "127.0.0.1"}
-        )
+        request = SimpleNamespace(tenant=tenant, user=owner, META={"REMOTE_ADDR": "127.0.0.1"})
         state = {"wallet_studio": {"name": "Preview NoType", "colors": {}, "images": {}}}
         payload = StudioPreviewIn(platform="apple", studio_state=state)
 

@@ -61,14 +61,8 @@ def test_resolve_token_nested_and_flat():
     from apps.customers.pass_engine.schema import resolve_token
 
     assert resolve_token("{{customer.first_name}}", {"firstName": "Ana"}) == "Ana"
-    assert (
-        resolve_token("{{customer.first_name}}", {"customer": {"firstName": "Ana"}})
-        == "Ana"
-    )
-    assert (
-        resolve_token("{{customer.first_name}}", {"customer": {"first_name": "Ana"}})
-        == "Ana"
-    )
+    assert resolve_token("{{customer.first_name}}", {"customer": {"firstName": "Ana"}}) == "Ana"
+    assert resolve_token("{{customer.first_name}}", {"customer": {"first_name": "Ana"}}) == "Ana"
     assert resolve_token("{{customer.first_name}}", {"first_name": "Ana"}) == "Ana"
     assert resolve_token("{{nope.x}}", {}) == "{{nope.x}}"
     assert resolve_token("{{stamp.count}}", {"stamp": {"count": 7}}) == "7"
@@ -103,12 +97,8 @@ def test_resolve_token_ignores_inherited_and_non_dict_lookups():
 
     assert resolve_token("{{customer.constructor}}", {}) == "{{customer.constructor}}"
     assert resolve_token("{{x.constructor}}", {}) == "{{x.constructor}}"
-    assert resolve_token("{{customer.constructor}}", {"customer": {}}) == (
-        "{{customer.constructor}}"
-    )
-    assert resolve_token("{{customer.toString}}", {"customer": {}}) == (
-        "{{customer.toString}}"
-    )
+    assert resolve_token("{{customer.constructor}}", {"customer": {}}) == ("{{customer.constructor}}")
+    assert resolve_token("{{customer.toString}}", {"customer": {}}) == ("{{customer.toString}}")
 
 
 def test_resolve_token_coercion_matches_frontend_rule():
@@ -135,9 +125,7 @@ def test_resolve_token_integer_valued_numbers_use_plain_digits():
     assert resolve_token("{{x.negE21}}", {"negE21": -1e21}) == "-1000000000000000000000"
     assert resolve_token("{{x.e20}}", {"e20": 1.5e20}) == "150000000000000000000"
     # Same IEEE double on both sides (JS Number is not an exact 64-bit int).
-    assert resolve_token("{{x.big}}", {"big": 12345678901234567890.0}) == str(
-        int(12345678901234567890.0)
-    )
+    assert resolve_token("{{x.big}}", {"big": 12345678901234567890.0}) == str(int(12345678901234567890.0))
 
 
 def test_resolve_token_plain_decimal_window_matches_frontend():
@@ -165,15 +153,9 @@ def test_resolve_token_unresolved_leaf_types():
 def test_resolve_token_rejects_malformed_braces():
     from apps.customers.pass_engine.schema import resolve_token
 
-    assert resolve_token("{{customer.first_name}", {"firstName": "Ana"}) == (
-        "{{customer.first_name}"
-    )
-    assert resolve_token("{customer.first_name}}", {"firstName": "Ana"}) == (
-        "{customer.first_name}}"
-    )
-    assert resolve_token("customer.first_name", {"firstName": "Ana"}) == (
-        "customer.first_name"
-    )
+    assert resolve_token("{{customer.first_name}", {"firstName": "Ana"}) == ("{{customer.first_name}")
+    assert resolve_token("{customer.first_name}}", {"firstName": "Ana"}) == ("{customer.first_name}}")
+    assert resolve_token("customer.first_name", {"firstName": "Ana"}) == ("customer.first_name")
     assert resolve_token("{{first_name}}", {"first_name": "Ana"}) == "{{first_name}}"
 
 
@@ -187,9 +169,7 @@ def test_resolve_template_substitutes_namespaced_tokens_only():
     assert out == "Hi Ana, you have 7 stamps"
     assert resolve_template("{{nope.nothing}}", {}) == "{{nope.nothing}}"
     assert resolve_template("Hello {name}", {"name": "Ana"}) == "Hello {name}"
-    assert resolve_template(
-        "{{customer.name}} / {{customer.name}}", {"name": "Ana Smith"}
-    ) == ("Ana Smith / Ana Smith")
+    assert resolve_template("{{customer.name}} / {{customer.name}}", {"name": "Ana Smith"}) == ("Ana Smith / Ana Smith")
 
 
 def test_apple_v2_resolve_does_not_mangle_namespaced_tokens():
@@ -202,14 +182,10 @@ def test_apple_v2_resolve_does_not_mangle_namespaced_tokens():
     }
     assert _resolve_v2_dynamic_value("Hi {{customer.first_name}}!", ctx) == "Hi Ana!"
     assert _resolve_v2_dynamic_value("{{customer.name}}", ctx) == "Ana Smith"
-    assert _resolve_v2_dynamic_value("You have {{stamp.count}} stamps", ctx) == (
-        "You have 7 stamps"
-    )
+    assert _resolve_v2_dynamic_value("You have {{stamp.count}} stamps", ctx) == ("You have 7 stamps")
     assert _resolve_v2_dynamic_value("Hi {customer_name}!", ctx) == "Hi Ana!"
     assert _resolve_v2_dynamic_value("{{unknown.token}}", ctx) == "{{unknown.token}}"
-    assert _resolve_v2_dynamic_value("{{customer.constructor}}", {}) == (
-        "{{customer.constructor}}"
-    )
+    assert _resolve_v2_dynamic_value("{{customer.constructor}}", {}) == ("{{customer.constructor}}")
 
 
 def test_apple_v2_map_field_uses_namespaced_vocabulary():

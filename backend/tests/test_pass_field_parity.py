@@ -69,9 +69,7 @@ def test_custom_fields_appear_in_apple_and_google_payloads(db):
     )
     from tests.factories import make_full_stack
 
-    tenant, _user, _sub, card, customer, customer_pass = make_full_stack(
-        card_type=CardType.STAMP
-    )
+    tenant, _user, _sub, card, customer, customer_pass = make_full_stack(card_type=CardType.STAMP)
     card.metadata = {"wallet_studio": _v2_wallet_studio(CUSTOM_FIELDS)}
     card.save(update_fields=["metadata"])
 
@@ -193,12 +191,8 @@ def test_back_field_merge_deduplicates_by_label_and_value(db):
         },
     ]
 
-    tenant, _user, _sub, card, customer, customer_pass = make_full_stack(
-        card_type=CardType.STAMP
-    )
-    card.metadata = {
-        "wallet_studio": _v2_wallet_studio(fields, back_fields=back_fields)
-    }
+    tenant, _user, _sub, card, customer, customer_pass = make_full_stack(card_type=CardType.STAMP)
+    card.metadata = {"wallet_studio": _v2_wallet_studio(fields, back_fields=back_fields)}
     card.save(update_fields=["metadata"])
 
     apple_fields = _build_v2_apple_fields(card, customer_pass)

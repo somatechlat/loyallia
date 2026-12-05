@@ -227,14 +227,8 @@ class Card(TimestampedModel):
     # Card-type specific validation and helpers
     def validate_stamp_config(self) -> None:
         """Validate stamp card configuration."""
-        stamps_required = self.stamps_required or self.get_metadata_field(
-            "stamps_required", 10
-        )
-        if (
-            not isinstance(stamps_required, int)
-            or stamps_required < 1
-            or stamps_required > 99
-        ):
+        stamps_required = self.stamps_required or self.get_metadata_field("stamps_required", 10)
+        if not isinstance(stamps_required, int) or stamps_required < 1 or stamps_required > 99:
             raise ValueError("stamps_required must be integer 1-99")
 
         reward_description = self.get_metadata_field("reward_description", "")
@@ -243,14 +237,8 @@ class Card(TimestampedModel):
 
     def validate_cashback_config(self) -> None:
         """Validate cashback card configuration."""
-        percentage = self.cashback_percentage or self.get_metadata_field(
-            "cashback_percentage", 0
-        )
-        if (
-            not isinstance(percentage, int | float | Decimal)
-            or percentage <= 0
-            or percentage > 99.99
-        ):
+        percentage = self.cashback_percentage or self.get_metadata_field("cashback_percentage", 0)
+        if not isinstance(percentage, int | float | Decimal) or percentage <= 0 or percentage > 99.99:
             raise ValueError("cashback_percentage must be decimal 0.01-99.99")
 
         min_purchase = (
@@ -268,23 +256,16 @@ class Card(TimestampedModel):
         # rows have no mode and map: days 0 => unlimited, days > 0 => defined_period.
         expiry_days = self.get_metadata_field("credit_expiry_days")
         if expiry_days is None:
-            expiry_days = (
-                365 if self.credit_expiry_days is None else self.credit_expiry_days
-            )
+            expiry_days = 365 if self.credit_expiry_days is None else self.credit_expiry_days
         mode = self.get_metadata_field("credit_expiry_mode")
         if mode is None:
             mode = "unlimited" if expiry_days == 0 else "defined_period"
         elif mode not in ("unlimited", "defined_period", "defined_at_issue"):
-            raise ValueError(
-                "credit_expiry_mode must be 'unlimited', 'defined_period'"
-                " or 'defined_at_issue'"
-            )
+            raise ValueError("credit_expiry_mode must be 'unlimited', 'defined_period' or 'defined_at_issue'")
         if mode == "unlimited":
             meta_days = self.get_metadata_field("credit_expiry_days", 0)
             if not isinstance(meta_days, int) or meta_days != 0:
-                raise ValueError(
-                    "credit_expiry_days must be 0 when credit_expiry_mode is 'unlimited'"
-                )
+                raise ValueError("credit_expiry_days must be 0 when credit_expiry_mode is 'unlimited'")
         elif not isinstance(expiry_days, int) or expiry_days < 1:
             raise ValueError("credit_expiry_days must be positive integer")
 
@@ -292,22 +273,15 @@ class Card(TimestampedModel):
         """Validate coupon card configuration."""
         discount_type = self.get_metadata_field("discount_type")
         if discount_type not in ["percentage", "fixed_amount", "special_promo"]:
-            raise ValueError(
-                "discount_type must be 'percentage', 'fixed_amount', or 'special_promo'"
-            )
+            raise ValueError("discount_type must be 'percentage', 'fixed_amount', or 'special_promo'")
 
         if discount_type == "special_promo":
             promo_text = self.get_metadata_field("promo_text", "")
             if not promo_text or len(str(promo_text)) > 100:
-                raise ValueError(
-                    "special_promo requires promo_text (max 100 characters)"
-                )
+                raise ValueError("special_promo requires promo_text (max 100 characters)")
         else:
             discount_value = self.get_metadata_field("discount_value", 0)
-            if (
-                not isinstance(discount_value, int | float | Decimal)
-                or discount_value <= 0
-            ):
+            if not isinstance(discount_value, int | float | Decimal) or discount_value <= 0:
                 raise ValueError("discount_value must be positive")
 
             if discount_type == "percentage" and discount_value > 100:
@@ -363,15 +337,11 @@ class Card(TimestampedModel):
         monthly_fee = self.get_metadata_field("monthly_fee", 0)
         annual_fee = self.get_metadata_field("annual_fee", 0)
         if monthly_fee <= 0 and annual_fee <= 0:
-            raise ValueError(
-                "at least one of monthly_fee or annual_fee must be positive"
-            )
+            raise ValueError("at least one of monthly_fee or annual_fee must be positive")
 
         validity_period = self.get_metadata_field("validity_period", "monthly")
         if validity_period not in ["monthly", "quarterly", "annual", "lifetime"]:
-            raise ValueError(
-                "validity_period must be one of: monthly, quarterly, annual, lifetime"
-            )
+            raise ValueError("validity_period must be one of: monthly, quarterly, annual, lifetime")
 
     def validate_corporate_discount_config(self) -> None:
         """Validate corporate discount configuration.

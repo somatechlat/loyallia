@@ -189,10 +189,7 @@ class TestListUpdatedContract:
         )
 
     def _url(self, device_id="testdev", pass_type=None):
-        return (
-            f"/wallet/apple/v1/devices/{device_id}/registrations/"
-            f"{pass_type or self.PASS_TYPE}"
-        )
+        return f"/wallet/apple/v1/devices/{device_id}/registrations/{pass_type or self.PASS_TYPE}"
 
     def test_unknown_device_returns_204_not_404(self, client, db):
         """The exact regression: unregistered device must be 204."""
@@ -288,13 +285,9 @@ class TestListUpdatedContract:
             assert tag.endswith("Z")
             # A client that does NOT encode the `+` (space-mangled variant)
             mangled = tag.replace("Z", "+00:00").replace("+", " ")
-            again = client.get(
-                self._url() + "?passesUpdatedSince=" + quote(mangled, safe="")
-            )
+            again = client.get(self._url() + "?passesUpdatedSince=" + quote(mangled, safe=""))
             assert again.status_code == 204
             # And the properly encoded literal-plus form
             plus_form = tag.replace("Z", "+00:00")
-            again2 = client.get(
-                self._url() + "?passesUpdatedSince=" + quote(plus_form, safe="")
-            )
+            again2 = client.get(self._url() + "?passesUpdatedSince=" + quote(plus_form, safe=""))
             assert again2.status_code == 204

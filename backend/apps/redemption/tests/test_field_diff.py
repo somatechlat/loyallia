@@ -28,28 +28,19 @@ class AppleFieldDiffTest(StrategyTestCase):
     """Per card type: a successful mutation must diff a changeMessage field."""
 
     def assert_visible_diff(self, customer_pass, execute) -> None:
-        old_fields = _change_message_values(
-            _build_fields_for_type(customer_pass.card, customer_pass)
-        )
+        old_fields = _change_message_values(_build_fields_for_type(customer_pass.card, customer_pass))
         self.assertTrue(old_fields, "pass layout must expose changeMessage fields")
 
         result = execute()
         self.assertTrue(result.success)
 
         customer_pass.refresh_from_db()
-        new_fields = _change_message_values(
-            _build_fields_for_type(customer_pass.card, customer_pass)
-        )
+        new_fields = _change_message_values(_build_fields_for_type(customer_pass.card, customer_pass))
 
-        changed = [
-            key
-            for key, old_value in old_fields.items()
-            if key in new_fields and new_fields[key] != old_value
-        ]
+        changed = [key for key, old_value in old_fields.items() if key in new_fields and new_fields[key] != old_value]
         self.assertTrue(
             changed,
-            "no changeMessage field changed — Apple Wallet would stay silent. "
-            f"old={old_fields} new={new_fields}",
+            f"no changeMessage field changed — Apple Wallet would stay silent. old={old_fields} new={new_fields}",
         )
 
     def test_stamp_earn_diff(self):
@@ -72,9 +63,7 @@ class AppleFieldDiffTest(StrategyTestCase):
         cp = self.make_pass("cashback")
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "cashback", "earn", amount=Decimal("50.00")
-            ),
+            lambda: self.get_strategy_result(cp, "cashback", "earn", amount=Decimal("50.00")),
         )
 
     def test_cashback_redeem_diff(self):
@@ -83,9 +72,7 @@ class AppleFieldDiffTest(StrategyTestCase):
         cp.save()
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "cashback", "redeem", amount=Decimal("20.00")
-            ),
+            lambda: self.get_strategy_result(cp, "cashback", "redeem", amount=Decimal("20.00")),
         )
 
     def test_coupon_redeem_diff(self):
@@ -101,9 +88,7 @@ class AppleFieldDiffTest(StrategyTestCase):
         cp.save()
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "gift_certificate", "redeem", amount=Decimal("30.00")
-            ),
+            lambda: self.get_strategy_result(cp, "gift_certificate", "redeem", amount=Decimal("30.00")),
         )
 
     def test_multipass_redeem_diff(self):
@@ -131,43 +116,33 @@ class AppleFieldDiffTest(StrategyTestCase):
         )
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "discount", "redeem", amount=Decimal("150.00")
-            ),
+            lambda: self.get_strategy_result(cp, "discount", "redeem", amount=Decimal("150.00")),
         )
 
     def test_referral_diff(self):
         cp = self.make_pass("referral_pass", metadata={"max_referrals_per_customer": 5})
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "referral_pass", "redeem"
-            ),
+            lambda: self.get_strategy_result(cp, "referral_pass", "redeem"),
         )
 
     def test_vip_validate_diff(self):
         cp = self.make_pass("vip_membership")
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "vip_membership", "validate"
-            ),
+            lambda: self.get_strategy_result(cp, "vip_membership", "validate"),
         )
 
     def test_affiliate_validate_diff(self):
         cp = self.make_pass("affiliate")
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "affiliate", "validate"
-            ),
+            lambda: self.get_strategy_result(cp, "affiliate", "validate"),
         )
 
     def test_corporate_validate_diff(self):
         cp = self.make_pass("corporate_discount")
         self.assert_visible_diff(
             cp,
-            lambda: self.get_strategy_result(
-                cp, "corporate_discount", "validate"
-            ),
+            lambda: self.get_strategy_result(cp, "corporate_discount", "validate"),
         )

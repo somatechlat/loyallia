@@ -77,9 +77,7 @@ _EVENT_SETTING_KEYS: dict[str, tuple[str, ...]] = {
 }
 
 # Canonical resolved config key per event, as returned by get_program_notifications.
-_EVENT_CANONICAL_KEY: dict[str, str] = {
-    event: keys[0] for event, keys in _EVENT_SETTING_KEYS.items()
-}
+_EVENT_CANONICAL_KEY: dict[str, str] = {event: keys[0] for event, keys in _EVENT_SETTING_KEYS.items()}
 
 # Per-event default for requireConsent. Redeem and value-change after a
 # transaction are pure transactional (the holder just earned/redeemed), so they
@@ -156,9 +154,7 @@ def get_program_notifications(card) -> dict:
             "enabled": bool(cfg.get("enabled", defaults["enabled"])),
             "apple": bool(cfg.get("apple", defaults["apple"])),
             "google": bool(cfg.get("google", defaults["google"])),
-            "requireConsent": bool(
-                cfg.get("requireConsent", _EVENT_REQUIRE_CONSENT_DEFAULT[event])
-            ),
+            "requireConsent": bool(cfg.get("requireConsent", _EVENT_REQUIRE_CONSENT_DEFAULT[event])),
             "header": cfg.get("header", ""),
             "body": cfg.get("body", ""),
             "message": cfg.get("message", ""),
@@ -171,11 +167,7 @@ def _resolve_event_settings(program_settings: dict, event: str) -> dict:
     canonical = _EVENT_CANONICAL_KEY.get(event)
     if canonical and canonical in program_settings:
         return program_settings[canonical]
-    return dict(
-        _DEFAULT_EVENT_SETTINGS.get(
-            event, {"enabled": True, "apple": True, "google": True}
-        )
-    )
+    return dict(_DEFAULT_EVENT_SETTINGS.get(event, {"enabled": True, "apple": True, "google": True}))
 
 
 def apply_message_template(template: str, pass_obj, extra: dict | None = None) -> str:
@@ -244,11 +236,7 @@ def resolve_redeem_copy(pass_obj, extra: dict | None = None) -> tuple[str, str]:
     if not header_tpl:
         header_tpl = get_message("WALLET_NOTIF_REDEEM_HEADER")
 
-    body_tpl = (
-        settings_cfg.get("message")
-        or settings_cfg.get("body")
-        or ""
-    )
+    body_tpl = settings_cfg.get("message") or settings_cfg.get("body") or ""
     if not body_tpl and suffix:
         body_tpl = get_message(f"WALLET_NOTIF_REDEEM_{suffix}_BODY")
     if not body_tpl:
@@ -325,11 +313,7 @@ def notify_event(
             ],
         }
 
-    if (
-        not force
-        and event_settings.get("requireConsent", False)
-        and not _has_notification_consent(pass_obj)
-    ):
+    if not force and event_settings.get("requireConsent", False) and not _has_notification_consent(pass_obj):
         return {
             "apple_devices": 0,
             "google": {},
@@ -350,12 +334,8 @@ def notify_event(
         from common.messages import get_message
 
         value = (extra or {}).get("value", "")
-        header = apply_message_template(
-            get_message("WALLET_NOTIF_VALUE_CHANGED_HEADER"), pass_obj, extra
-        )
-        body = apply_message_template(
-            get_message("WALLET_NOTIF_VALUE_CHANGED_BODY"), pass_obj, extra
-        )
+        header = apply_message_template(get_message("WALLET_NOTIF_VALUE_CHANGED_HEADER"), pass_obj, extra)
+        body = apply_message_template(get_message("WALLET_NOTIF_VALUE_CHANGED_BODY"), pass_obj, extra)
         if not value and body:
             body = body.rstrip(": ").strip() or body
 
@@ -388,9 +368,7 @@ def notify_event(
         try:
             from apps.customers.pass_engine.google_pass import send_push_notification
 
-            google_result = send_push_notification(
-                pass_obj, header=header, body=body
-            )
+            google_result = send_push_notification(pass_obj, header=header, body=body)
             if not google_result.get("success"):
                 skipped.append(
                     {
@@ -417,9 +395,7 @@ def notify_event(
     }
 
 
-def notify_card_event(
-    card, *, event: str, header: str = "", body: str = "", force: bool = False
-) -> dict:
+def notify_card_event(card, *, event: str, header: str = "", body: str = "", force: bool = False) -> dict:
     """Fan out a notification to every active pass of a card.
 
     Apple: `notify_card_updated` walks every ApplePassRegistration for the
@@ -499,16 +475,10 @@ def notify_card_event(
             from apps.customers.tasks_notify import notify_card_google_fanout
 
             card_id = str(card.id)
-            transaction.on_commit(
-                lambda: notify_card_google_fanout.delay(  # type: ignore[reportCallIssue]
-                    card_id, header, body
-                )
-            )
+            transaction.on_commit(lambda: notify_card_google_fanout.delay(card_id, header, body))
             google_result = {"enqueued": True, "card_id": card_id}
         except Exception as exc:
-            logger.warning(
-                "notify_card_event google enqueue failed for card %s: %s", card.id, exc
-            )
+            logger.warning("notify_card_event google enqueue failed for card %s: %s", card.id, exc)
             skipped.append({"platform": "google", "error": str(exc), "event": event})
 
     return {

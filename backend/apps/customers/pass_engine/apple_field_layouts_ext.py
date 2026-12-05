@@ -63,9 +63,7 @@ def _build_affiliate_fields(card, customer_pass) -> dict:
             {
                 "key": "benefits",
                 "label": get_message("WALLET_LABEL_BENEFITS"),
-                "value": ", ".join(metadata.get("benefits", []))
-                or card.description
-                or "",
+                "value": ", ".join(metadata.get("benefits", [])) or card.description or "",
                 "changeMessage": get_message("WALLET_BENEFITS_UPDATED"),
             }
         ],
@@ -114,9 +112,7 @@ def _build_gift_certificate_fields(card, customer_pass) -> dict:
             {
                 "key": "expiry",
                 "label": get_message("WALLET_LABEL_EXPIRY"),
-                "value": get_message(
-                    "WALLET_EXPIRY_DAYS", days=metadata.get("expiry_days", 365)
-                ),
+                "value": get_message("WALLET_EXPIRY_DAYS", days=metadata.get("expiry_days", 365)),
                 "changeMessage": get_message("WALLET_VALIDITY_UPDATED"),
             },
             {
@@ -230,9 +226,7 @@ def _build_multipass_fields(card, customer_pass) -> dict:
 
 
 def _build_fallback_fields(card, customer_pass) -> dict:
-    customer_name = (
-        f"{customer_pass.customer.first_name} {customer_pass.customer.last_name}"
-    )
+    customer_name = f"{customer_pass.customer.first_name} {customer_pass.customer.last_name}"
     return {
         "headerFields": [
             {

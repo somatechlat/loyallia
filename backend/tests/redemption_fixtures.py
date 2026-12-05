@@ -12,6 +12,7 @@ import pytest
 
 from apps.redemption.result import RedemptionResult
 from common.messages import get_message
+from common.request import TenantRequest
 
 
 @pytest.fixture
@@ -28,10 +29,10 @@ def wallet_spy(monkeypatch):
     )
     monkeypatch.setattr(
         "apps.customers.pass_engine.google_pass.send_push_notification",
-        lambda cp, header, body, action_url="": google_calls.append(
-            {"pass": cp, "header": header, "body": body}
-        )
-        or {"success": True, "message_id": "msg_test"},
+        lambda cp, header, body, action_url="": (
+            google_calls.append({"pass": cp, "header": header, "body": body})
+            or {"success": True, "message_id": "msg_test"}
+        ),
     )
     monkeypatch.setattr(
         "apps.customers.tasks.trigger_pass_update",
@@ -89,10 +90,11 @@ def analytics_stub(monkeypatch):
     return calls
 
 
-class _FakeRequest:
-    """Minimal request stand-in for scanner API functions."""
+class _FakeRequest(TenantRequest):
+    """Minimal TenantRequest stand-in for scanner API functions."""
 
     def __init__(self, tenant, user, remote_addr="127.0.0.1"):
+        super().__init__()
         self.tenant = tenant
         self.user = user
         self.META = {"REMOTE_ADDR": remote_addr}

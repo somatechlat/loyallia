@@ -123,15 +123,9 @@ class AIChatSession(TimestampedModel):
         blank=True,
         help_text="ID of the user who started the session (audit only).",
     )
-    message_count = models.PositiveIntegerField(
-        default=1, help_text="Messages exchanged in this session."
-    )
-    is_active = models.BooleanField(
-        default=True, help_text="Inactive sessions are never resumed."
-    )
-    last_message_at = models.DateTimeField(
-        null=True, blank=True, help_text="Timestamp of the most recent message."
-    )
+    message_count = models.PositiveIntegerField(default=1, help_text="Messages exchanged in this session.")
+    is_active = models.BooleanField(default=True, help_text="Inactive sessions are never resumed.")
+    last_message_at = models.DateTimeField(null=True, blank=True, help_text="Timestamp of the most recent message.")
     expires_at = models.DateTimeField(
         db_index=True,
         help_text="Session expiry; mirrors the agent-side lifetime_hours value.",
@@ -148,9 +142,7 @@ class AIChatSession(TimestampedModel):
         return f"AIChatSession({self.tenant_id} {self.context_id[:8]})"
 
     @classmethod
-    def resolve_for_tenant(
-        cls, tenant, context_id: str | None
-    ) -> AIChatSession | None:
+    def resolve_for_tenant(cls, tenant, context_id: str | None) -> AIChatSession | None:
         """Return the session only when it is active, unexpired and owned by ``tenant``.
 
         Returns ``None`` for missing, foreign, inactive or expired contexts so
@@ -204,8 +196,7 @@ class AIChatSession(TimestampedModel):
             return session
         if session.tenant_id != tenant.id:
             logger.error(
-                "SEC: agent context '%s' already bound to tenant %s, refused "
-                "adoption by tenant %s",
+                "SEC: agent context '%s' already bound to tenant %s, refused adoption by tenant %s",
                 context_id,
                 session.tenant_id,
                 tenant.id,

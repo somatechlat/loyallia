@@ -61,9 +61,7 @@ class _FakeClient:
         return False
 
     def post(self, url, json=None, headers=None):
-        _FakeClient.calls.append(
-            {"url": url, "body": dict(json or {}), "headers": dict(headers or {})}
-        )
+        _FakeClient.calls.append({"url": url, "body": dict(json or {}), "headers": dict(headers or {})})
         item = _FakeClient.queue.pop(0) if _FakeClient.queue else _FakeResponse()
         if isinstance(item, Exception):
             raise item
@@ -82,9 +80,7 @@ class ChatSessionIsolationTest(TestCase):
         self.header_a = _get_auth_header(self.user_a)
         self.header_b = _get_auth_header(self.user_b)
         for tenant in (self.tenant_a, self.tenant_b):
-            make_subscription(tenant, plan=make_plan(
-                features=["ai_assistant"], max_ai_queries_month=50
-            ))
+            make_subscription(tenant, plan=make_plan(features=["ai_assistant"], max_ai_queries_month=50))
 
     def _post(self, header, payload):
         return self.client.post(
@@ -152,9 +148,7 @@ class ChatSessionIsolationTest(TestCase):
                 "context_id": "ctx-AAAA-owned-by-A",
                 "response": "ok",
             }
-            resp = self._post(
-                self.header_a, {"message": "sigue", "context_id": "ctx-AAAA-owned-by-A"}
-            )
+            resp = self._post(self.header_a, {"message": "sigue", "context_id": "ctx-AAAA-owned-by-A"})
         self.assertEqual(resp.status_code, 200)
         kwargs = transport.call_args.kwargs
         self.assertEqual(kwargs["context_id"], "ctx-AAAA-owned-by-A")
@@ -175,14 +169,10 @@ class ChatSessionIsolationTest(TestCase):
             agent_profile="loyallia-help",
             created_by_id=self.user_a.id,
         )
-        AIChatSession.objects.filter(context_id="ctx-expired").update(
-            expires_at=timezone.now() - timedelta(hours=1)
-        )
+        AIChatSession.objects.filter(context_id="ctx-expired").update(expires_at=timezone.now() - timedelta(hours=1))
         with mock.patch("apps.tenants.api.chat_with_ai") as transport:
             transport.return_value = {"context_id": "ctx-new", "response": "ok"}
-            resp = self._post(
-                self.header_a, {"message": "hola", "context_id": "ctx-expired"}
-            )
+            resp = self._post(self.header_a, {"message": "hola", "context_id": "ctx-expired"})
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(transport.call_args.kwargs["context_id"])
 
@@ -209,15 +199,11 @@ class TransportContractTest(TestCase):
             "lifetime_hours": 24,
         }
         defaults.update(kwargs)
-        with mock.patch.object(
-            ai_proxy_module.httpx, "Client", _FakeClient
-        ):
+        with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
             return chat_with_ai(**{"message": "hello", **defaults})
 
     def test_posts_to_verified_agent_zero_route_with_contract_fields(self):
-        _FakeClient.queue = [
-            _FakeResponse(200, {"context_id": "ctx-1", "response": "ok"})
-        ]
+        _FakeClient.queue = [_FakeResponse(200, {"context_id": "ctx-1", "response": "ok"})]
         self._call(context_id="ctx-0")
         call = _FakeClient.calls[0]
         self.assertEqual(call["url"], "http://ai-agent:80/api/api_message")
@@ -230,9 +216,7 @@ class TransportContractTest(TestCase):
         self.assertIn("message", call["body"])
 
     def test_pii_is_masked_before_egress(self):
-        _FakeClient.queue = [
-            _FakeResponse(200, {"context_id": "ctx-1", "response": "ok"})
-        ]
+        _FakeClient.queue = [_FakeResponse(200, {"context_id": "ctx-1", "response": "ok"})]
         self._call(message="Escríbeme a juan.perez@example.com o +593987654321")
         sent = _FakeClient.calls[0]["body"]["message"]
         self.assertNotIn("juan.perez@example.com", sent)
@@ -261,23 +245,17 @@ class TransportContractTest(TestCase):
         # The agent still held the old context: it must be terminated before
         # the fresh retry (agent-side leak fix), and the retry omits it.
         self.assertEqual(len(_FakeClient.calls), 3)
-        self.assertEqual(
-            _FakeClient.calls[1]["url"], "http://ai-agent:80/api/api_terminate_chat"
-        )
+        self.assertEqual(_FakeClient.calls[1]["url"], "http://ai-agent:80/api/api_terminate_chat")
         self.assertEqual(_FakeClient.calls[1]["body"]["context_id"], "ctx-old-profile")
         self.assertNotIn("context_id", _FakeClient.calls[2]["body"])
 
     def test_401_maps_to_config_error(self):
-        _FakeClient.queue = [
-            _FakeResponse(401, {"error": "Invalid API key"})
-        ]
+        _FakeClient.queue = [_FakeResponse(401, {"error": "Invalid API key"})]
         with self.assertRaises(AIProxyConfigError):
             self._call()
 
     def test_agent_5xx_normalised_to_502(self):
-        _FakeClient.queue = [
-            _FakeResponse(500, {"error": "internal"})
-        ]
+        _FakeClient.queue = [_FakeResponse(500, {"error": "internal"})]
         with self.assertRaises(AIProxyRequestError) as ctx:
             self._call()
         self.assertEqual(ctx.exception.status_code, 502)

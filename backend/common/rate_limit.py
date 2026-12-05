@@ -92,9 +92,7 @@ def _get_cache_ttl(key: str, window_seconds: int) -> int:
     return ttl
 
 
-def check_rate_limit(
-    key: str, max_requests: int, window_seconds: int
-) -> tuple[bool, int]:
+def check_rate_limit(key: str, max_requests: int, window_seconds: int) -> tuple[bool, int]:
     """Check a custom rate limit key using Redis (preferred) or Django cache.
 
     Returns (allowed, ttl) where *allowed* is True when the request is within
@@ -140,9 +138,7 @@ def _check_rate_limit_redis(key: str, max_requests: int, window_seconds: int) ->
             redis_client.expire(key, window_seconds)
         return current <= max_requests
     except Exception as e:
-        logger.warning(
-            "Rate limiter: Redis INCR failed (%s). Falling back to cache.", e
-        )
+        logger.warning("Rate limiter: Redis INCR failed (%s). Falling back to cache.", e)
         return _check_rate_limit_cache(key, max_requests, window_seconds)
 
 
@@ -202,6 +198,7 @@ def get_rate_limit_rules() -> list[tuple[str, str, int, int]]:
     if _RATE_LIMIT_RULES is None:
         _RATE_LIMIT_RULES = _build_rate_limit_rules()
     return _RATE_LIMIT_RULES
+
 
 # Auth endpoints MUST fail CLOSED when Redis is unavailable.
 # These paths will return 503 instead of passing through unchecked.
@@ -275,8 +272,7 @@ class RateLimitMiddleware:
             retry_after = getattr(settings, "RATE_LIMIT_CACHE_RETRY_SECONDS", 5)
             self._cache_retry_after = time.monotonic() + float(retry_after)
             logger.warning(
-                "Rate limiter: Cache backend unavailable (%s). "
-                "Auth endpoints fail closed for %ss, then retry.",
+                "Rate limiter: Cache backend unavailable (%s). Auth endpoints fail closed for %ss, then retry.",
                 e,
                 retry_after,
             )
@@ -343,9 +339,7 @@ class RateLimitMiddleware:
                         current_count = 1
             except Exception as e:
                 # Cache error fail open
-                logger.warning(
-                    "Rate limiter: Cache operation error (%s). Failing open.", e
-                )
+                logger.warning("Rate limiter: Cache operation error (%s). Failing open.", e)
                 break
 
             if current_count > max_requests:
@@ -391,9 +385,7 @@ from typing import TypeVar  # noqa: E402
 F = TypeVar("F", bound=Callable)
 
 
-def rate_limit(
-    key_prefix: str, max_requests: int, window_seconds: int
-) -> Callable[[F], F]:
+def rate_limit(key_prefix: str, max_requests: int, window_seconds: int) -> Callable[[F], F]:
     """Decorator for endpoint-level rate limiting using Redis (preferred) or Django cache.
 
     Uses Redis INCR + EXPIRE for atomic, distributed rate counting.

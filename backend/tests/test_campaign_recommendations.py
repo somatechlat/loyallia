@@ -48,9 +48,7 @@ class TestRecommendAudience:
         customer.last_visit = datetime.now(UTC) - timedelta(days=50)
         customer.save(update_fields=["last_visit"])
 
-        result = recommend_audience(
-            reco_tenant, channel="email", enabled_rules=["WINBACK"]
-        )
+        result = recommend_audience(reco_tenant, channel="email", enabled_rules=["WINBACK"])
 
         hit = next(h for h in result["recommendations"] if h["customer_id"] == str(customer.id))
         assert "WINBACK" in hit["reasons"]
@@ -63,23 +61,17 @@ class TestRecommendAudience:
         cp.stamp_count = 8
         cp.save(update_fields=["stamp_count"])
 
-        result = recommend_audience(
-            reco_tenant, channel="whatsapp", enabled_rules=["NEAR_REWARD"]
-        )
+        result = recommend_audience(reco_tenant, channel="whatsapp", enabled_rules=["NEAR_REWARD"])
 
         hit = next(h for h in result["recommendations"] if h["customer_id"] == str(customer.id))
         assert "NEAR_REWARD" in hit["reasons"]
 
     def test_whatsapp_channel_requires_phone_viability(self, reco_tenant):
-        customer = make_customer(
-            reco_tenant, email="no-phone@example.com", phone=""
-        )
+        customer = make_customer(reco_tenant, email="no-phone@example.com", phone="")
         customer.last_visit = datetime.now(UTC) - timedelta(days=50)
         customer.save(update_fields=["last_visit"])
 
-        result = recommend_audience(
-            reco_tenant, channel="whatsapp", enabled_rules=["WINBACK"]
-        )
+        result = recommend_audience(reco_tenant, channel="whatsapp", enabled_rules=["WINBACK"])
 
         hit = next(h for h in result["recommendations"] if h["customer_id"] == str(customer.id))
         # No phone → fall back to email when available
@@ -94,9 +86,7 @@ class TestRecommendAudience:
         emails = [h.get("customer_name") for h in result["recommendations"]]
         assert all("other" not in (n or "").lower() for n in emails)
         assert result["total"] == 0 or all(
-            h["customer_id"] != str(c.id)
-            for c in other.customers.all()
-            for h in result["recommendations"]
+            h["customer_id"] != str(c.id) for c in other.customers.all() for h in result["recommendations"]
         )
 
     def test_vip_uses_spend_floor(self, reco_tenant):

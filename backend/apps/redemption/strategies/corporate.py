@@ -59,9 +59,7 @@ class CorporateValidateStrategy(BaseRedemptionStrategy):
     # Mutation
     # ------------------------------------------------------------------
 
-    def _compute_mutation(
-        self, locked_pass: "CustomerPass", context: RedemptionContext
-    ) -> CorporateStateMutation:
+    def _compute_mutation(self, locked_pass: "CustomerPass", context: RedemptionContext) -> CorporateStateMutation:
         membership_valid = True
         reason = ""
 
@@ -88,9 +86,7 @@ class CorporateValidateStrategy(BaseRedemptionStrategy):
             reason="",
         )
 
-    def _apply_mutation(
-        self, locked_pass: "CustomerPass", mutation: PassStateMutation
-    ) -> None:
+    def _apply_mutation(self, locked_pass: "CustomerPass", mutation: PassStateMutation) -> None:
         """Write only the visible last_message; corporate state stays read-only."""
         from django.utils import timezone as django_timezone
 

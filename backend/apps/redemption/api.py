@@ -7,7 +7,7 @@ Mounted at /scanner/v2/ as the canonical scanner API.
 
 import logging
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from django.conf import settings
 from django.http import HttpRequest
@@ -46,9 +46,7 @@ class ScanTransactIn(BaseModel):
     quantity: int = 1
     notes: str = ""
     intent: Literal["earn", "redeem", "auto"] = "auto"
-    idempotency_key: str = Field(
-        default="", description="UUIDv4 for exactly-once semantics"
-    )
+    idempotency_key: str = Field(default="", description="UUIDv4 for exactly-once semantics")
 
 
 class RedemptionOut(BaseModel):
@@ -79,7 +77,7 @@ class RedemptionOut(BaseModel):
     max_requests=settings.SCANNER_VALIDATE_RATE_LIMIT_MAX,
     window_seconds=settings.SCANNER_VALIDATE_RATE_LIMIT_WINDOW,
 )
-def validate_qr_v2(request: HttpRequest, data: ScanValidateIn):
+def validate_qr_v2(request: HttpRequest, data: ScanValidateIn) -> dict[str, Any]:
     """Validate a QR code and return pass state (read-only, v2 engine).
 
     SEC: Tenant-scoped lookup prevents cross-tenant access.
@@ -120,7 +118,7 @@ def validate_qr_v2(request: HttpRequest, data: ScanValidateIn):
     max_requests=settings.SCANNER_VALIDATE_RATE_LIMIT_MAX,
     window_seconds=settings.SCANNER_VALIDATE_RATE_LIMIT_WINDOW,
 )
-def transact_v2(request: HttpRequest, data: ScanTransactIn):
+def transact_v2(request: HttpRequest, data: ScanTransactIn) -> dict[str, Any]:
     """Record a transaction via the new RedemptionGateway.
 
     This is the v2 scanner endpoint. It supports explicit intents
@@ -134,9 +132,7 @@ def transact_v2(request: HttpRequest, data: ScanTransactIn):
         raise HttpError(400, get_message("PASS_INVALID_QR"))
 
     tenant: Tenant = request.tenant
-    staff_id = (
-        str(request.user.id) if hasattr(request, "user") and request.user else None
-    )
+    staff_id = str(request.user.id) if hasattr(request, "user") and request.user else None
     location_id = getattr(request, "location_id", None)
 
     command = RedemptionCommand(
@@ -197,9 +193,7 @@ def transact_v2(request: HttpRequest, data: ScanTransactIn):
 
     side_effects: dict = {"enqueued": False, "skipped": []}
     try:
-        side_effects = post_redemption_side_effects(
-            result, tenant=tenant, qr_code=data.qr_code
-        )
+        side_effects = post_redemption_side_effects(result, tenant=tenant, qr_code=data.qr_code)
     except Exception as exc:
         logger.warning(
             "Post-redemption side effects failed (transaction kept): %s",

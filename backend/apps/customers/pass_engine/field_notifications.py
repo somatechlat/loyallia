@@ -103,9 +103,8 @@ def compute_changed_field_ids(
     current_values = snapshot_field_values(card, customer_pass)
 
     if previous_values is None:
-        previous_values = getattr(
-            customer_pass, "_notification_field_snapshot", None
-        ) or {}
+        snapshot = getattr(customer_pass, "_notification_field_snapshot", None)
+        previous_values = snapshot if isinstance(snapshot, dict) else {}
 
     changed: dict[str, tuple[str, str]] = {}
     for field_id, new_value in current_values.items():
@@ -126,9 +125,7 @@ def _substitute_value(template: str, new_value: str) -> str:
     return result
 
 
-def emit_field_change_notifications(
-    pass_obj, changed_field_ids: list[str], previous_values: dict[str, str]
-) -> dict:
+def emit_field_change_notifications(pass_obj, changed_field_ids: list[str], previous_values: dict[str, str]) -> dict:
     """Emit Google addMessage pushes for fields that changed value.
 
     For each changed field id, when `googleMessage.enabled` is true and
@@ -154,9 +151,7 @@ def emit_field_change_notifications(
     context = _build_v2_template_context(card, pass_obj)
     wallet_studio = _get_wallet_studio(card)
     fields_by_id = {
-        str(f.get("id")): f
-        for f in (wallet_studio.get("fields") or [])
-        if isinstance(f, dict) and f.get("id")
+        str(f.get("id")): f for f in (wallet_studio.get("fields") or []) if isinstance(f, dict) and f.get("id")
     }
 
     emitted = 0
@@ -201,9 +196,7 @@ def emit_field_change_notifications(
         header = _substitute_value(google_cfg.get("header", ""), new_value)
         body = _substitute_value(google_cfg.get("body", ""), new_value)
         if not header and not body:
-            header = _substitute_value(
-                _default_value_changed_header(), new_value
-            )
+            header = _substitute_value(_default_value_changed_header(), new_value)
             body = _substitute_value(_default_value_changed_body(), new_value)
 
         outcome = notify_event(

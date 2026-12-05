@@ -183,11 +183,7 @@ def is_manager_or_owner(request: HttpRequest) -> bool:
     that tenant.
     """
     user = _role_user(as_tenant_request(request))
-    return bool(
-        user
-        and user.role
-        in (UserRole.OWNER.value, UserRole.MANAGER.value, UserRole.SUPER_ADMIN.value)
-    )
+    return bool(user and user.role in (UserRole.OWNER.value, UserRole.MANAGER.value, UserRole.SUPER_ADMIN.value))
 
 
 def is_staff_or_above(request: HttpRequest) -> bool:

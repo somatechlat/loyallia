@@ -59,9 +59,7 @@ def _resolve_template_extra(result: RedemptionResult) -> dict[str, str]:
     `{total}` is the running count after this operation (e.g. total referrals).
     """
     new_balance = result.new_balance if result.new_balance is not None else ""
-    remaining = (
-        "" if result.remaining_uses is None else str(result.remaining_uses)
-    )
+    remaining = "" if result.remaining_uses is None else str(result.remaining_uses)
     reward = result.reward_description or ""
     spent = result.spent_amount if result.spent_amount is not None else ""
     total = result.total_count if result.total_count is not None else ""
@@ -149,18 +147,14 @@ def post_redemption_side_effects(
             "skipped": [{"reason": SKIP_MEMBERSHIP_INVALID}],
         }
 
-    pass_obj = _lookup_customer_pass(
-        tenant=tenant, qr_code=qr_code, customer_pass_id=customer_pass_id
-    )
+    pass_obj = _lookup_customer_pass(tenant=tenant, qr_code=qr_code, customer_pass_id=customer_pass_id)
     if pass_obj is None and result.transaction_id:
         # Tenant-filtered re-fetch of the transaction's pass (SEC: no
         # cross-tenant leak via a bare transaction id).
         from apps.transactions.models import Transaction
 
         txn = (
-            Transaction.objects.filter(
-                id=result.transaction_id, tenant=tenant
-            )
+            Transaction.objects.filter(id=result.transaction_id, tenant=tenant)
             .select_related("customer_pass__customer", "customer_pass__card")
             .first()
         )
@@ -173,11 +167,7 @@ def post_redemption_side_effects(
             "skipped": [{"reason": SKIP_PASS_NOT_FOUND}],
         }
 
-    if (
-        not result.pass_updated
-        and not result.reward_earned
-        and not (field_keys or result.field_keys)
-    ):
+    if not result.pass_updated and not result.reward_earned and not (field_keys or result.field_keys):
         # Read-only paths with no visible change still get the Google
         # validation copy when the strategy reported field_keys (e.g.
         # membership last_message), otherwise nothing to refresh.

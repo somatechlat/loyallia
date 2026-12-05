@@ -532,9 +532,7 @@ class AIAssistantFeatureGatingTest(TestCase):
         try:
             resp = self._post_chat({"message": "Hola"})
             self.assertEqual(resp.status_code, 503)
-            self.assertIn(
-                "en este momento", resp.json().get("error", "").lower()
-            )
+            self.assertIn("en este momento", resp.json().get("error", "").lower())
         finally:
             cache.clear()
 

@@ -25,12 +25,8 @@ def test_tenant_save_generates_slug_when_blank():
 
 @pytest.mark.django_db
 def test_tenant_slug_unique_across_same_name():
-    a = Tenant.objects.create(
-        name="Same Name", email="slug-b@test.com", phone="1234567890"
-    )
-    b = Tenant.objects.create(
-        name="Same Name", email="slug-c@test.com", phone="1234567890"
-    )
+    a = Tenant.objects.create(name="Same Name", email="slug-b@test.com", phone="1234567890")
+    b = Tenant.objects.create(name="Same Name", email="slug-c@test.com", phone="1234567890")
     assert a.slug
     assert b.slug
     assert a.slug != b.slug
