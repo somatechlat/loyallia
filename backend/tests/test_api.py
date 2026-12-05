@@ -454,6 +454,69 @@ class CardsAPITest(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
 
+    def test_create_card_with_internal_name(self):
+        resp = self.client.post(
+            "/api/v1/cards/",
+            data=json.dumps(
+                {
+                    "name": "New Card",
+                    "internal_name": "  Campaña Navidad Quito  ",
+                    "card_type": "stamp",
+                    "description": "Test card",
+                    "metadata": {"stamps_required": 10, "reward_description": "Free item"},
+                }
+            ),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertIn(resp.status_code, [200, 201])
+        self.assertEqual(resp.json()["internal_name"], "Campaña Navidad Quito")
+
+    def test_internal_name_defaults_to_empty(self):
+        resp = self.client.post(
+            "/api/v1/cards/",
+            data=json.dumps(
+                {
+                    "name": "Plain Card",
+                    "card_type": "stamp",
+                    "description": "Test card",
+                    "metadata": {"stamps_required": 10, "reward_description": "Free item"},
+                }
+            ),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertIn(resp.status_code, [200, 201])
+        self.assertEqual(resp.json()["internal_name"], "")
+
+    def test_update_internal_name(self):
+        card = make_card(self.tenant)
+        resp = self.client.patch(
+            f"/api/v1/programs/{card.id}/",
+            data=json.dumps({"internal_name": "Solo interno"}),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["internal_name"], "Solo interno")
+
+    def test_internal_name_rejects_over_100_chars(self):
+        resp = self.client.post(
+            "/api/v1/cards/",
+            data=json.dumps(
+                {
+                    "name": "New Card",
+                    "internal_name": "x" * 101,
+                    "card_type": "stamp",
+                    "description": "Test card",
+                    "metadata": {"stamps_required": 10, "reward_description": "Free item"},
+                }
+            ),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertIn(resp.status_code, [400, 422])
+
 
 # Transactions API Tests
 

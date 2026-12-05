@@ -44,7 +44,7 @@ describe('registerSchema', () => {
     first_name: 'Juan',
     last_name: 'Pérez',
     email: 'juan@example.com',
-    password: 'password123',
+    password: 'password1234',
     phone_number: '+593999999999',
   };
 
@@ -62,6 +62,14 @@ describe('registerSchema', () => {
 
   it('rejects short password', () => {
     expect(registerSchema.safeParse({ ...valid, password: 'short' }).success).toBe(false);
+  });
+
+  it('rejects an 11-character password (policy minimum is 12)', () => {
+    expect(registerSchema.safeParse({ ...valid, password: 'password123' }).success).toBe(false);
+  });
+
+  it('accepts a 12-character password (policy minimum)', () => {
+    expect(registerSchema.safeParse({ ...valid, password: 'password1234' }).success).toBe(true);
   });
 
   it('rejects password over 128 chars', () => {
@@ -154,16 +162,16 @@ describe('passwordChangeSchema', () => {
   it('accepts matching passwords', () => {
     expect(passwordChangeSchema.safeParse({
       current_password: 'oldpass123',
-      new_password: 'newpass123',
-      confirm_password: 'newpass123',
+      new_password: 'newpassword123',
+      confirm_password: 'newpassword123',
     }).success).toBe(true);
   });
 
   it('rejects mismatched passwords', () => {
     const result = passwordChangeSchema.safeParse({
       current_password: 'oldpass123',
-      new_password: 'newpass123',
-      confirm_password: 'different123',
+      new_password: 'newpassword123',
+      confirm_password: 'different1234',
     });
     expect(result.success).toBe(false);
   });
@@ -355,5 +363,23 @@ describe('programWizardStep2Schema', () => {
 
   it('accepts empty locations array', () => {
     expect(programWizardStep2Schema.safeParse({ ...valid, locations: [] }).success).toBe(true);
+  });
+
+  it('internal_name is optional and defaults to empty', () => {
+    const result = programWizardStep2Schema.parse(valid);
+    expect(result.internal_name).toBe('');
+    expect(programWizardStep2Schema.safeParse({ ...valid, internal_name: 'Solo interno' }).success).toBe(true);
+  });
+
+  it('rejects internal_name over 100 characters', () => {
+    expect(programWizardStep2Schema.safeParse({
+      ...valid, internal_name: 'x'.repeat(101),
+    }).success).toBe(false);
+  });
+
+  it('accepts internal_name of exactly 100 characters', () => {
+    expect(programWizardStep2Schema.safeParse({
+      ...valid, internal_name: 'x'.repeat(100),
+    }).success).toBe(true);
   });
 });

@@ -81,9 +81,10 @@ function PlatformToggle({
 }
 
 
-/** Wizard form state (step 2: name, description, locations). */
+/** Wizard form state (step 2: name, internal name, description, locations). */
 interface ProgramFormState {
   name: string;
+  internal_name: string;
   card_type: string;
   description: string;
   background_color: string;
@@ -112,6 +113,7 @@ export default function NewProgramPage() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState<ProgramFormState>({
     name: '',
+    internal_name: '',
     card_type: '',
     description: '',
     background_color: '#1a1a2e',
@@ -530,6 +532,25 @@ export default function NewProgramPage() {
                   {validationErrors.name && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{validationErrors.name}</p>}
                 </div>
                 <div>
+                  <label className="label" htmlFor="program-internal-name">{t('programs.new.step2.internalNameLabel')}</label>
+                  <input
+                    id="program-internal-name"
+                    type="text"
+                    maxLength={100}
+                    className={`input ${validationErrors.internal_name ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : ''}`}
+                    placeholder={t('programs.new.step2.internalNamePlaceholder')}
+                    value={form.internal_name}
+                    onChange={e => {
+                      setValidationErrors(prev => { const n = { ...prev }; delete n.internal_name; return n; });
+                      setForm(f => ({ ...f, internal_name: e.target.value }));
+                    }}
+                    aria-invalid={!!validationErrors.internal_name}
+                    aria-describedby="program-internal-name-hint"
+                  />
+                  <p id="program-internal-name-hint" className="text-[10px] text-surface-400 mt-1">{t('programs.new.step2.internalNameHint')}</p>
+                  {validationErrors.internal_name && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{validationErrors.internal_name}</p>}
+                </div>
+                <div className="md:col-span-2">
                   <label className="label" htmlFor="program-desc">{t('programs.new.step2.descLabel')}</label>
                   <input
                     id="program-desc"

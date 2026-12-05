@@ -66,6 +66,13 @@ class Card(TimestampedModel):
         verbose_name="Descripción",
         help_text="Description of this record.",
     )
+    internal_name = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Nombre interno",
+        help_text="Merchant-only program name. Never shown to customers.",
+    )
 
     # Branding
     logo_url = models.URLField(
