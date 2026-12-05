@@ -320,7 +320,6 @@ class SubscriptionPlan(TimestampedModel):
             "exports_month": self.max_exports_month,
             "wallet_templates": self.max_wallet_templates,
             "wallet_pass_updates_month": self.max_wallet_pass_updates_month,
-            "wallet_ai_designs_month": self.max_ai_queries_month,  # Shares AI query budget
         }
 
 

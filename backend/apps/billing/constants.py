@@ -24,7 +24,6 @@ TRIAL_LIMITS = {
     "exports_month": 10,
     "wallet_templates": 5,
     "wallet_pass_updates_month": 50,
-    "wallet_ai_designs_month": 20,
 }
 
 
