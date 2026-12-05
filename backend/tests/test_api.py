@@ -10,6 +10,7 @@ from django.test import TestCase
 from django.test.client import Client
 
 from apps.authentication.models import User, UserRole
+from apps.cards.models import Card
 from apps.customers.models import Customer
 from tests.factories import (
     make_card,
@@ -516,6 +517,27 @@ class CardsAPITest(TestCase):
             HTTP_AUTHORIZATION=self.header,
         )
         self.assertIn(resp.status_code, [400, 422])
+
+    def test_create_card_is_draft_by_default(self):
+        """Create must always land unpublished so 'save as draft' is reliable."""
+        resp = self.client.post(
+            "/api/v1/cards/",
+            data=json.dumps(
+                {
+                    "name": "Draft Card",
+                    "card_type": "stamp",
+                    "description": "Test card",
+                    "metadata": {"stamps_required": 10, "reward_description": "Free item"},
+                }
+            ),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self.header,
+        )
+        self.assertIn(resp.status_code, [200, 201])
+        body = resp.json()
+        self.assertFalse(body["is_published"])
+        card = Card.objects.get(id=body["id"])
+        self.assertFalse(card.is_published)
 
 
 # Transactions API Tests

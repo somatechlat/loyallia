@@ -14,6 +14,7 @@ import {
   campaignStep2Schema,
   programWizardStep0Schema,
   programWizardStep2Schema,
+  programDraftSaveSchema,
 } from '@/lib/validations';
 
 describe('loginSchema', () => {
@@ -381,5 +382,27 @@ describe('programWizardStep2Schema', () => {
     expect(programWizardStep2Schema.safeParse({
       ...valid, internal_name: 'x'.repeat(100),
     }).success).toBe(true);
+  });
+});
+
+describe('programDraftSaveSchema', () => {
+  it('accepts a card type and a two-character name', () => {
+    expect(programDraftSaveSchema.safeParse({ card_type: 'coupon', name: 'AB' }).success).toBe(true);
+  });
+
+  it('rejects a missing card type', () => {
+    expect(programDraftSaveSchema.safeParse({ card_type: '', name: 'Cupón' }).success).toBe(false);
+  });
+
+  it('rejects an empty name', () => {
+    expect(programDraftSaveSchema.safeParse({ card_type: 'coupon', name: '' }).success).toBe(false);
+  });
+
+  it('rejects a one-character name (backend minimum is two)', () => {
+    expect(programDraftSaveSchema.safeParse({ card_type: 'coupon', name: 'X' }).success).toBe(false);
+  });
+
+  it('rejects a name over 200 characters', () => {
+    expect(programDraftSaveSchema.safeParse({ card_type: 'coupon', name: 'x'.repeat(201) }).success).toBe(false);
   });
 });
