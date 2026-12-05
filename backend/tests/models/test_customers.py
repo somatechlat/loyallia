@@ -314,6 +314,103 @@ class CashbackRewardsConfigTest(TestCase):
         card.validate_cashback_config()  # Should not raise
 
 
+class CouponLinkedCardConfigTest(TestCase):
+    """CPN-03/04: a coupon may declare the card it converts into when redeemed.
+
+    The target must be an existing card of the same business and never the
+    coupon itself. ``linked_card_name`` / ``linked_card_type`` are the display
+    snapshot used by the "Type — Name" convention.
+    """
+
+    @staticmethod
+    def _coupon_card(tenant, extra):
+        metadata = {"discount_type": "percentage", "discount_value": 10, "usage_limit_per_customer": 1}
+        metadata.update(extra)
+        return make_card(tenant, card_type=CardType.COUPON, metadata=metadata)
+
+    @staticmethod
+    def _link(target):
+        return {
+            "linked_card_id": str(target.pk),
+            "linked_card_name": target.name,
+            "linked_card_type": target.card_type,
+        }
+
+    def test_coupon_without_linked_card_is_valid(self):
+        t = make_tenant()
+        card = self._coupon_card(t, {})
+        card.validate_coupon_config()  # Should not raise
+
+    def test_valid_linked_card_passes(self):
+        t = make_tenant()
+        target = make_card(t, card_type=CardType.VIP_MEMBERSHIP)
+        card = self._coupon_card(t, self._link(target))
+        card.validate_coupon_config()  # Should not raise
+
+    def test_orphan_display_keys_are_rejected(self):
+        t = make_tenant()
+        card = self._coupon_card(t, {"linked_card_name": "Cliente VIP", "linked_card_type": "vip_membership"})
+        with self.assertRaises(ValueError):
+            card.validate_coupon_config()
+
+    def test_linked_card_id_must_be_a_uuid(self):
+        t = make_tenant()
+        card = self._coupon_card(
+            t, {"linked_card_id": "not-a-uuid", "linked_card_name": "X", "linked_card_type": "vip_membership"}
+        )
+        with self.assertRaises(ValueError):
+            card.validate_coupon_config()
+
+    def test_linked_card_name_rules(self):
+        t = make_tenant()
+        target = make_card(t, card_type=CardType.VIP_MEMBERSHIP)
+        for bad_name in ("", "   ", 42, "x" * 101):
+            card = self._coupon_card(t, {**self._link(target), "linked_card_name": bad_name})
+            with self.assertRaises(ValueError):
+                card.validate_coupon_config()
+
+    def test_linked_card_type_must_be_a_card_type(self):
+        t = make_tenant()
+        target = make_card(t, card_type=CardType.VIP_MEMBERSHIP)
+        card = self._coupon_card(t, {**self._link(target), "linked_card_type": "credit_card"})
+        with self.assertRaises(ValueError):
+            card.validate_coupon_config()
+
+    def test_target_must_exist_in_the_same_tenant(self):
+        t = make_tenant()
+        other = make_tenant()
+        foreign_target = make_card(other, card_type=CardType.VIP_MEMBERSHIP)
+        card = self._coupon_card(t, self._link(foreign_target))
+        with self.assertRaises(ValueError):
+            card.validate_coupon_config()
+
+    def test_missing_target_is_rejected(self):
+        t = make_tenant()
+        card = self._coupon_card(
+            t,
+            {
+                "linked_card_id": "00000000-0000-0000-0000-000000000001",
+                "linked_card_name": "X",
+                "linked_card_type": "vip_membership",
+            },
+        )
+        with self.assertRaises(ValueError):
+            card.validate_coupon_config()
+
+    def test_cannot_link_to_itself(self):
+        t = make_tenant()
+        card = self._coupon_card(t, {})
+        card.metadata.update(self._link(card))
+        with self.assertRaises(ValueError):
+            card.validate_coupon_config()
+
+    def test_save_enforces_linked_card_config(self):
+        t = make_tenant()
+        card = self._coupon_card(t, {"linked_card_id": "not-a-uuid"})
+        with self.assertRaises(ValueError):
+            card.save()
+
+
 # Customer Model Tests
 
 

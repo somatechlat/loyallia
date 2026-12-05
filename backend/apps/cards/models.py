@@ -304,6 +304,44 @@ class Card(TimestampedModel):
         if coupon_start and coupon_end and str(coupon_end) <= str(coupon_start):
             raise ValueError("coupon_end_date must be after coupon_start_date")
 
+        self.validate_linked_card_config()
+
+    def validate_linked_card_config(self) -> None:
+        """Validate CPN-03/04: the card this coupon converts into when redeemed.
+
+        The merchant picks an existing card of the business (``linked_card_id``)
+        and the UI snapshots its name and type for the "Type — Name" display
+        convention, so every review surface renders the same label without a
+        join. All three keys are written together or not at all.
+        """
+        import uuid
+
+        linked_id = self.get_metadata_field("linked_card_id")
+        linked_name = self.get_metadata_field("linked_card_name")
+        linked_type = self.get_metadata_field("linked_card_type")
+
+        if linked_id is None and linked_name is None and linked_type is None:
+            return
+
+        if not isinstance(linked_id, str) or not linked_id:
+            raise ValueError("linked_card_id is required when a linked card is configured")
+        try:
+            target_pk = uuid.UUID(linked_id)
+        except (ValueError, TypeError, AttributeError):
+            raise ValueError("linked_card_id must be a UUID") from None
+
+        if not isinstance(linked_name, str) or not linked_name.strip() or len(linked_name.strip()) > 100:
+            raise ValueError("linked_card_name must be 1-100 characters")
+
+        if linked_type not in CardType.values:
+            raise ValueError("linked_card_type must be a valid card type")
+
+        target = type(self).objects.filter(tenant_id=self.tenant_id, id=target_pk).first()
+        if target is None:
+            raise ValueError("linked_card_id must reference an existing card of this business")
+        if self.pk and target.pk == self.pk:
+            raise ValueError("a card cannot be linked to itself")
+
     def validate_discount_config(self) -> None:
         """Validate discount card configuration."""
         tiers = self.get_metadata_field("tiers", [])

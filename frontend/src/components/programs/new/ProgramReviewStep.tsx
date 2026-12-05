@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { CardTypeIcon, BARCODE_TYPE_LABEL_KEYS, CARD_TYPE_LABEL_KEYS } from '@/components/programs/constants';
 import { formatCardDisplayName } from '@/lib/card-display-name';
+import { isLinkedCardMetaKey, linkedCardDisplayName, parseLinkedCard } from '@/lib/linked-card';
 import WalletCardPreview from '@/components/programs/WalletCardPreview';
 import { APPLE_FIELD_GROUPS } from '@/components/programs/constants';
 import type { WalletPassStudioState } from '@/components/wallet/types/unified-state';
@@ -179,6 +180,14 @@ export default function ProgramReviewStep({
   const barcodeLabel = t(BARCODE_TYPE_LABEL_KEYS[form.barcode_type]?.labelKey ?? 'programs.barcodeTypes.qrCode');
   const typeLabel = t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? 'stamp']?.labelKey ?? '');
 
+  // CPN-03/04: the coupon's linked card renders as one "Type — Name" row; the
+  // raw block keys are filtered out of the generic metadata list below.
+  const linkedCard = parseLinkedCard(meta);
+  const linkedCardLabel = linkedCard
+    ? linkedCardDisplayName(linkedCard, t(CARD_TYPE_LABEL_KEYS[linkedCard.cardType]?.labelKey ?? ''))
+    : '';
+  const metaEntries = Object.entries(meta).filter(([key]) => !isLinkedCardMetaKey(key));
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
       <div className="card p-6 space-y-5">
@@ -219,7 +228,13 @@ export default function ProgramReviewStep({
               <span className="text-sm font-medium text-right max-w-[60%]">{form.description}</span>
             </div>
           )}
-          {Object.entries(meta).map(([key, value]) => {
+          {linkedCard && (
+            <div className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
+              <span className="text-sm text-surface-500">{t('programs.metaLabels.linkedCard')}</span>
+              <span className="text-sm font-semibold" data-testid="review-linked-card">{linkedCardLabel}</span>
+            </div>
+          )}
+          {metaEntries.map(([key, value]) => {
             const valueLabelKey = META_VALUE_LABEL_KEYS[key]?.[String(value)];
             return (
               <div key={key} className="flex justify-between py-2 border-b border-surface-100 dark:border-surface-700">
