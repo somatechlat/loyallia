@@ -163,6 +163,7 @@ def _build_v2_template_context(card, customer_pass) -> dict:
         "pass": {
             "expiration_date": pass_data.get("expiry_date") or metadata.get("coupon_end_date") or "",
             "current_date": current_date,
+            "enrolled_date": enrolled_date,
             "barcode_data": customer_pass.qr_code or "",
             "qr_code": customer_pass.qr_code or "",
             "last_message": str(pass_data.get("last_message", "") or ""),
@@ -279,6 +280,14 @@ def _build_v2_apple_fields(card, customer_pass) -> dict | None:
         return None
 
     context = _build_v2_template_context(card, customer_pass)
+    # INF-02 parity: the card-info runtime keys ({terms}, {expiry},
+    # {next_reward}, {points_to_next_reward}, {reward_level_descriptions},
+    # {issuer_info}, ...) resolve on Apple back fields exactly as Google's
+    # `_replacer` resolves them — without this merge the raw {key} placeholder
+    # would leak onto the issued pass.
+    from .builders.card_info import _build_card_info_values
+
+    context.update(_build_card_info_values(card, customer_pass, customer_pass.customer, card.tenant))
 
     groups = {
         "headerFields": [],

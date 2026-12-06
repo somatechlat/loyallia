@@ -394,3 +394,136 @@ def test_card_info_value_keys_match_constant(db):
     values = _build_card_info_values(card, customer_pass, customer, tenant)
 
     assert set(values.keys()) == set(CARD_INFO_VALUE_KEYS)
+
+
+def test_card_info_new_values_resolve(db):
+    """INF-02 additions (client B.7.4/§11): points-to-next reward, level
+    descriptions, and the issuer block with the configured support contact."""
+    from apps.customers.pass_engine.builders.card_info import _build_card_info_values
+    from apps.tenants.models import PlatformSetting
+    from common.messages import get_message
+
+    tenant, _user, _sub, card, customer, customer_pass = _full_stack_with_studio(
+        {"enabled": True, "showLastUpdateTime": True}
+    )
+    studio = card.metadata["wallet_studio"]
+    studio["cardTypeConfig"] = {
+        "stampsRequired": 10,
+        "rewardDescription": "Café gratis",
+        "tiers": [
+            {"tierName": "Oro", "discountPercentage": 10, "threshold": 100},
+            {"tierName": "Plata", "discountPercentage": 5, "threshold": 50},
+        ],
+    }
+    card.metadata = {"wallet_studio": studio}
+    card.save(update_fields=["metadata"])
+    customer_pass.stamp_count = 3
+    customer_pass.save(update_fields=["stamp_count"])
+    PlatformSetting.set("WALLET_SUPPORT_EMAIL", "soporte@loyallia.com")
+
+    values = _build_card_info_values(card, customer_pass, customer, tenant)
+
+    # Stamp cards: points still missing for the configured reward.
+    assert values["points_to_next_reward"] == "7"
+    assert values["next_reward"] == "Café gratis"
+    assert values["reward_level_descriptions"] == "Oro 10% (100); Plata 5% (50)"
+    assert values["issuer_info"] == f"{get_message('WALLET_POWERED_BY')} · soporte@loyallia.com"
+
+
+def test_card_info_expiry_unlimited_and_dated(db):
+    """Open-ended cards render "Ilimitado"/"Unlimited"; a configured date wins."""
+    from apps.customers.pass_engine.builders.card_info import _build_card_info_values
+    from common.messages import get_message
+
+    tenant, _user, _sub, card, customer, customer_pass = _full_stack_with_studio(
+        {"enabled": True, "showLastUpdateTime": True}
+    )
+
+    values = _build_card_info_values(card, customer_pass, customer, tenant)
+    assert values["expiry"] == get_message("WALLET_UNLIMITED")
+    assert values["expiration_date"] == get_message("WALLET_UNLIMITED")
+
+    customer_pass.pass_data = {**(customer_pass.pass_data or {}), "expiry_date": "2027-01-01"}
+    customer_pass.save(update_fields=["pass_data"])
+    values = _build_card_info_values(card, customer_pass, customer, tenant)
+    assert values["expiry"] == "2027-01-01"
+    assert values["expiration_date"] == "2027-01-01"
+
+
+def test_apple_back_fields_resolve_card_info_keys(db):
+    """Apple parity (INF-02): {card-info} keys resolve in the Apple back-field
+    context exactly as Google resolves them — a raw {key} must never leak."""
+    from apps.customers.pass_engine.apple_v2_builders import _build_v2_apple_fields
+
+    back_fields = [
+        {"id": "card-info-next_reward", "label": "Siguiente recompensa", "value": "{next_reward}", "order": 0},
+        {
+            "id": "card-info-points_to_next_reward",
+            "label": "Puntos de la próxima recompensa",
+            "value": "{points_to_next_reward}",
+            "order": 1,
+        },
+        {"id": "card-info-issuer_info", "label": "Información del emisor", "value": "{issuer_info}", "order": 2},
+    ]
+    tenant, _user, _sub, card, customer, customer_pass = _full_stack_with_studio(
+        {"enabled": True, "showLastUpdateTime": True}, back_fields=back_fields
+    )
+    studio = card.metadata["wallet_studio"]
+    studio["cardTypeConfig"] = {"stampsRequired": 10, "rewardDescription": "Café gratis"}
+    # The builder requires a non-empty front field list before it emits anything.
+    studio["fields"] = [
+        {
+            "id": "program_name",
+            "label": "Programa",
+            "value": "Info Module Card",
+            "fieldGroup": "primary",
+            "order": 0,
+            "showOnApple": True,
+            "showOnGoogle": True,
+            "isDynamic": False,
+        }
+    ]
+    card.metadata = {"wallet_studio": studio}
+    card.save(update_fields=["metadata"])
+    customer_pass.stamp_count = 3
+    customer_pass.save(update_fields=["stamp_count"])
+
+    apple_fields = _build_v2_apple_fields(card, customer_pass)
+    values = {f["label"]: f["value"] for f in apple_fields["backFields"]}
+
+    assert values["Siguiente recompensa"] == "Café gratis"
+    assert values["Puntos de la próxima recompensa"] == "7"
+    assert "{" not in values["Información del emisor"]
+    assert values["Información del emisor"]
+
+
+def test_pass_enrolled_date_resolves_on_both_builders(db):
+    """{{pass.enrolled_date}} and legacy {enrolled_date} resolve on Apple and
+    Google from customer_pass.enrolled_at."""
+    from django.utils import timezone
+
+    from apps.customers.pass_engine.apple_v2_builders import (
+        _build_v2_template_context,
+    )
+    from apps.customers.pass_engine.apple_v2_builders import (
+        _resolve_v2_dynamic_value as apple_resolve,
+    )
+    from apps.customers.pass_engine.builders.base import (
+        _resolve_v2_dynamic_value as google_resolve,
+    )
+
+    tenant, _user, _sub, card, customer, customer_pass = _full_stack_with_studio(
+        {"enabled": True, "showLastUpdateTime": True}
+    )
+    customer_pass.enrolled_at = timezone.now()
+    customer_pass.save(update_fields=["enrolled_at"])
+    expected = customer_pass.enrolled_at.strftime("%d/%m/%Y")
+
+    ctx = _build_v2_template_context(card, customer_pass)
+    assert apple_resolve("Desde {{pass.enrolled_date}}", ctx) == f"Desde {expected}"
+    assert apple_resolve("Desde {enrolled_date}", ctx) == f"Desde {expected}"
+
+    out = google_resolve("Desde {{pass.enrolled_date}}", card, customer_pass, customer, tenant)
+    assert out == f"Desde {expected}"
+    out = google_resolve("Desde {enrolled_date}", card, customer_pass, customer, tenant)
+    assert out == f"Desde {expected}"

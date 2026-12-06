@@ -26,11 +26,13 @@ CARD_INFO_VALUE_KEYS = frozenset(
         "expiry",
         "expiration_date",
         "next_reward",
+        "points_to_next_reward",
         "points_balance",
         "loyalty_points",
         "total_visits",
         "visit_count",
         "reward_levels",
+        "reward_level_descriptions",
         "locations",
         "issuer_info",
         "serial_number",
@@ -52,6 +54,81 @@ def _get_v2_google_info_module_config(card) -> dict:
     google_cfg = wallet_studio.get("google") or {}
     info_module = google_cfg.get("infoModule") if isinstance(google_cfg, dict) else None
     return info_module if isinstance(info_module, dict) else {}
+
+
+def _points_to_next_reward(card_type_config: dict, metadata: dict, customer_pass, customer) -> str:
+    """Points still missing for the next reward (client: "puntos de la próxima recompensa").
+
+    Semantics per program shape:
+        - stamp cards: stamps still missing for the configured reward;
+        - levelled programs (``cardTypeConfig.tiers`` or ``cashback_tiers``):
+          remaining amount against the next threshold from the accumulated
+          spend (``customer.total_spent``);
+        - programs without a level ladder: empty string (never a raw token).
+    """
+    stamps_required = card_type_config.get("stampsRequired") or metadata.get("stamps_required")
+    if stamps_required:
+        current = getattr(customer_pass, "stamp_count_val", 0) or 0
+        return str(max(int(stamps_required) - int(current), 0))
+
+    thresholds: list = []
+    for tier in card_type_config.get("tiers") or []:
+        if isinstance(tier, dict):
+            try:
+                thresholds.append(float(tier.get("threshold", 0)))
+            except (TypeError, ValueError):
+                continue
+    for tier in metadata.get("cashback_tiers") or []:
+        if isinstance(tier, dict):
+            try:
+                thresholds.append(float(tier.get("threshold", 0)))
+            except (TypeError, ValueError):
+                continue
+    thresholds.sort()
+    if not thresholds:
+        return ""
+
+    try:
+        spent = float(getattr(customer, "total_spent", 0) or 0)
+    except (TypeError, ValueError):
+        spent = 0.0
+    for threshold in thresholds:
+        if threshold > spent:
+            remaining = threshold - spent
+            return str(int(remaining)) if remaining.is_integer() else f"{remaining:.2f}"
+    return "0"
+
+
+def _reward_level_descriptions(card_type_config: dict, metadata: dict) -> str:
+    """One description per reward level (client: "descripción de cada nivel de recompensa").
+
+    Cashback tiers use the merchant-authored benefits text; discount tiers use
+    name + percentage + threshold. Levels without any description are skipped.
+    """
+    parts = []
+    for tier in metadata.get("cashback_tiers") or []:
+        if not isinstance(tier, dict) or not tier.get("name"):
+            continue
+        benefits = str(tier.get("benefits") or "").strip()
+        parts.append(f"{tier['name']}: {benefits}" if benefits else str(tier["name"]))
+    if not parts:
+        for tier in card_type_config.get("tiers") or []:
+            if not isinstance(tier, dict) or not tier.get("tierName"):
+                continue
+            pieces = [str(tier["tierName"])]
+            if tier.get("discountPercentage") is not None:
+                pieces.append(f"{tier.get('discountPercentage')}%")
+            if tier.get("threshold") is not None:
+                pieces.append(f"({tier.get('threshold')})")
+            parts.append(" ".join(pieces))
+    return "; ".join(parts)
+
+
+def _issuer_info() -> str:
+    """Issuer block: Loyallia branding plus the configured support contact."""
+    contact = PlatformSetting.get("WALLET_SUPPORT_EMAIL", default=getattr(settings, "DEFAULT_FROM_EMAIL", "") or "")
+    branding = get_message("WALLET_POWERED_BY")
+    return f"{branding} · {contact}" if contact else branding
 
 
 def _build_card_info_values(card, customer_pass, customer, tenant) -> dict:
@@ -88,18 +165,24 @@ def _build_card_info_values(card, customer_pass, customer, tenant) -> dict:
     enroll_base = PlatformSetting.get("ENROLL_BASE_URL", default=getattr(settings, "PUBLIC_BASE_URL", "") or "")
     referral_share = f"{str(enroll_base).rstrip('/')}/enroll/{card.id}" if enroll_base else ""
 
+    # A card with no configured end date is open-ended: the client asks for
+    # "validez: ilimitado" instead of an empty value (B.7.4 expiry row).
+    expiry_value = expiration or get_message("WALLET_UNLIMITED")
+
     return {
         "terms": str(back_content.get("termsAndConditions") or ""),
-        "expiry": expiration,
-        "expiration_date": expiration,
+        "expiry": expiry_value,
+        "expiration_date": expiry_value,
         "next_reward": str(card_type_config.get("rewardDescription") or metadata.get("reward_description") or ""),
+        "points_to_next_reward": _points_to_next_reward(card_type_config, metadata, customer_pass, customer),
         "points_balance": str(getattr(customer_pass, "cashback_balance_val", 0)),
         "loyalty_points": str(getattr(customer_pass, "cashback_balance_val", 0)),
         "total_visits": str(getattr(customer, "total_visits", 0) or 0),
         "visit_count": str(getattr(customer, "total_visits", 0) or 0),
         "reward_levels": reward_levels,
+        "reward_level_descriptions": _reward_level_descriptions(card_type_config, metadata),
         "locations": location_names,
-        "issuer_info": get_message("WALLET_POWERED_BY"),
+        "issuer_info": _issuer_info(),
         "serial_number": str(getattr(customer_pass, "id", "") or ""),
         "created_by": get_message("WALLET_INFO_CREATED_BY"),
         "last_updated": last_updated.strftime("%d/%m/%Y") if last_updated else "",

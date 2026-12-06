@@ -4,6 +4,7 @@ Base utilities for Google Wallet pass builders.
 
 import logging
 import re
+from datetime import datetime
 from typing import Any
 
 from django.conf import settings
@@ -188,12 +189,13 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
         {referral_count}, {coupon_redemption_count}, {corporate_discount}
         {discount_tier}, {current_tier}, {membership_tier}
         {qr_code}, {account_id}, {balance}, {points}
-        {bundle_remaining}, {bundle_size}
+        {bundle_remaining}, {bundle_size}, {enrolled_date}
     Card-info runtime keys (INF-02/INF-03, mirrored from the Apple V2 context):
         {terms}, {expiry}, {expiration_date}, {next_reward}
-        {points_balance}, {loyalty_points}, {total_visits}, {visit_count}
-        {reward_levels}, {locations}, {issuer_info}, {serial_number}
-        {created_by}, {last_updated}, {referral_share}
+        {points_to_next_reward}, {points_balance}, {loyalty_points}
+        {total_visits}, {visit_count}, {reward_levels}
+        {reward_level_descriptions}, {locations}, {issuer_info}
+        {serial_number}, {created_by}, {last_updated}, {referral_share}
     """
     if not template or not isinstance(template, str):
         return template or ""
@@ -245,6 +247,11 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
             "qr_code": getattr(customer_pass, "qr_code", "") or "",
             "barcode_data": getattr(customer_pass, "qr_code", "") or "",
             "last_message": str(pass_data.get("last_message", "") or ""),
+            "expiration_date": pass_data.get("expiry_date") or metadata.get("coupon_end_date") or "",
+            "current_date": datetime.now().strftime("%Y-%m-%d"),
+            "enrolled_date": (
+                customer_pass.enrolled_at.strftime("%d/%m/%Y") if getattr(customer_pass, "enrolled_at", None) else ""
+            ),
         },
     }
     template = resolve_template(template, schema_context)
@@ -302,6 +309,9 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
         if key == "coupon_end_date":
             metadata = card.metadata or {}
             return str(metadata.get("coupon_end_date", pass_data.get("expiry_date", "")))
+        if key == "enrolled_date":
+            enrolled_at = getattr(customer_pass, "enrolled_at", None)
+            return enrolled_at.strftime("%d/%m/%Y") if enrolled_at else ""
         if key == "usage_limit":
             metadata = card.metadata or {}
             return str(metadata.get("usage_limit", metadata.get("usage_limit_per_customer", 1)))

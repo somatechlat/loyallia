@@ -294,6 +294,23 @@ TOKENS = {
             "multipass",
         ],
     },
+    "{{pass.enrolled_date}}": {
+        "label": "Enrollment Date",
+        "description": "Date the customer enrolled in the loyalty program",
+        "example": "2026-01-15",
+        "applicableCardTypes": [
+            "stamp",
+            "cashback",
+            "coupon",
+            "affiliate",
+            "discount",
+            "gift_certificate",
+            "vip_membership",
+            "corporate_discount",
+            "referral_pass",
+            "multipass",
+        ],
+    },
     "{{pass.barcode_data}}": {
         "label": "Barcode Data",
         "description": "Raw data encoded in the barcode",
