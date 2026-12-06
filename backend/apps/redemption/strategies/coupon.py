@@ -4,6 +4,10 @@ Loyallia Redemption Engine — Coupon Redemption Strategy
 Implements redemption for coupon cards using the NEW ``coupon_redemption_count``
 field.  Validates against ``card.redemption_rules`` (usage limits, time windows,
 and minimum purchase) and increments the per-customer redemption counter.
+
+CPN-03: when the coupon carries a ``linked_card_id`` config, the linked card
+is issued to the redeeming customer right after the redemption (see
+``_post_record`` and ``apps.customers.services.linked_card_issuance``).
 """
 
 import logging
@@ -160,6 +164,37 @@ class CouponRedeemStrategy(BaseRedemptionStrategy):
     def _resolve_intent(self, context) -> str:
         """Return the resolved intent for coupon redemption."""
         return "redeem"
+
+    def _post_record(self, context, mutation, locked_pass, txn) -> None:
+        """Issue the CPN-03 linked card together with the redemption.
+
+        The issuance commits in the same database transaction as the coupon
+        redemption, and the link is recorded on both sides (the redemption's
+        ``Transaction.transaction_data`` and the issued pass's
+        ``pass_data.issued_from``). A broken linked-card config never breaks
+        the redemption (see ``issue_linked_card_for_redemption``).
+        """
+        super()._post_record(context, mutation, locked_pass, txn)
+
+        from apps.customers.services.linked_card_issuance import issue_linked_card_for_redemption
+
+        issued = issue_linked_card_for_redemption(context.card, locked_pass, txn)
+        if issued is None:
+            return
+
+        mutation.transaction_data = {**(mutation.transaction_data or {}), "linked_card_issued": issued}
+        if txn is not None:
+            txn_data = dict(txn.transaction_data or {})
+            txn_data["linked_card_issued"] = issued
+            txn.transaction_data = txn_data
+            txn.save(update_fields=["transaction_data"])
+
+        # Surface the issuance on the pass ("the card converts") and to the
+        # staff response via the reward description.
+        note = get_message("TRANSACTION_LINKED_CARD_ISSUED", card=issued["card_name"])
+        mutation.reward_description = f"{mutation.reward_description} {note}".strip()
+        mutation.updates["last_message"] = mutation.reward_description
+        locked_pass.update_pass_data({"last_message": mutation.reward_description})
 
     @staticmethod
     def _parse_rule_datetime(value, tz=None):

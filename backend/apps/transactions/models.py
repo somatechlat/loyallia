@@ -283,6 +283,7 @@ class Enrollment(models.Model):
             ("direct_link", "Enlace directo"),
             ("referral", "Referido"),
             ("manual", "Manual"),
+            ("coupon_redemption", "Canjear cupón"),
         ],
         default="qr_scan",
         verbose_name="Método de inscripción",
