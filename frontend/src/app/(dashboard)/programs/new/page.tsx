@@ -473,7 +473,7 @@ export default function NewProgramPage() {
               ))}
             </div>
             {/* Right (lg+) / Below (sm): Preview Panel — always visible */}
-            <div className="flex flex-col items-center justify-start w-full lg:w-[300px] flex-shrink-0 lg:sticky lg:top-8 gap-3" id="preview-panel">
+            <div className="flex flex-col items-center justify-start w-full lg:w-[300px] flex-shrink-0 lg:sticky lg:top-8 lg:self-start gap-3" id="preview-panel">
               {/* Platform toggle (wizard preview) */}
               <PlatformToggle value={walletProvider} onChange={setWalletProvider} idPrefix="wizard-preview" />
               {/* Card preview — always visible */}
