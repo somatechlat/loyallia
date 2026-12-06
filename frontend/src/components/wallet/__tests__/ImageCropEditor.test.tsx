@@ -99,4 +99,34 @@ describe('ImageCropEditor', () => {
       flipV: false,
     });
   });
+
+  it('shows the per-slot dimension guide on the overlay when provided (CROP-02)', () => {
+    renderEditor({ dimensionGuide: '1024 × 1024 px · PNG · máx. 2 MB' });
+    expect(screen.getByTestId('crop-dimension-guide').textContent).toContain('1024 × 1024 px');
+  });
+
+  it('omits the dimension guide when no slot requirements are given', () => {
+    renderEditor();
+    expect(screen.queryByTestId('crop-dimension-guide')).toBeNull();
+  });
+
+  it('pans the crop by dragging with the mouse', () => {
+    const { onChange } = renderEditor();
+    fireEvent.mouseDown(screen.getByTestId('crop-preview'), { clientX: 100, clientY: 50 });
+    fireEvent.mouseMove(window, { clientX: 130, clientY: 60 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+    fireEvent.mouseUp(window);
+    fireEvent.mouseMove(window, { clientX: 200, clientY: 60 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+  });
+
+  it('pans the crop by dragging with touch (mobile, CROP-01)', () => {
+    const { onChange } = renderEditor();
+    fireEvent.touchStart(screen.getByTestId('crop-preview'), { touches: [{ clientX: 100, clientY: 50 }] });
+    fireEvent.touchMove(window, { touches: [{ clientX: 130, clientY: 60 }] });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+    fireEvent.touchEnd(window);
+    fireEvent.touchMove(window, { touches: [{ clientX: 200, clientY: 60 }] });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+  });
 });

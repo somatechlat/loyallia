@@ -38,6 +38,11 @@ export interface ImageCropEditorProps {
   aspectRatio?: string;
   onChange?: (state: CropState) => void;
   initialState?: Partial<CropState>;
+  /**
+   * Per-slot dimension requirements (CROP-02 / B.7.2): exact px size, max file
+   * weight and format shown on the crop overlay, e.g. "1024 × 1024 px · PNG · máx. 2 MB".
+   */
+  dimensionGuide?: string;
 }
 
 function ZoomInIcon() {
@@ -94,7 +99,7 @@ function ResetIcon() {
   );
 }
 
-export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initialState }: ImageCropEditorProps) {
+export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initialState, dimensionGuide }: ImageCropEditorProps) {
   const { t } = useI18n();
   const [crop, setCrop] = useState<CropState>({ ...DEFAULT_CROP, ...initialState });
   const containerRef = useRef<HTMLDivElement>(null);
@@ -129,23 +134,50 @@ export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initial
     onChange?.(DEFAULT_CROP);
   }, [onChange]);
 
-  // Drag to pan
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+  // Drag to pan — mouse and touch (CROP-01 mobile support) share one origin.
+  const beginDrag = useCallback((x: number, y: number) => {
     setIsDragging(true);
-    dragStartRef.current = { x: e.clientX, y: e.clientY, offsetX: crop.offsetX, offsetY: crop.offsetY };
+    dragStartRef.current = { x, y, offsetX: crop.offsetX, offsetY: crop.offsetY };
   }, [crop.offsetX, crop.offsetY]);
+
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    beginDrag(e.clientX, e.clientY);
+  }, [beginDrag]);
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    beginDrag(touch.clientX, touch.clientY);
+  }, [beginDrag]);
 
   useEffect(() => {
     if (!isDragging) return;
-    const handleMouseMove = (e: MouseEvent) => {
-      const dx = e.clientX - dragStartRef.current.x;
-      const dy = e.clientY - dragStartRef.current.y;
+    const panTo = (x: number, y: number) => {
+      const dx = x - dragStartRef.current.x;
+      const dy = y - dragStartRef.current.y;
       updateCrop({ offsetX: dragStartRef.current.offsetX + dx, offsetY: dragStartRef.current.offsetY + dy });
     };
-    const handleMouseUp = () => setIsDragging(false);
+    const handleMouseMove = (e: MouseEvent) => panTo(e.clientX, e.clientY);
+    const handleTouchMove = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!touch) return;
+      // Keep the page from scrolling while the crop is being dragged.
+      e.preventDefault();
+      panTo(touch.clientX, touch.clientY);
+    };
+    const handleDragEnd = () => setIsDragging(false);
     window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => { window.removeEventListener('mousemove', handleMouseMove); window.removeEventListener('mouseup', handleMouseUp); };
+    window.addEventListener('mouseup', handleDragEnd);
+    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+    window.addEventListener('touchend', handleDragEnd);
+    window.addEventListener('touchcancel', handleDragEnd);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleDragEnd);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleDragEnd);
+      window.removeEventListener('touchcancel', handleDragEnd);
+    };
   }, [isDragging, updateCrop]);
 
   const transform = `translate(${crop.offsetX}px, ${crop.offsetY}px) scale(${crop.zoom * (crop.flipH ? -1 : 1)}, ${crop.zoom * (crop.flipV ? -1 : 1)}) rotate(${crop.rotate}deg)`;
@@ -158,8 +190,9 @@ export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initial
       <div
         ref={containerRef}
         className="relative overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 cursor-grab active:cursor-grabbing"
-        style={{ aspectRatio }}
+        style={{ aspectRatio, touchAction: 'none' }}
         onMouseDown={handleMouseDown}
+        onTouchStart={handleTouchStart}
         data-testid="crop-preview"
       >
         <img
@@ -171,6 +204,15 @@ export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initial
         />
         {/* Crop guide overlay */}
         <div className="absolute inset-2 border-2 border-dashed border-white/30 rounded pointer-events-none" />
+        {/* Per-slot dimension requirements (CROP-02) */}
+        {dimensionGuide && (
+          <p
+            className="absolute inset-x-0 bottom-0 px-2 py-1 text-[9px] font-mono text-white/90 bg-black/45 text-center pointer-events-none"
+            data-testid="crop-dimension-guide"
+          >
+            {dimensionGuide}
+          </p>
+        )}
       </div>
 
       {/* Controls */}

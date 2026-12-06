@@ -155,6 +155,7 @@ function StampIconField({
           aspectRatio="1"
           initialState={crop}
           onChange={(next) => onCropChange(next)}
+          dimensionGuide={t('wallet.studio.stamp.customIconGuide')}
         />
       )}
       <input
