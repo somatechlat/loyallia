@@ -32,7 +32,7 @@ import { AIChatModal } from './AIChatModal';
 import { MobileBottomSheet } from './MobileBottomSheet';
 import { ErrorBoundary } from './ErrorBoundary';
 
-import type { WalletPassStudioState, CardTypeConfig, PlatformView } from '@/components/wallet/types/unified-state';
+import type { WalletPassStudioState, CardTypeConfig, PlatformView, WalletImages, ImageAsset } from '@/components/wallet/types/unified-state';
 import type { WalletTemplate } from '@/components/wallet/types/templates';
 import type { AIVariation } from '@/hooks/useAI';
 
@@ -58,6 +58,29 @@ export interface WalletStudioProps {
    * When omitted, Escape deselects the active field.
    */
   escapeFallback?: () => void;
+}
+
+/**
+ * Google slot specs (px) matching the guidance shown in the ImagesTab. Used
+ * for the IMG-04 dimension-mismatch warning when Apple images are copied to
+ * the Google slots on a platform switch.
+ */
+const GOOGLE_SLOT_SPECS: Array<{ slot: keyof WalletImages; width: number; height: number; labelKey: string }> = [
+  { slot: 'heroImage', width: 1032, height: 336, labelKey: 'wallet.studio.images.heroTitle' },
+  { slot: 'wideLogo', width: 1032, height: 150, labelKey: 'wallet.studio.images.wideLogo' },
+];
+
+/**
+ * True when a copied image would visibly crop, distort or upscale in the
+ * target slot: smaller than the slot in either dimension, or an aspect ratio
+ * deviating more than 10% from the slot's. Unknown dimensions never warn.
+ */
+function needsDimensionAdjustment(asset: ImageAsset, spec: { width: number; height: number }): boolean {
+  if (!asset.width || !asset.height) return false;
+  if (asset.width < spec.width || asset.height < spec.height) return true;
+  const sourceRatio = asset.width / asset.height;
+  const targetRatio = spec.width / spec.height;
+  return Math.abs(sourceRatio - targetRatio) / targetRatio > 0.1;
 }
 
 export function WalletStudio({ initialState, programId, onSave, onChange, externalName, externalDescription, escapeFallback }: WalletStudioProps) {
@@ -432,6 +455,15 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
               if (Object.keys(patch).length > 0) {
                 wrappedUpdateImages(patch);
                 toast.success(t('wallet.studio.images.autoTransferred'));
+                // IMG-04: warn about copied images that do not fit their
+                // Google slot (manual upload still overrides anything here).
+                const mismatched = GOOGLE_SLOT_SPECS.filter(({ slot, width, height }) => {
+                  const asset = patch[slot];
+                  return asset !== undefined && needsDimensionAdjustment(asset, { width, height });
+                }).map(({ labelKey }) => t(labelKey));
+                if (mismatched.length > 0) {
+                  toast(t('wallet.studio.images.autoTransferDimensionWarning', { slots: mismatched.join(', ') }), { icon: '⚠️' });
+                }
               }
             }
           }}

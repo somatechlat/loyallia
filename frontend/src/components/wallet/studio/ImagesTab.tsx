@@ -108,7 +108,9 @@ function AlertIcon({ className = 'w-4 h-4' }: { className?: string }) {
 /*  Helpers                                                           */
 /* ------------------------------------------------------------------ */
 
-const DEFAULT_ACCEPT = '.jpg,.jpeg,.png,.webp';
+// B.7.2: only PNG uploads are accepted for wallet images; each slot shows its
+// px dimensions and max file weight alongside (see the *Dimensions hints).
+const DEFAULT_ACCEPT = '.png';
 const DEFAULT_MAX_SIZE_MB = 25;
 const RECOMMENDED_MAX_SIZE_MB = 5;
 
@@ -359,6 +361,11 @@ function UploadZone({ id, label, sublabel, wide, accept = DEFAULT_ACCEPT, maxSiz
               aspectRatio={wide ? '375/123' : '1'}
               onChange={(crop) => onCropChange?.(crop)}
               initialState={cropState}
+              dimensionGuide={
+                sublabel
+                  ? `${sublabel} · ${t('wallet.studio.upload.formatHint', { maxSize: maxSizeMB })}`
+                  : t('wallet.studio.upload.formatHint', { maxSize: maxSizeMB })
+              }
             />
           )}
         </div>
