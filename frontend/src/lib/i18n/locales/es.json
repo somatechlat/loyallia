@@ -169,7 +169,7 @@
   },
   "programs": {
     "title": "Programas de fidelización",
-    "createProgram": "Crear programa",
+    "createProgram": "Crear nueva tarjeta",
     "enrollments": "Inscripciones",
     "backToPrograms": "Volver a Programas",
     "loading": "Cargando tarjeta digital...",
@@ -3083,7 +3083,7 @@
   "programs.new.subtitle": "Configura tu programa paso a paso",
   "programs.new.backToPrograms": "← Volver a programas",
   "programs.new.step0.title": "Selecciona el programa que mejor se adapte a tu negocio",
-  "programs.new.step0.hint": "Elige el programa que deseas crear. Podrás modificar su configuración más adelante.",
+  "programs.new.step0.hint": "Elige el programa que deseas crear. Podrás modificar su configuración más adelante. Pasa el mouse sobre cada tipo para ver una vista previa.",
   "programs.new.step1.title": "Configurar: {type}",
   "programs.new.step1.configTitle": "Reglas de la tarjeta",
   "programs.new.step1.livePreview": "Vista previa",

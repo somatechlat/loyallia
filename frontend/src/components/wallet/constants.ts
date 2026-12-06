@@ -40,8 +40,7 @@ export const CARD_TYPE_METADATA: Record<
 > = {
   stamp: {
     label: 'Tarjeta de Sellos',
-    description:
-      'Programa de sellos: acumula visitas o consumos para obtener una recompensa.',
+    description: 'Acumula visitas o compras y gana recompensa.',
     applePassStyle: 'storeCard',
     googlePassType: 'LoyaltyClass',
     defaultIndustry: 'food',
@@ -52,7 +51,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   cashback: {
     label: 'Cashback',
-    description: 'Devolución de porcentaje en cada compra.',
+    description: 'Acumula puntos o saldo por cada compra.',
     applePassStyle: 'storeCard',
     googlePassType: 'LoyaltyClass',
     defaultIndustry: 'retail',
@@ -63,7 +62,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   coupon: {
     label: 'Cupón',
-    description: 'Descuento fijo o porcentaje para una compra.',
+    description: 'Entrega cupón al registrarse al programa.',
     applePassStyle: 'coupon',
     googlePassType: 'OfferClass',
     defaultIndustry: 'retail',
@@ -74,7 +73,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   affiliate: {
     label: 'Afiliado',
-    description: 'Programa de referidos con código de afiliado.',
+    description: 'Registra clientes para enviar promociones y novedades.',
     applePassStyle: 'generic',
     googlePassType: 'GenericClass',
     defaultIndustry: 'services',
@@ -85,7 +84,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   discount: {
     label: 'Descuento por Niveles',
-    description: 'Descuentos progresivos según nivel de gasto.',
+    description: 'Premia a tus mejores clientes con beneficios exclusivos.',
     applePassStyle: 'storeCard',
     googlePassType: 'LoyaltyClass',
     defaultIndustry: 'retail',
@@ -96,7 +95,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   gift_certificate: {
     label: 'Tarjeta Regalo',
-    description: 'Certificado de regalo con saldo o valor fijo.',
+    description: 'Vende o entrega tarjetas de regalo digitales.',
     applePassStyle: 'storeCard',
     googlePassType: 'GiftCardClass',
     defaultIndustry: 'retail',
@@ -107,8 +106,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   vip_membership: {
     label: 'Membresía VIP',
-    description:
-      'Acceso exclusivo con beneficios y tarifa mensual/anual.',
+    description: 'Ofrece beneficios exclusivos mediante suscripción.',
     applePassStyle: 'generic',
     googlePassType: 'LoyaltyClass',
     defaultIndustry: 'entertainment',
@@ -119,7 +117,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   corporate_discount: {
     label: 'Descuento Corporativo',
-    description: 'Descuentos exclusivos para empleados de empresa.',
+    description: 'Descuentos exclusivos para empresas y colaboradores.',
     applePassStyle: 'generic',
     googlePassType: 'GenericClass',
     defaultIndustry: 'services',
@@ -130,7 +128,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   referral_pass: {
     label: 'Pase de Referido',
-    description: 'Recompensas por referir amigos al negocio.',
+    description: 'Premia a tus clientes por recomendar tu negocio.',
     applePassStyle: 'generic',
     googlePassType: 'GenericClass',
     defaultIndustry: 'services',
@@ -141,7 +139,7 @@ export const CARD_TYPE_METADATA: Record<
   },
   multipass: {
     label: 'Multi-Pase',
-    description: 'Paquete de entradas o sesiones prepagadas.',
+    description: 'Vende paquetes de servicios o consumos por adelantado.',
     applePassStyle: 'eventTicket',
     googlePassType: 'GenericClass',
     defaultIndustry: 'entertainment',
