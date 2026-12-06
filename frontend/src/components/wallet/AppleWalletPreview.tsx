@@ -358,6 +358,8 @@ export function AppleWalletCard({
             emptyColor={palette.accentSoft}
             label={t('wallet.preview.stampProgress', { filled: stampFilled, total: stampTotal })}
             className="py-2 px-1"
+            emptyGlyph={stampCfg?.stampIcon ? { icon: stampCfg.stampIcon, crop: stampCfg.stampIconCrop } : undefined}
+            filledGlyph={stampCfg?.stampFilledIcon ? { icon: stampCfg.stampFilledIcon, crop: stampCfg.stampFilledIconCrop } : undefined}
           />
         );
       }

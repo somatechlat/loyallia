@@ -7,8 +7,19 @@
 
 import React from 'react';
 import { progressSlots } from '@/components/wallet/design-system';
+import { IconRenderer } from '@/components/wallet/IconRenderer';
+import { cropToStyle, type ImageCrop } from '@/components/wallet/utils/crop-style';
 
 export type StampShape = 'circle' | 'square' | 'star' | 'heart' | 'diamond' | 'hexagon';
+
+/**
+ * One stamp-slot glyph override: an IconRenderer id or a custom PNG URL with
+ * its non-destructive crop (client B.7.2 — "subir su propio diseño de sello").
+ */
+export interface StampGlyph {
+  icon: string;
+  crop?: ImageCrop;
+}
 
 /** Outline paths in a 24×24 viewBox. */
 const SHAPE_PATHS: Record<StampShape, string> = {
@@ -81,10 +92,16 @@ export interface StampProgressGridProps {
   className?: string;
   /** Accessible description of the stamp progress. */
   label: string;
+  /** Glyph override for empty slots (icon-library id or custom PNG URL). */
+  emptyGlyph?: StampGlyph;
+  /** Glyph override for filled slots (icon-library id or custom PNG URL). */
+  filledGlyph?: StampGlyph;
 }
 
 /**
  * @description Stamp / progress bar built from `progressSlots(filled, total)`.
+ * Slot glyphs default to the shape SVG; `emptyGlyph`/`filledGlyph` replace
+ * them with icon-library icons or the merchant's own cropped PNG design.
  */
 export function StampProgressGrid({
   filled,
@@ -94,6 +111,8 @@ export function StampProgressGrid({
   emptyColor,
   className = '',
   label,
+  emptyGlyph,
+  filledGlyph,
 }: StampProgressGridProps) {
   const slots = progressSlots(filled, total);
   return (
@@ -103,16 +122,30 @@ export function StampProgressGrid({
       data-testid="stamp-progress-grid"
       className={`flex flex-wrap items-center justify-center gap-1.5 ${className}`}
     >
-      {slots.map((slot, i) => (
-        <StampIcon
-          key={i}
-          shape={shape}
-          filled={slot === 'filled'}
-          filledColor={filledColor}
-          emptyColor={emptyColor}
-          className="w-5 h-5"
-        />
-      ))}
+      {slots.map((slot, i) => {
+        const glyph = slot === 'filled' ? filledGlyph : emptyGlyph;
+        if (glyph?.icon) {
+          return (
+            <IconRenderer
+              key={i}
+              iconId={glyph.icon}
+              outline={slot !== 'filled'}
+              className="w-5 h-5"
+              style={{ color: slot === 'filled' ? filledColor : emptyColor, ...cropToStyle(glyph.crop) }}
+            />
+          );
+        }
+        return (
+          <StampIcon
+            key={i}
+            shape={shape}
+            filled={slot === 'filled'}
+            filledColor={filledColor}
+            emptyColor={emptyColor}
+            className="w-5 h-5"
+          />
+        );
+      })}
     </div>
   );
 }

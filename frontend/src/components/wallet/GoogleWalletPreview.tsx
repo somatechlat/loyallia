@@ -13,7 +13,8 @@ import { useI18n } from '@/lib/i18n';
 import { resolveLegacyTemplate } from '@/components/wallet/apple-wallet-helpers';
 import { formatFieldValue } from '@/components/wallet/utils/field-formatting';
 import { applyCropStyle, cropToStyle, type ImageCrop } from '@/components/wallet/utils/crop-style';
-import { StampIcon, type StampShape } from '@/components/ui/StampIcons';
+import { StampIcon, type StampShape, type StampGlyph } from '@/components/ui/StampIcons';
+import { IconRenderer } from '@/components/wallet/IconRenderer';
 import {
   ensureReadableText,
   isValidHex,
@@ -366,6 +367,9 @@ interface ProgressMetric {
   shape?: StampShape;
   /** Filled-slot colour chosen in the studio (stamp cards). */
   stampColor?: string;
+  /** Custom/icon-library glyph overrides (stamp cards, B.7.2). */
+  emptyGlyph?: StampGlyph;
+  filledGlyph?: StampGlyph;
 }
 
 /**
@@ -399,6 +403,8 @@ function resolveProgressMetric(
         label: t('wallet.preview.stampAccumulated'),
         shape: cfg?.stampShape ?? 'circle',
         stampColor: cfg?.stampColor,
+        emptyGlyph: cfg?.stampIcon ? { icon: cfg.stampIcon, crop: cfg.stampIconCrop } : undefined,
+        filledGlyph: cfg?.stampFilledIcon ? { icon: cfg.stampFilledIcon, crop: cfg.stampFilledIconCrop } : undefined,
       };
     }
     case 'referral_pass': {
@@ -431,13 +437,15 @@ function resolveProgressMetric(
   }
 }
 
-function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampColor }: {
+function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampColor, emptyGlyph, filledGlyph }: {
   filled: number;
   total: number;
   label: string;
   palette: CardPalette;
   shape?: StampShape;
   stampColor?: string;
+  emptyGlyph?: StampGlyph;
+  filledGlyph?: StampGlyph;
 }) {
   // Google's live Wallet API renders loyalty points as a numeric value and has
   // no per-slot shape control — the shape/colour configuration is honoured
@@ -451,16 +459,30 @@ function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampC
         {label}
       </p>
       <div className="flex flex-wrap items-center gap-1.5" role="img" aria-label={`${label}: ${filled} / ${total}`}>
-        {slots.map((slot, index) => (
-          <StampIcon
-            key={`${slot}-${index}`}
-            shape={shape}
-            filled={slot === 'filled'}
-            filledColor={stampColor || palette.accent}
-            emptyColor={palette.accentSoft}
-            className="w-5 h-5"
-          />
-        ))}
+        {slots.map((slot, index) => {
+          const glyph = slot === 'filled' ? filledGlyph : emptyGlyph;
+          if (glyph?.icon) {
+            return (
+              <IconRenderer
+                key={`${slot}-${index}`}
+                iconId={glyph.icon}
+                outline={slot !== 'filled'}
+                className="w-5 h-5"
+                style={{ color: slot === 'filled' ? (stampColor || palette.accent) : palette.accentSoft, ...cropToStyle(glyph.crop) }}
+              />
+            );
+          }
+          return (
+            <StampIcon
+              key={`${slot}-${index}`}
+              shape={shape}
+              filled={slot === 'filled'}
+              filledColor={stampColor || palette.accent}
+              emptyColor={palette.accentSoft}
+              className="w-5 h-5"
+            />
+          );
+        })}
       </div>
     </div>
   );
@@ -801,6 +823,8 @@ export function GoogleWalletCard({
                 palette={palette}
                 shape={progress.shape}
                 stampColor={progress.stampColor}
+                emptyGlyph={progress.emptyGlyph}
+                filledGlyph={progress.filledGlyph}
               />
             )}
           </div>
