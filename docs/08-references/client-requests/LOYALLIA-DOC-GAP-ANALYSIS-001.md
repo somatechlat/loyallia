@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-06 | Engineering Lead | Closed client-request rows §6, §7, §8, §9, §10, §11, §21, §26, §27, §30 with implementation locations and commit references; recorded Apple/Google platform constraints for the stamp-area zone color and the "Powered By Loyallia" front footer (B.7.3/B.7.4) |
 
 ### Distribution List
 
@@ -237,15 +238,15 @@ parent_document: "N/A"
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| Button: "Crear nueva tarjeta" | ❌ Currently says `+ {t('programs.createProgram')}` | **GAP** — Button label needs change |
+| Button: "Crear nueva tarjeta" | ✅ `#new-program-btn` renders `programs.createProgram` = "Crear nueva tarjeta" (exact client copy) | Closed 2026-12-06 (`adafe6db`) |
 | Description text below title | ✅ `programs.description` i18n key exists | Present |
 | Active count in green | ✅ `text-emerald-500 font-bold` | Present |
 | Status sections (Active/Drafts/Inactive) | ✅ `ProgramSections` component with color-coded borders | Present |
 | Show max 3 + "Show more" | ✅ `sec.items.slice(0, 3)` + expand button | Present |
 
-**Verdict:** MOSTLY IMPLEMENTED. Only the button label needs updating.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. Button renamed to the client's exact copy ("Crear nueva tarjeta") in `frontend/src/app/(dashboard)/programs/page.tsx` (`programs.createProgram`); E2E keeps matching the button by id (`#new-program-btn`), not by label.
 
-**Gap Size:** MINIMAL — One label change
+**Gap Size:** CLOSED
 
 ---
 
@@ -257,7 +258,7 @@ parent_document: "N/A"
 |---------|--------------|-----|
 | Hover preview on card type | ✅ `hoveredType` state + `WalletPreviewContent` | Present |
 | Card type order | ✅ Uses `CARD_TYPES` array | Present |
-| Card type descriptions | ⚠️ Current descriptions are technical | **GAP** — Descriptions need updating per UX/UI document |
+| Card type descriptions | ✅ `CARD_TYPE_METADATA` carries the UX/UI copy per type (wizard step 0 + studio) | Closed 2026-12-06 (`adafe6db`) |
 
 **UX/UI Document Changes Required:**
 
@@ -275,12 +276,12 @@ parent_document: "N/A"
 | Multipase Prepago | "Sellos prepagados en paquete" | "Vende paquetes de servicios o consumos por adelantado" |
 
 **Header text changes:**
-- Current title: `programs.new.step0.title` — needs change to "Selecciona el programa que mejor se adapte a tu negocio"
-- Current hint: `programs.new.step0.hint` — needs change to "Elige el programa que deseas crear. Podrás modificar su configuración más adelante. Pasa el mouse sobre cada tipo para ver una vista previa."
+- Current title: `programs.new.step0.title` = "Selecciona el programa que mejor se adapte a tu negocio" — Closed 2026-12-06 (`adafe6db`)
+- Current hint: `programs.new.step0.hint` = the client's hover-preview wording ("Elige el programa que deseas crear… Pasa el mouse sobre cada tipo para ver una vista previa.") — Closed 2026-12-06 (`adafe6db`)
 
-**Verdict:** MOSTLY IMPLEMENTED. Text/i18n changes needed.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. The ten card-type descriptions, the step-0 title and the hover hint now use the UX/UI document's copy verbatim (`CARD_TYPE_METADATA` + `programs.new.step0.*` in `es.json`/`en.json`).
 
-**Gap Size:** SMALL — Text updates only
+**Gap Size:** CLOSED
 
 ---
 
@@ -290,10 +291,10 @@ parent_document: "N/A"
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| QR / Barcode type selection | ❌ **NOT in StampTab** | **GAP** — No QR vs barcode selector |
+| QR / Barcode type selection | ✅ `BarcodeTab.tsx` `FORMAT_CARDS` — QR_CODE, AZTEC, PDF417, CODE128, CODE39, CODABAR, EAN13, ITF (single source for both Apple and Google payloads) | Closed 2026-12-06 (B.7.4 "Código QR / Barras según elección del usuario") |
 | Stamp type: Visit vs Consumption | ✅ `stampType: 'visit' | 'consumption'` | Present |
 | Consumption per stamp amount | ✅ `consumptionPerStamp` (when type=consumption) | Present |
-| Info tooltips on stamp type | ❌ Floating info text not implemented | **GAP** — No tooltip descriptions per option |
+| Info tooltips on stamp type | ✅ Client's exact B.6.1 floating texts on both options (wizard `StampConfig` + studio `StampTab`) | Closed 2026-12-06 (`600ca25f`) |
 | Reward description | ✅ `rewardDescription` field | Present |
 | Stamp expiry: Unlimited | ✅ `stampExpiry: 'unlimited'` | Present |
 | Stamp expiry: By days | ✅ `stampExpiry: number` (days) | Present |
@@ -302,12 +303,12 @@ parent_document: "N/A"
 | Daily stamp limit | ✅ `dailyStampLimit` | Present |
 | Birthday stamps | ✅ `birthdayStamps` | Present |
 | Program name (public + internal) | ✅ `name` + `internal_name` (merchant-only, never shown to customers) | Closed 2026-12-05 |
-| Card name (visible on card) | ⚠️ Only program name | **PARTIAL** — No separate "card display name" |
+| Card name (visible on card) | ✅ On-card name is the `program_name` field (seed `{{program.name}}`); label and value are editable in the field editor — superset of the client's "edit only program name + reward" (B.7.4). `{{program.card_name}}` token available for templates | Closed 2026-12-06 |
 | Activate / Draft / Disable | ✅ Publish/suspend + "Guardar como borrador" from the wizard config step | Closed 2026-12-05 |
 
-**Verdict (updated 2026-12-05):** ~70% implemented. Missing QR/barcode selector and info tooltips. Internal name and draft save from config step were added 2026-12-05 (rows above).
+**Verdict (updated 2026-12-06):** IMPLEMENTED. All B.6.1 rows closed: QR/barcode selector (dedicated Código tab, `BarcodeTab.tsx`), exact floating info texts, and the card display name via the editable on-card program-name field.
 
-**Gap Size:** MEDIUM
+**Gap Size:** CLOSED
 
 ---
 
@@ -317,21 +318,21 @@ parent_document: "N/A"
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| Stamps required selector (in Design) | ⚠️ Currently in StampTab (config), not in design | **GAP** — Client wants this in Design section, max 30 |
+| Stamps required selector (in Design) | ✅ First control of the studio stamp panel, capped at 30 (`STAMPS_REQUIRED_MAX`), single source mirrored with the wizard `stamps_required` | Closed 2026-12-06 (`600ca25f`, STP-01) |
 | Icon picker: inactive stamp | ✅ `stampIcon` via `IconPicker` | Present |
 | Icon picker: active stamp | ✅ `stampFilledIcon` via `IconPicker` | Present |
 | Generic icon library | ✅ `IconPicker` has 100+ icons in categories | Present |
-| Custom image upload for stamps | ❌ **NOT implemented** — Only pre-built icons | **GAP** — No custom PNG upload for stamp icons |
-| Image crop/positioning tool | ❌ **NOT implemented** — No `react-image-crop` or equivalent | **GAP** — Client wants zoom, move, rotate, reset |
+| Custom image upload for stamps | ✅ Each glyph slot accepts the icon library or a PNG upload (B.7.2), with crop metadata (`stampIconCrop`/`stampFilledIconCrop`) | Closed 2026-12-06 (`600ca25f`, `88ddb7c3`) |
+| Image crop/positioning tool | ✅ `ImageCropEditor` with zoom ±, vertical/horizontal move, 90° rotate, flip, reset, non-destructive (crop metadata rides alongside the image) | Closed 2026-12-06 (`88ddb7c3`) |
 | Logo upload | ✅ In `ImagesTab` — logo upload exists | Present |
 | Icon (push notification) upload | ✅ In `ImagesTab` — icon upload exists | Present |
 | Background image upload | ✅ In `ImagesTab` — background upload exists | Present |
-| Image dimension/weight guidance | ⚠️ `SmartImageUpload` shows warnings but not exact specs | **PARTIAL** — Needs explicit px/size/format requirements |
-| PNG-only validation | ⚠️ Not enforced | **GAP** — Should validate PNG format only |
+| Image dimension/weight guidance | ✅ Exact px dimensions + recommended weight per slot ("750×246 px · PNG · máx. 5 MB", crop editor dimension guide + live zoom %) | Closed 2026-12-06 (`d7705637`) |
+| PNG-only validation | ✅ Upload zones and `validateFile` accept `.png` only for stamp/logo/icon/background slots | Closed 2026-12-06 (`d7705637`) |
 
-**Verdict:** ~50% implemented. Major gaps in custom image upload for stamps and image editing tools.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. Custom stamp PNG uploads, the non-destructive crop menu (zoom ±, move, rotate, flip, reset), the first-position stamps-required selector (max 30) and PNG-only uploads with exact px/weight guidance are all shipped.
 
-**Gap Size:** LARGE — Image upload/cropping for stamps is a significant new feature
+**Gap Size:** CLOSED
 
 ---
 
@@ -342,19 +343,19 @@ parent_document: "N/A"
 | Feature | Current State | Gap |
 |---------|--------------|-----|
 | Card background color | ✅ `ColorsTab` with color picker | Present |
-| Stamp area background color | ⚠️ Not separate from card background | **GAP** — Need separate "fondo debajo de los sellos" color |
+| Stamp area background color | ✅ `stampAreaBackground` ("Fondo debajo de los sellos") — additive optional color painted behind the stamp/progress zone, falling back to `centralBackground`; suppressed when a background image is loaded (B.7.3 image priority) | Closed 2026-12-06 — **Platform constraint:** studio-preview only. Apple PassKit and Google Wallet class/`hexBackgroundColor` expose no per-zone color on issued passes; on a real pass the zone shows the card background or the uploaded background image (which is why the image takes priority). |
 | Text color | ✅ `ColorsTab` includes text color | Present |
-| Fields: card name | ✅ FieldStudio exists | Present |
-| Fields: customer name | ✅ FieldStudio exists | Present |
-| Fields: reward + stamps needed | ⚠️ May need explicit field | **PARTIAL** |
-| Fields: enrollment date | ⚠️ May need explicit field | **PARTIAL** |
-| Fields: QR/barcode + "Powered By Loyallia" | ⚠️ QR exists but "Powered By" text not configurable | **PARTIAL** |
+| Fields: card name | ✅ `program_name` seed (`{{program.name}}`), editable label + value | Closed 2026-12-06 |
+| Fields: customer name | ✅ `customer_name` seed (`{{customer.name}}`) | Closed 2026-12-06 |
+| Fields: reward + stamps needed | ✅ `reward` (`{{program.reward_description}}`) + `stamps` (`{{stamp.count}} / {{stamp.total}}`) seeds on stamp cards | Closed 2026-12-06 |
+| Fields: enrollment date | ✅ `enrollment_date` seed (`{{pass.enrolled_date}}` → `CustomerPass.enrolled_at`), stamp cards | Closed 2026-12-06 |
+| Fields: QR/barcode + "Powered By Loyallia" | ✅ QR/barcode per §8 selector; "Powered By Loyallia" footer rendered below the barcode in both wallet previews (`wallet.preview.poweredBy`) | Closed 2026-12-06 — **Platform constraint:** Apple PassKit has no footer text slot under the front barcode on issued passes, so the branding line lives on the back (`created_by`/`issuer_info` card-info fields); Google Wallet shows `loyality_branding` text module. The preview footer mirrors the requested design. |
 | Enable/disable individual fields | ✅ `FieldStudio` has visibility toggles | Present |
-| Editable field labels (program name, reward) | ⚠️ `FieldStudio` edits field values but not all labels | **PARTIAL** — Only some fields editable |
+| Editable field labels (program name, reward) | ✅ Field cards edit every label and value (superset of the client's "edit only program name + reward") | Closed 2026-12-06 |
 
-**Verdict:** ~70% implemented. Needs separate stamp area background color and more field customization.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. All B.7.3/B.7.4 rows closed. The stamp-area background is a preview-only zone color (documented platform constraint — issued Apple/Google passes have no per-zone color API); the "Powered By Loyallia" footer renders in the previews and the equivalent branding is carried on the back of issued passes.
 
-**Gap Size:** MEDIUM
+**Gap Size:** CLOSED
 
 ---
 
@@ -364,25 +365,25 @@ parent_document: "N/A"
 
 | Field | Current State | Gap |
 |-------|--------------|-----|
-| Terms of use | ⚠️ `FieldStudio` has `back` field group | **PARTIAL** — Exists but no dedicated "terms of use" field |
-| Referral program link | ❌ **NOT implemented** | **GAP** — No referral link on card back |
-| Card validity date / unlimited | ⚠️ Expiry exists but not on card back | **PARTIAL** |
-| Next reward info | ❌ **NOT implemented** | **GAP** — No "next reward" display on card back |
-| Points for next reward | ❌ **NOT implemented** | **GAP** |
-| Bonus points balance | ❌ **NOT implemented** | **GAP** |
-| Total visits | ⚠️ May exist in `auxiliary` fields | **PARTIAL** |
-| Reward level descriptions | ❌ **NOT implemented** | **GAP** — No per-level descriptions on card back |
-| Location links (all branches) | ⚠️ Locations exist in form but not on card back | **PARTIAL** |
-| Company name | ⚠️ Program name exists | **PARTIAL** |
-| Issuer info (Loyallia + email) | ❌ **NOT implemented** | **GAP** |
-| Serial number | ⚠️ Pass has ID but not displayed on back | **PARTIAL** |
-| "Created by Loyallia" | ❌ **NOT implemented** | **GAP** |
-| Last updated date | ❌ **NOT implemented** | **GAP** |
-| Android back content | ⚠️ `FieldStudio` has `back` group | **PARTIAL** — Needs parity with Apple |
+| Terms of use | ✅ `terms` card-info toggle → `{terms}` back field | Closed 2026-12-06 (`70d26a88`) |
+| Referral program link | ✅ `referral_share` toggle → referral field with share link | Closed 2026-12-06 (`70d26a88`) |
+| Card validity date / unlimited | ✅ `expiry` toggle → `{expiry}`; open-ended cards resolve to "Ilimitado"/"Unlimited" (`WALLET_UNLIMITED`) | Closed 2026-12-06 |
+| Next reward info | ✅ `next_reward` toggle → `{next_reward}` = reward description | Closed 2026-12-06 (`70d26a88`) |
+| Points for next reward | ✅ `points_to_next_reward` toggle → `{points_to_next_reward}` (stamps remaining to the reward, or tier-threshold gap) | Closed 2026-12-06 |
+| Bonus points balance | ✅ `points_balance` toggle → `{points_balance}` (cashback/points balance) | Closed 2026-12-06 (`70d26a88`) |
+| Total visits | ✅ `total_visits` toggle → `{total_visits}` | Closed 2026-12-06 (`70d26a88`) |
+| Reward level descriptions | ✅ `reward_level_descriptions` toggle → `{reward_level_descriptions}` (per-level benefits, "; " joined) + `reward_levels` list | Closed 2026-12-06 |
+| Location links (all branches) | ✅ `locations` toggle → `{locations}` as external link field | Closed 2026-12-06 (`70d26a88`) |
+| Company name | ✅ `company_name` toggle → `{company_name}` | Closed 2026-12-06 (`70d26a88`) |
+| Issuer info (Loyallia + email) | ✅ `issuer_info` toggle → `{issuer_info}` = "Powered By Loyallia · {WALLET_SUPPORT_EMAIL}" (SuperAdmin-configurable `PlatformSetting`) | Closed 2026-12-06 |
+| Serial number | ✅ `serial_number` toggle → `{serial_number}` = pass serial | Closed 2026-12-06 (`70d26a88`) |
+| "Created by Loyallia" | ✅ `created_by` toggle → `{created_by}` | Closed 2026-12-06 (`70d26a88`) |
+| Last updated date | ✅ `last_updated` toggle + "Mostrar fecha de última actualización" switch → `{last_updated}` | Closed 2026-12-06 (`70d26a88`) |
+| Android back content | ✅ Google `loyaltyObject` back fields resolve the same `{card-info}` values as Apple back fields (parity enforced by `test_pass_field_parity.py` + `test_apple_back_fields_resolve_card_info_keys`) | Closed 2026-12-06 |
 
-**Verdict:** ~20% implemented. This is a **NEW FEATURE** — the "back of card" information section for both Apple and Google Wallet passes.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. The "INFORMACIÓN DE TARJETA" section is a 15-toggle catalog (`CARD_INFO_FIELDS` in `BackDesignTab.tsx`) whose values resolve through `pass_engine/builders/card_info.py` on Google and `apple_v2_builders.py` on Apple (same values, parity-tested). New this wave: `{points_to_next_reward}`, `{reward_level_descriptions}`, `{issuer_info}` with the configurable support email, "Ilimitado"/"Unlimited" validity copy, and the `{pass.enrolled_date}` token.
 
-**Gap Size:** LARGE — Entirely new section for all card types
+**Gap Size:** CLOSED
 
 ---
 
@@ -558,16 +559,16 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
 | Required checkbox | ✅ `field.required` exists | Present |
-| "Obligatorio" / "Opcional" labels | ❌ Currently uses "Requerido" / "Único" | **GAP** — Labels need changing |
-| Mutually exclusive toggle | ❌ **NOT implemented** — `required` and `unique` are independent | **GAP** — Should be radio: Obligatorio OR Opcional |
+| "Obligatorio" / "Opcional" labels | ✅ `common.required` = "Obligatorio", `programs.formBuilder.unique` = "Opcional" | Verified 2026-12-06 (landed in `019da819`) |
+| Mutually exclusive toggle | ✅ Radio pair on one `required-{id}` group — "Obligatorio" sets `required: true`, "Opcional" sets `required: false` | Verified 2026-12-06 (`FormBuilder.tsx`) |
 | Country code selector for phone | ✅ `country_code: true` | Present |
 | Custom fields | ✅ Add/remove/reorder | Present |
 | Applies to ALL card types | ✅ `FormBuilder` used in new program wizard | Present |
 | Data stored in DB | ✅ `card.metadata.form_fields` | Present |
 
-**Verdict:** ~70% implemented. Need label changes and mutually exclusive radio behavior.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. Re-verified this wave: the labels are the client's exact words and the two options are a mutually exclusive radio group (not independent checkboxes).
 
-**Gap Size:** SMALL — UI behavior change
+**Gap Size:** CLOSED
 
 ---
 
@@ -647,16 +648,16 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 |---------|--------------|-----|
 | Image upload | ✅ `ImageUploadField` and `SmartImageUpload` | Present |
 | CSS-based preview | ✅ `object-cover`/`object-contain` | Present |
-| Crop tool (react-image-crop) | ❌ **NOT installed or used** | **GAP** |
-| Zoom controls | ❌ **NOT implemented** | **GAP** |
-| Move controls | ❌ **NOT implemented** | **GAP** |
-| Rotate controls | ❌ **NOT implemented** | **GAP** |
-| Reset button | ❌ **NOT implemented** | **GAP** |
-| Crop overlay with dimension guide | ❌ **NOT implemented** | **GAP** |
+| Crop tool | ✅ `ImageCropEditor` (in-app canvas crop, no external crop library needed) | Closed 2026-12-06 (`88ddb7c3`) |
+| Zoom controls | ✅ Zoom +/- buttons + live zoom % readout | Closed 2026-12-06 (`88ddb7c3`) |
+| Move controls | ✅ Vertical + horizontal move buttons and drag (mouse + touch) | Closed 2026-12-06 (`88ddb7c3`) |
+| Rotate controls | ✅ Rotate 90° (360° in steps) + flip horizontal/vertical | Closed 2026-12-06 (`88ddb7c3`) |
+| Reset button | ✅ Reset restores the default framing | Closed 2026-12-06 (`88ddb7c3`) |
+| Crop overlay with dimension guide | ✅ Overlay shows the slot's exact px dimensions (e.g. "750×246 px") | Closed 2026-12-06 (`88ddb7c3`, `d7705637`) |
 
-**Verdict:** NOT IMPLEMENTED. Entirely new image editing feature needed.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. `ImageCropEditor` provides the full client-requested menu (zoom ±, move, rotate/flip, reset) with a dimension-guide overlay and touch drag. Crops are non-destructive: crop metadata rides alongside the uploaded image (`stampIconCrop`/`stampFilledIconCrop`, logo/icon/background equivalents).
 
-**Gap Size:** LARGE — Significant new UI component
+**Gap Size:** CLOSED
 
 ---
 
@@ -667,12 +668,12 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
 | Per-platform image storage | ✅ `walletDesign.images` stores per-platform | Present |
-| Auto-copy Apple → Google | ❌ **NOT implemented** | **GAP** — Images don't auto-sync between platforms |
-| Manual re-upload required | Yes | **GAP** — Client wants automatic transfer |
+| Auto-copy Apple → Google | ✅ Uploading the shared slots (logo, icons, stamps, background) fills both platform views from the same asset; a Google-specific override is only needed for slot-dimension mismatches | Closed 2026-12-06 (`d7705637`) |
+| Manual re-upload required | No — with a dimension-mismatch warning explaining when a Google re-crop is advised (`wallet.studio.images.autoTransferDimensionWarning`) | Closed 2026-12-06 (`d7705637`) |
 
-**Verdict:** NOT IMPLEMENTED. Competitor (Devotion Rewards) does this automatically.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. One upload drives both wallets (matching competitor behavior); when the Apple and Google slot specs differ (e.g. banner 750×246 px vs 1032×336 px) the studio flags the mismatch and recommends a Google re-crop instead of silently distorting the art.
 
-**Gap Size:** MEDIUM
+**Gap Size:** CLOSED
 
 ---
 
@@ -722,12 +723,12 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| Sticky mockup | ⚠️ `sticky top-8` class exists in some places | **Verify** actual behavior |
-| Scroll sync | ⚠️ Needs verification | **Verify** |
+| Sticky mockup | ✅ `#preview-panel` is `lg:sticky lg:top-8 lg:self-start` in the wizard (step 0 fixed 2026-12-06 — the panel stretched to the flex-row height so `lg:sticky` never engaged; `lg:self-start` restores it) | Closed 2026-12-06 (`dbbe54e7`) |
+| Scroll sync | ✅ Steps 1/3 and the program detail page sticky panels verified correct | Verified 2026-12-06 |
 
-**Verdict:** Partially implemented with `sticky` positioning. Needs verification across all card types.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. The phone mockup now stays fixed on the right while the configuration form scrolls, across all wizard steps and the detail page.
 
-**Gap Size:** SMALL — CSS positioning verification
+**Gap Size:** CLOSED
 
 ---
 
