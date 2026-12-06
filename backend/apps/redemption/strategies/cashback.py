@@ -13,8 +13,15 @@ from typing import TYPE_CHECKING
 from apps.transactions.models import TransactionType
 from common.messages import get_message
 
+from ..accrual import (
+    build_accrual_record,
+    compute_cashback_earned,
+    resolve_happy_hour_multiplier,
+    resolve_tier_multiplier,
+    scan_wall_time,
+)
 from ..context import RedemptionContext
-from .base import BaseRedemptionStrategy, PassStateMutation
+from .base import REWARD_EVENT_TIER_UPGRADED, BaseRedemptionStrategy, PassStateMutation
 
 if TYPE_CHECKING:
     from apps.customers.models import CustomerPass
@@ -23,12 +30,26 @@ logger = logging.getLogger(__name__)
 
 
 class CashbackEarnStrategy(BaseRedemptionStrategy):
-    """Earn cashback credit based on purchase amount.
+    """Earn cashback/points credit based on purchase amount.
 
     Credit is only awarded when ``amount`` meets or exceeds the card's
-    ``minimum_purchase`` threshold. The earned value is calculated as
-    ``amount * cashback_percentage / 100`` and added to both the typed
-    ``cashback_balance`` column and ``pass_data``.
+    ``minimum_purchase`` threshold. The earned value is
+
+        amount * cashback_percentage / 100
+        * happy_hour_multiplier * tier_multiplier
+
+    rounded half up at the cent (CBK-03/04 enforcement at point-earning
+    time): the happy-hour multiplier is resolved from ``happy_hours`` on the
+    scan timestamp in the tenant's business wall clock, and the tier
+    multiplier from ``cashback_tiers`` against the post-transaction
+    accumulated spend (``total_spent + amount``) so a threshold-crossing
+    purchase earns the new tier's multiplier — the same rung the pass shows
+    afterwards ("300/500"). The resolved factors are persisted on the earn
+    transaction (``Transaction.transaction_data.accrual``) for audit, and a
+    tier upgrade unlocks a reward notification.
+
+    The earned credit is added to both the typed ``cashback_balance`` column
+    and ``pass_data``.
     """
 
     def __init__(self) -> None:
@@ -51,7 +72,7 @@ class CashbackEarnStrategy(BaseRedemptionStrategy):
         return violations
 
     def _compute_mutation(self, locked_pass: "CustomerPass", context: RedemptionContext) -> PassStateMutation:
-        """Compute the cashback earned and updated balance."""
+        """Compute the credit earned (with multipliers) and updated balance."""
         metadata = context.card.metadata or {}
 
         try:
@@ -59,7 +80,21 @@ class CashbackEarnStrategy(BaseRedemptionStrategy):
         except (InvalidOperation, TypeError, ValueError):
             percentage = Decimal("0")
 
-        earned = (context.amount * percentage / Decimal("100")).quantize(Decimal("0.01"))
+        happy_multiplier = resolve_happy_hour_multiplier(
+            metadata.get("happy_hours"),
+            scan_wall_time(context.scanned_at, context.tenant.timezone),
+        )
+
+        # Tier ladder vs accumulated spend, including this purchase — the
+        # same value the pass display renders after the transaction.
+        tiers = metadata.get("cashback_tiers")
+        customer = locked_pass.customer
+        spend_before = customer.total_spent or Decimal("0")
+        spend_after = spend_before + context.amount
+        tier_multiplier, tier_name = resolve_tier_multiplier(tiers, spend_after)
+        _, previous_tier_name = resolve_tier_multiplier(tiers, spend_before)
+
+        earned = compute_cashback_earned(context.amount, percentage, happy_multiplier, tier_multiplier)
 
         current_balance = locked_pass.cashback_balance or Decimal("0")
         new_balance = current_balance + earned
@@ -74,6 +109,10 @@ class CashbackEarnStrategy(BaseRedemptionStrategy):
             "last_message": reward_description,
         }
 
+        unlock_events: list[dict] = []
+        if tier_name is not None and tier_name != previous_tier_name:
+            unlock_events.append({"type": REWARD_EVENT_TIER_UPGRADED, "tier_name": tier_name})
+
         return PassStateMutation(
             is_valid=True,
             updates=updates,
@@ -81,6 +120,17 @@ class CashbackEarnStrategy(BaseRedemptionStrategy):
             transaction_amount=earned,
             reward_description=reward_description,
             new_balance=new_balance_str,
+            transaction_data={
+                "accrual": build_accrual_record(
+                    amount=context.amount,
+                    cashback_percentage=percentage,
+                    happy_hour_multiplier=happy_multiplier,
+                    tier_multiplier=tier_multiplier,
+                    tier_name=tier_name,
+                    earned=earned,
+                )
+            },
+            unlock_events=unlock_events,
         )
 
     def _resolve_intent(self, context: RedemptionContext) -> str:

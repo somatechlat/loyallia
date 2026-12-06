@@ -21,6 +21,8 @@ _MESSAGES_ES: dict[str, str] = {
     "TRANSACTION_DISCOUNT_TIER_UPGRADED": "¡Nuevo nivel! {tier} ({discount}%).",
     "TRANSACTION_INVALID_AMOUNT": "El monto de la transacción debe ser mayor a cero.",
     "TRANSACTION_REMOTE_ISSUED": "Recompensa emitida remotamente a {customer_name}.",
+    "TRANSACTION_LINKED_CARD_ISSUED": "Se emitió tu tarjeta {card}.",
+    "REWARDS_TIER_UPGRADED": "¡Subiste al nivel {tier}!",
     "TRANSACTION_SEARCH_MIN_CHARS": "Búsqueda debe tener al menos 2 caracteres.",
     # Redemption Rules
     "REDEMPTION_USAGE_LIMIT_PER_CUSTOMER_EXCEEDED": "Has alcanzado el límite de {limit} uso(s) por cliente ({used} usado(s)).",  # noqa: E501
@@ -57,6 +59,8 @@ _MESSAGES_EN: dict[str, str] = {
     "TRANSACTION_INVALID_AMOUNT": "Transaction amount must be greater than zero.",
     "TRANSACTION_REMOTE_ISSUED": "Reward issued remotely to {customer_name}.",
     "TRANSACTION_SEARCH_MIN_CHARS": "Search must be at least 2 characters.",
+    "TRANSACTION_LINKED_CARD_ISSUED": "Your {card} card has been issued.",
+    "REWARDS_TIER_UPGRADED": "You reached the {tier} tier!",
     # Redemption Rules
     "REDEMPTION_USAGE_LIMIT_PER_CUSTOMER_EXCEEDED": "You have reached the limit of {limit} use(s) per customer ({used} used).",  # noqa: E501
     "REDEMPTION_USAGE_LIMIT_GLOBAL_EXCEEDED": "This benefit has reached its global limit of {limit} redemptions ({used} used).",  # noqa: E501
@@ -79,6 +83,8 @@ _MESSAGES_FR: dict[str, str] = {
     "TRANSACTION_REFERRAL_RECORDED": "Parrainage enregistré. Total : {count}.",
     "TRANSACTION_DISCOUNT_PROGRESS": "Achats cumulés : {total}. Niveau : {tier}.",
     "TRANSACTION_DISCOUNT_TIER_UPGRADED": "Nouveau niveau ! {tier} ({discount}%).",
+    "TRANSACTION_LINKED_CARD_ISSUED": "Votre carte {card} a été émise.",
+    "REWARDS_TIER_UPGRADED": "Vous avez atteint le niveau {tier} !",
     "REDEMPTION_COOLDOWN_ACTIVE": "You must wait {cooldown_hours} hour(s) between redemptions. Remaining time: {remaining_minutes} minute(s).",
     "REDEMPTION_DAY_NOT_ALLOWED": "This benefit cannot be redeemed today ({day}).",
     "REDEMPTION_EXPIRED": "This benefit has expired. Valid until {valid_until}.",
@@ -112,6 +118,8 @@ _MESSAGES_DE: dict[str, str] = {
     "TRANSACTION_REFERRAL_RECORDED": "Empfehlung erfasst. Gesamt: {count}.",
     "TRANSACTION_DISCOUNT_PROGRESS": "Kumulierter Einkauf: {total}. Stufe: {tier}.",
     "TRANSACTION_DISCOUNT_TIER_UPGRADED": "Neue Stufe! {tier} ({discount}%).",
+    "TRANSACTION_LINKED_CARD_ISSUED": "Deine {card}-Karte wurde ausgestellt.",
+    "REWARDS_TIER_UPGRADED": "Du hast die Stufe {tier} erreicht!",
     "REDEMPTION_COOLDOWN_ACTIVE": "You must wait {cooldown_hours} hour(s) between redemptions. Remaining time: {remaining_minutes} minute(s).",
     "REDEMPTION_DAY_NOT_ALLOWED": "This benefit cannot be redeemed today ({day}).",
     "REDEMPTION_EXPIRED": "This benefit has expired. Valid until {valid_until}.",

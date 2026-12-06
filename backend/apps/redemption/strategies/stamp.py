@@ -13,7 +13,7 @@ from apps.transactions.models import TransactionType
 from common.messages import get_message
 
 from ..context import RedemptionContext
-from .base import BaseRedemptionStrategy, PassStateMutation
+from .base import REWARD_EVENT_REWARD_READY, BaseRedemptionStrategy, PassStateMutation
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +92,9 @@ class StampEarnStrategy(BaseRedemptionStrategy):
                 # stake so legacy single-reward passes keep their pass shape.
                 updates["rewards_pending"] = pending
             new_stamps = new_stamps % stamps_required
+            # Each earn that unlocks reward(s) notifies once (reward unlock
+            # reuses the notification plumbing — see base._dispatch_unlock_events).
+            unlock_events = [{"type": REWARD_EVENT_REWARD_READY}]
         else:
             reward_description = get_message(
                 "TRANSACTION_STAMP_ADDED",
@@ -99,6 +102,7 @@ class StampEarnStrategy(BaseRedemptionStrategy):
                 current=new_stamps,
                 required=stamps_required,
             )
+            unlock_events = []
 
         updates["stamp_count"] = new_stamps
         # Visible pass field so pass.json always diffs (and Apple changeMessage
@@ -113,6 +117,7 @@ class StampEarnStrategy(BaseRedemptionStrategy):
             reward_earned=reward_earned,
             reward_description=reward_description,
             new_balance=str(new_stamps),
+            unlock_events=unlock_events,
         )
 
     def _resolve_intent(self, context: RedemptionContext) -> str:

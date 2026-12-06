@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from django.db import transaction as db_transaction
 
 from apps.transactions.models import Transaction
+from common.messages import get_message
 
 from ..context import RedemptionContext
 from ..result import RedemptionResult
@@ -22,6 +23,12 @@ if TYPE_CHECKING:
     from apps.customers.models import CustomerPass
 
 logger = logging.getLogger(__name__)
+
+# Reward-unlock event types carried by PassStateMutation.unlock_events.
+REWARD_EVENT_REWARD_READY = "reward_ready"
+REWARD_EVENT_TIER_UPGRADED = "tier_upgraded"
+# reward_type recorded on the Notification for tier upgrades.
+TIER_UPGRADE_REWARD_TYPE = "tier_upgrade"
 
 
 @dataclass
@@ -38,6 +45,12 @@ class PassStateMutation:
     reward_description: str = ""
     new_balance: str | None = None
     remaining_uses: int | None = None
+    # JSON-safe metadata persisted on the Transaction row (e.g. the accrual
+    # audit record or the linked-card issuance link).
+    transaction_data: dict | None = None
+    # Reward-unlock signals dispatched after the record commits:
+    # {"type": "reward_ready"} or {"type": "tier_upgraded", "tier_name": ...}.
+    unlock_events: list[dict] = field(default_factory=list)
 
 
 class BaseRedemptionStrategy(ABC):
@@ -50,7 +63,8 @@ class BaseRedemptionStrategy(ABC):
         4. _apply_mutation()   → write to database
         5. _record_transaction() → create Transaction row
         6. _update_customer_stats() → F() expression increment
-        7. _build_success_result() → return RedemptionResult
+        7. _post_record()      → side effects committing with the redemption
+        8. _build_success_result() → return RedemptionResult
     """
 
     def __init__(self, card_type: str):
@@ -75,8 +89,9 @@ class BaseRedemptionStrategy(ABC):
             self._apply_mutation(locked_pass, mutation)
             txn = self._record_transaction(context, mutation, locked_pass)
             self._update_customer_stats(context, txn)
+            self._post_record(context, mutation, locked_pass, txn)
 
-        # Step 7: Build success result
+        # Step 8: Build success result
         return self._build_success_result(txn, mutation, context)
 
     @abstractmethod
@@ -163,7 +178,57 @@ class BaseRedemptionStrategy(ABC):
             idempotency_key=context.idempotency_key,
             denial_reason="",
             rules_evaluated=context.rules_evaluated or [],
+            transaction_data=mutation.transaction_data or {},
         )
+
+    def _post_record(
+        self,
+        context: RedemptionContext,
+        mutation: PassStateMutation,
+        locked_pass: "CustomerPass",
+        txn: Transaction | None,
+    ) -> None:
+        """Run side effects that must commit together with the redemption.
+
+        Called inside the atomic block after the transaction row exists.
+        Subclasses that override MUST call ``super()._post_record(...)`` so
+        reward-unlock notifications still fire.
+        """
+        self._dispatch_unlock_events(context, mutation.unlock_events, locked_pass)
+
+    @staticmethod
+    def _dispatch_unlock_events(context: RedemptionContext, events: list[dict], customer_pass: "CustomerPass") -> None:
+        """Send reward-unlock notifications through the notification plumbing.
+
+        Uses :class:`~apps.notifications.service.NotificationService`
+        (``send_reward_ready_notification`` / ``send_reward_notification``),
+        dispatched post-commit so external delivery never runs inside the
+        redemption transaction. Covers every transaction-creation path,
+        including the wallet/automation path that bypasses
+        ``post_redemption_side_effects``.
+        """
+        if not events:
+            return
+
+        from apps.notifications.service import NotificationService
+
+        tenant = context.tenant
+        for event in events:
+            event_type = event.get("type")
+            if event_type == REWARD_EVENT_REWARD_READY:
+                db_transaction.on_commit(
+                    lambda cp=customer_pass, t=tenant: NotificationService.send_reward_ready_notification(cp, t)
+                )
+            elif event_type == REWARD_EVENT_TIER_UPGRADED:
+                tier_name = event.get("tier_name") or ""
+                db_transaction.on_commit(
+                    lambda cp=customer_pass, t=tenant, tier=tier_name: NotificationService.send_reward_notification(
+                        cp,
+                        TIER_UPGRADE_REWARD_TYPE,
+                        get_message("REWARDS_TIER_UPGRADED", tier=tier),
+                        t,
+                    )
+                )
 
     def _update_customer_stats(self, context: RedemptionContext, txn: Transaction | None) -> None:
         """Update customer aggregate stats via F() expressions."""
