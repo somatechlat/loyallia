@@ -706,8 +706,8 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 | Location management | ✅ Sites page CRUD + per-card `form.locations` array | Present |
 | Plan-based location limit | ✅ Enforced in `create_location` via `check_plan_limit(tenant, "locations")` (`LocationLimitTest`) | Closed 2026-12-05 |
 | Upgrade prompt on limit | ✅ `LocationPlanNotice` on sites page + card-creation locations step → `/billing/upgrade` | Closed 2026-12-05 |
-| $10/location add-on | ⏳ **PENDING DECISION** — see note below | Open (decision) |
-| Auto-activate after payment | ⏳ **PENDING DECISION** — depends on the add-on | Open (decision) |
+| $10/location add-on | 🔮 **FUTURE FEATURE REQUEST — NOT SCHEDULED** (product owner decision 2026-12-06: no payment provider exists yet; revisit when one is chosen) | Parked (future request) |
+| Auto-activate after payment | 🔮 **FUTURE FEATURE REQUEST — NOT SCHEDULED** — depends on the add-on | Parked (future request) |
 
 **Verdict (updated 2026-12-05):** Plan-based limit is enforced backend-side (`apps/tenants/api.py::create_location` + `common/plan_enforcement.py`) and surfaced frontend-side with an upgrade prompt (limit reached or plan without locations). Remaining scope is commercial, not functional.
 
