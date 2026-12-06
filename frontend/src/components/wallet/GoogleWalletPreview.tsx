@@ -525,6 +525,8 @@ interface GoogleWalletCardProps {
     background_color: string;
     text_color: string;
     central_background?: string;
+    /** B.7.3 stamp-area colour ("fondo debajo de los sellos"). */
+    stamp_area_background?: string;
     card_type: string;
     strip_image_url?: string;
     label_color?: string;
@@ -613,6 +615,15 @@ export function GoogleWalletCard({
   const programName = walletDesign?.google?.programName || form.name || t('wallet.preview.programName');
   const messages = walletDesign?.google?.messages ?? walletDesign?.googleAdvanced?.messages ?? [];
   const hero = resolveHeroMetric(form.card_type, passKind, cardTypeConfig, ctx, t);
+
+  // B.7.3 stamp-area colour ("fondo debajo de los sellos") on the progress
+  // zone: falls back to the central background, and yields entirely to a
+  // loaded background image ("si hay imagen cargada en artes, la imagen se
+  // prioriza").
+  const decorationBackground =
+    form.card_type === 'stamp' && !backgroundImage
+      ? form.stamp_area_background || form.central_background || ''
+      : '';
   const progress = resolveProgressMetric(form.card_type, passKind, cardTypeConfig, t);
 
   const googleRows = walletDesign?.googleRows;
@@ -814,7 +825,11 @@ export function GoogleWalletCard({
               Apple's `apple-decoration` (AppleWalletPreview): the stamp/progress
               grid is what Google Wallet surfaces as structured loyalty points —
               shapes and filled cells are honoured here in the studio preview. */}
-          <div className="shrink-0" data-testid="google-decoration">
+          <div
+            className="shrink-0"
+            data-testid="google-decoration"
+            style={decorationBackground ? { backgroundColor: decorationBackground, borderRadius: 12, padding: '8px 10px' } : undefined}
+          >
             {progress && (
               <ProgressSlots
                 filled={progress.filled}
@@ -929,6 +944,10 @@ export function GoogleWalletCard({
               />
               <span className={`${CARD_TYPE_SCALE.xs} font-mono tracking-wider text-zinc-700`}>
                 {form.barcode_alt_text || form.barcode_message || '0000 0000 0000'}
+              </span>
+              {/* B.7.4: branding line directly below the QR/barcode */}
+              <span className={`${CARD_TYPE_SCALE.xs} font-medium tracking-wide text-zinc-500`} data-testid="powered-by-loyallia">
+                {t('wallet.preview.poweredBy')}
               </span>
             </div>
           </div>

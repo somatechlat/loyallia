@@ -123,6 +123,8 @@ interface AppleWalletCardProps {
     label_color?: string;
     accent_color?: string;
     central_background?: string;
+    /** B.7.3 stamp-area colour ("fondo debajo de los sellos"). */
+    stamp_area_background?: string;
     card_type: string;
     strip_image_url?: string;
     discount_percentage?: string;
@@ -193,6 +195,16 @@ export function AppleWalletCard({
   const backgroundImage = walletDesign?.appleBackgroundUrl;
   const ctx = buildContext(form, cardTypeConfig, customerName, t);
   const crops = walletDesign?.imageCrops;
+
+  // B.7.3 stamp-area colour ("fondo debajo de los sellos"): falls back to the
+  // central background, and yields entirely to a loaded background image —
+  // "si hay imagen cargada en artes, la imagen se prioriza".
+  const decorationBackground =
+    form.card_type === 'stamp'
+      ? backgroundImage
+        ? ''
+        : form.stamp_area_background || form.central_background || ''
+      : form.central_background || '';
 
   const appleFields = walletDesign?.appleFields;
   const headerFields = appleFields?.headerFields?.length ? appleFields.headerFields : undefined;
@@ -615,7 +627,7 @@ export function AppleWalletCard({
         <div
           className="shrink-0"
           data-testid="apple-decoration"
-          style={form.central_background ? { backgroundColor: form.central_background, borderRadius: '8px', margin: '0 12px', padding: '8px 4px' } : undefined}
+          style={decorationBackground ? { backgroundColor: decorationBackground, borderRadius: '8px', margin: '0 12px', padding: '8px 4px' } : undefined}
         >
           {renderDecoration()}
         </div>
@@ -635,6 +647,10 @@ export function AppleWalletCard({
             <BarcodeSvg type={barcodeType} size={barcodeType === 'code_128' || barcodeType === 'pdf417' ? 68 : 38} message={form.barcode_message} />
             <span className={`${CARD_TYPE_SCALE.xs} font-mono tracking-wider text-neutral-700`}>
               {form.barcode_alt_text || form.barcode_message || t('wallet.preview.sampleBarcode')}
+            </span>
+            {/* B.7.4: branding line directly below the QR/barcode */}
+            <span className={`${CARD_TYPE_SCALE.xs} font-medium tracking-wide text-neutral-500`} data-testid="powered-by-loyallia">
+              {t('wallet.preview.poweredBy')}
             </span>
           </div>
         </div>

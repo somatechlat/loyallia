@@ -394,6 +394,8 @@ export function TemplatePreviewModal({ template, designState, onClose, onUse }: 
         description: designState.apple.description,
         background_color: designState.colors.background,
         text_color: designState.colors.foreground,
+        central_background: designState.colors.centralBackground || '',
+        stamp_area_background: designState.colors.stampAreaBackground || '',
         card_type: designState.cardType,
         strip_image_url: designState.images.strip?.url,
       };

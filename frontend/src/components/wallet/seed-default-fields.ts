@@ -48,6 +48,8 @@ export function seedDefaultWalletFields(cardType: CardType): UnifiedField[] {
         },
       }),
       field('reward', 'Recompensa', '{{program.reward_description}}', 'auxiliary', 0),
+      // B.7.4 "Fecha de registro de cliente" — enrollment date on the card.
+      field('enrollment_date', 'Fecha de registro', '{{pass.enrolled_date}}', 'auxiliary', 1),
     ],
     cashback: [
       ...common,

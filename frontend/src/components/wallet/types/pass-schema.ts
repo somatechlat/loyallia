@@ -268,6 +268,12 @@ export const TOKENS: Record<string, TokenDefinition> = {
     example: '2026-09-23',
     applicableCardTypes: [...ALL_CARD_TYPES],
   },
+  '{{pass.enrolled_date}}': {
+    label: 'Enrollment Date',
+    description: 'Date the customer enrolled in the loyalty program',
+    example: '2026-01-15',
+    applicableCardTypes: [...ALL_CARD_TYPES],
+  },
   '{{pass.barcode_data}}': {
     label: 'Barcode Data',
     description: 'Raw data encoded in the barcode',
@@ -315,6 +321,7 @@ export const LEGACY_ID_MAP: Readonly<Record<string, string>> = {
   session_count: '{{session.count}}',
   expiration_date: '{{pass.expiration_date}}',
   current_date: '{{pass.current_date}}',
+  enrolled_date: '{{pass.enrolled_date}}',
   barcode_data: '{{pass.barcode_data}}',
   qr_code: '{{pass.qr_code}}',
 };

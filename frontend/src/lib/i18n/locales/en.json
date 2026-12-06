@@ -711,7 +711,9 @@
         "savedPresets": "Saved presets",
         "label": "Labels",
         "centralBackground": "Central background",
-        "centralBackgroundDesc": "Background color for the central area of the card"
+        "centralBackgroundDesc": "Background color for the central area of the card",
+        "stampAreaBackground": "Background below the stamps",
+        "stampAreaBackgroundDesc": "Color below the stamps. If an image is uploaded in Artwork, the image takes priority."
       },
       "images": {
         "logo": "Program logo",
@@ -4043,9 +4045,11 @@
   "wallet.studio.backDesign.cardInfo.terms": "Terms of use",
   "wallet.studio.backDesign.cardInfo.expiry": "Expiration date",
   "wallet.studio.backDesign.cardInfo.nextReward": "Next reward",
+  "wallet.studio.backDesign.cardInfo.pointsToNextReward": "Points to next reward",
   "wallet.studio.backDesign.cardInfo.pointsBalance": "Points balance",
   "wallet.studio.backDesign.cardInfo.totalVisits": "Total visits",
   "wallet.studio.backDesign.cardInfo.rewardLevels": "Reward levels",
+  "wallet.studio.backDesign.cardInfo.rewardLevelDescriptions": "Reward level descriptions",
   "wallet.studio.backDesign.cardInfo.locations": "Branch locations",
   "wallet.studio.backDesign.cardInfo.companyName": "Company name",
   "wallet.studio.backDesign.cardInfo.issuer": "Issuer information",
@@ -4483,6 +4487,7 @@
   "wallet.preview.sampleYear": "2024",
   "wallet.preview.sampleCompany": "CORP",
   "wallet.preview.sampleBarcode": "0000 0000 0000",
+  "wallet.preview.poweredBy": "Powered By Loyallia",
   "wallet.preview.sampleAffiliateCode": "AFIL-001",
   "wallet.preview.emptyValue": "—",
   "wallet.preview.stampProgress": "Stamp progress: {filled} of {total}",

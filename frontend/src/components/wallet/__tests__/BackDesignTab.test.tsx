@@ -287,3 +287,60 @@ describe('BackDesignTab', () => {
     expect(screen.queryByRole('checkbox', { name: /Mostrar fecha de última actualización/i })).toBeDefined();
   });
 });
+
+describe('BackDesignTab card-info toggles (INF-02 vocabulary)', () => {
+  const props = {
+    backContent: createMockBackContent(),
+    onUpdateBackContent: vi.fn(),
+    appleConfig: createMockAppleConfig(),
+    googleConfig: createMockGoogleConfig(),
+    onUpdateGoogleConfig: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('creates a back field with the display label and runtime token', () => {
+    render(
+      <I18nProvider>
+        <BackDesignTab {...props} />
+      </I18nProvider>
+    );
+
+    // New §11 toggle (B.7.4 "puntos de la próxima recompensa").
+    const pointsCheckbox = screen.getByText('Puntos de la próxima recompensa').closest('label')!.querySelector('input')!;
+    fireEvent.click(pointsCheckbox);
+    expect(props.onUpdateBackContent).toHaveBeenCalledWith({
+      fields: [
+        expect.objectContaining({
+          id: 'card-info-points_to_next_reward',
+          label: 'Puntos de la próxima recompensa',
+          value: '{points_to_next_reward}',
+        }),
+      ],
+    });
+
+    // snake_case ids must use the catalog label, never leak the raw i18n key.
+    const rewardCheckbox = screen.getByText('Siguiente recompensa').closest('label')!.querySelector('input')!;
+    fireEvent.click(rewardCheckbox);
+    const lastCall = props.onUpdateBackContent.mock.calls.at(-1)![0] as { fields: Array<Record<string, unknown>> };
+    expect(lastCall.fields[0]).toMatchObject({
+      id: 'card-info-next_reward',
+      label: 'Siguiente recompensa',
+      value: '{next_reward}',
+    });
+
+    const levelsCheckbox = screen.getByText('Descripción de cada nivel').closest('label')!.querySelector('input')!;
+    fireEvent.click(levelsCheckbox);
+    const levelsCall = props.onUpdateBackContent.mock.calls.at(-1)![0] as { fields: Array<Record<string, unknown>> };
+    expect(levelsCall.fields.at(-1)).toMatchObject({
+      id: 'card-info-reward_level_descriptions',
+      value: '{reward_level_descriptions}',
+    });
+  });
+});

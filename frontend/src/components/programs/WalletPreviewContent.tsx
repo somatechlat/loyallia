@@ -84,6 +84,16 @@ function Perforation() {
   );
 }
 
+/** B.7.4 branding line rendered below the pass barcode ("Powered By Loyallia"). */
+function PoweredByFooter() {
+  const { t } = useI18n();
+  return (
+    <p className={`${CARD_TYPE_SCALE.xs} font-medium tracking-wide text-neutral-500`} data-testid="powered-by-loyallia">
+      {t('wallet.preview.poweredBy')}
+    </p>
+  );
+}
+
 /* ── Type-specific copy (i18n only) ────────────────────────────────────── */
 
 interface TypeCopy {
@@ -385,8 +395,9 @@ function ApplePassBody({
           style={{ background: palette.accentSoft }}
           aria-hidden
         />
-        <div className={`relative ${CARD_CHROME.barcodePlate} flex justify-center`}>
+        <div className={`relative ${CARD_CHROME.barcodePlate} flex flex-col items-center gap-1`}>
           <BarcodeSvg type="qr_code" size={28} message={copy.primaryValue} />
+          <PoweredByFooter />
         </div>
       </div>
     </div>
@@ -566,8 +577,9 @@ function PassBody({
 
       {/* Barcode */}
       <div className="flex justify-center pb-3 pt-1">
-        <div className="bg-white rounded-lg p-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.28)] ring-1 ring-black/5">
+        <div className="bg-white rounded-lg p-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.28)] ring-1 ring-black/5 flex flex-col items-center gap-1">
           <BarcodeSvg type="qr_code" size={28} message={copy.primaryValue} />
+          <PoweredByFooter />
         </div>
       </div>
     </div>

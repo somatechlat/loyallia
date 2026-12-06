@@ -140,3 +140,94 @@ describe('AppleWalletCard user palette', () => {
     expect(illegible).toEqual([]);
   });
 });
+
+describe('stamp-area background (B.7.3)', () => {
+  it('Apple: stampAreaBackground paints the decoration zone', () => {
+    render(
+      <I18nProvider>
+        <AppleWalletCard
+          form={{ ...stampForm, stamp_area_background: '#123456' }}
+          barcodeType="qr_code"
+          cardTypeConfig={stampConfig}
+          deviceFrame={false}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('apple-decoration').style.backgroundColor).toMatch(/rgb\(18,\s*52,\s*86\)/);
+  });
+
+  it('Apple: falls back to the central background when unset', () => {
+    render(
+      <I18nProvider>
+        <AppleWalletCard
+          form={{ ...stampForm, central_background: '#222222' }}
+          barcodeType="qr_code"
+          cardTypeConfig={stampConfig}
+          deviceFrame={false}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('apple-decoration').style.backgroundColor).toMatch(/rgb\(34,\s*34,\s*34\)/);
+  });
+
+  it('Apple: a loaded background image takes priority over the colour', () => {
+    render(
+      <I18nProvider>
+        <AppleWalletCard
+          form={{ ...stampForm, stamp_area_background: '#123456' }}
+          barcodeType="qr_code"
+          cardTypeConfig={stampConfig}
+          deviceFrame={false}
+          walletDesign={{ appleBackgroundUrl: 'https://cdn.example.com/bg.png' }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('apple-decoration').style.backgroundColor).toBe('');
+  });
+
+  it('Google: stampAreaBackground paints the progress zone and the image suppresses it', () => {
+    const { unmount } = render(
+      <I18nProvider>
+        <GoogleWalletCard
+          form={{ ...stampForm, stamp_area_background: '#123456' }}
+          barcodeType="qr_code"
+          cardTypeConfig={stampConfig}
+          deviceFrame={false}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('google-decoration').style.backgroundColor).toMatch(/rgb\(18,\s*52,\s*86\)/);
+    unmount();
+
+    render(
+      <I18nProvider>
+        <GoogleWalletCard
+          form={{ ...stampForm, stamp_area_background: '#123456' }}
+          barcodeType="qr_code"
+          cardTypeConfig={stampConfig}
+          deviceFrame={false}
+          walletDesign={{ googleBackgroundUrl: 'https://cdn.example.com/bg.png' }}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('google-decoration').style.backgroundColor).toBe('');
+  });
+});
+
+describe('powered-by footer (B.7.4)', () => {
+  it('renders the branding line under the barcode in both previews', () => {
+    render(
+      <I18nProvider>
+        <div>
+          <AppleWalletCard form={stampForm} barcodeType="qr_code" cardTypeConfig={stampConfig} deviceFrame={false} />
+          <GoogleWalletCard form={stampForm} barcodeType="qr_code" cardTypeConfig={stampConfig} deviceFrame={false} />
+        </div>
+      </I18nProvider>,
+    );
+    const footers = screen.getAllByTestId('powered-by-loyallia');
+    expect(footers).toHaveLength(2);
+    for (const footer of footers) {
+      expect(footer.textContent).toBe('Powered By Loyallia');
+    }
+  });
+});

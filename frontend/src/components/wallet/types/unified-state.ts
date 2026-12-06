@@ -183,6 +183,12 @@ export interface WalletColors {
   accent: string;
   /** Background color for the central content area (coupon strip, cashback zone). Empty = use card background. */
   centralBackground?: string;
+  /**
+   * Stamp-card area background — "fondo debajo de los sellos" (B.7.3).
+   * Empty = fall back to `centralBackground`. Not painted when a background
+   * image is uploaded: the image takes priority over the color.
+   */
+  stampAreaBackground?: string;
 }
 
 export interface WalletImages {

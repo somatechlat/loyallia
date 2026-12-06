@@ -31,6 +31,9 @@ const COLOR_FIELDS: Array<{ key: ColorKey; labelKey: string; descKey: string }> 
   { key: 'label', labelKey: 'wallet.studio.colors.label', descKey: 'wallet.studio.colors.labelDesc' },
   { key: 'accent', labelKey: 'wallet.studio.colors.accent', descKey: 'wallet.studio.colors.accentDesc' },
   { key: 'centralBackground', labelKey: 'wallet.studio.colors.centralBackground', descKey: 'wallet.studio.colors.centralBackgroundDesc' },
+  // B.7.3 stamp-card area colour ("fondo debajo de los sellos"). The label is
+  // stamp-aware; the image-priority rule lives in the description.
+  { key: 'stampAreaBackground', labelKey: 'wallet.studio.colors.stampAreaBackground', descKey: 'wallet.studio.colors.stampAreaBackgroundDesc' },
 ];
 
 function CopyIcon({ className }: { className?: string }) {

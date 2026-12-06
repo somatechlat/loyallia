@@ -139,9 +139,11 @@ const CARD_INFO_FIELDS = [
   { id: 'terms', labelKey: 'wallet.studio.backDesign.cardInfo.terms' },
   { id: 'expiry', labelKey: 'wallet.studio.backDesign.cardInfo.expiry' },
   { id: 'next_reward', labelKey: 'wallet.studio.backDesign.cardInfo.nextReward' },
+  { id: 'points_to_next_reward', labelKey: 'wallet.studio.backDesign.cardInfo.pointsToNextReward' },
   { id: 'points_balance', labelKey: 'wallet.studio.backDesign.cardInfo.pointsBalance' },
   { id: 'total_visits', labelKey: 'wallet.studio.backDesign.cardInfo.totalVisits' },
   { id: 'reward_levels', labelKey: 'wallet.studio.backDesign.cardInfo.rewardLevels' },
+  { id: 'reward_level_descriptions', labelKey: 'wallet.studio.backDesign.cardInfo.rewardLevelDescriptions' },
   { id: 'locations', labelKey: 'wallet.studio.backDesign.cardInfo.locations' },
   { id: 'company_name', labelKey: 'wallet.studio.backDesign.cardInfo.companyName' },
   { id: 'issuer_info', labelKey: 'wallet.studio.backDesign.cardInfo.issuer' },
@@ -437,7 +439,10 @@ export function BackDesignTab({ backContent, onUpdateBackContent, appleConfig: _
 
   const handleToggleCardInfo = useCallback((fieldId: string, checked: boolean) => {
     if (checked) {
-      const label = t(`wallet.studio.backDesign.cardInfo.${fieldId}`);
+      // The catalog holds the display label key — the raw id is snake_case
+      // (`points_to_next_reward`) while the i18n keys are camelCase.
+      const catalog = CARD_INFO_FIELDS.find((f) => f.id === fieldId);
+      const label = t(catalog?.labelKey ?? `wallet.studio.backDesign.cardInfo.${fieldId}`);
       const newField: BackField = {
         id: `card-info-${fieldId}`,
         label,

@@ -89,7 +89,7 @@ describe('ImagesTab', () => {
   it('renders logo upload zone with correct labels', () => {
     renderWithI18n(<ImagesTab {...baseProps} />);
     expect(screen.getByText('Arrastra una imagen o haz click')).toBeDefined();
-    const formatTexts = screen.getAllByText(/Formatos: PNG, JPG, WebP/);
+    const formatTexts = screen.getAllByText(/Formato: PNG/);
     expect(formatTexts.length).toBeGreaterThanOrEqual(2); // logo + strip zones
     expect(screen.getAllByText(/Tamaño máximo: 25 MB/).length).toBeGreaterThanOrEqual(2);
   });
@@ -102,7 +102,7 @@ describe('ImagesTab', () => {
   it('renders additional image rows', () => {
     renderWithI18n(<ImagesTab {...baseProps} />);
     expect(screen.getByText('Icono Apple')).toBeDefined();
-    expect(screen.getByText('29×29pt, mostrado en notificaciones')).toBeDefined();
+    expect(screen.getByText('58×58 px, mostrado en notificaciones')).toBeDefined();
     expect(screen.getByText('Miniatura')).toBeDefined();
     expect(screen.getByText('Fondo')).toBeDefined();
     expect(screen.getByText('Wide Logo')).toBeDefined();
@@ -245,8 +245,8 @@ describe('ImagesTab', () => {
 
   it('renders platform helper text for strip section', () => {
     renderWithI18n(<ImagesTab {...baseProps} />);
-    expect(screen.getByText(/Apple: Banner detrás de campos \(375×123pt\)/)).toBeDefined();
-    expect(screen.getByText(/Google: Banner superior \(1032×336px\)/)).toBeDefined();
+    expect(screen.getByText(/Apple: Banner detrás de campos \(750×246 px\)/)).toBeDefined();
+    expect(screen.getByText(/Google: Banner superior \(1032×336 px\)/)).toBeDefined();
   });
 
   it('renders auto-generate checkbox when logo exists', () => {

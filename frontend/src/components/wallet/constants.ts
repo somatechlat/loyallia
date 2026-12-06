@@ -645,6 +645,7 @@ export const DEFAULT_COLORS: WalletColors = {
   label: '#9CA3AF',
   accent: '#3B82F6',
   centralBackground: '',
+  stampAreaBackground: '',
 };
 
 export const DEFAULT_BARCODE: BarcodeConfig = {
