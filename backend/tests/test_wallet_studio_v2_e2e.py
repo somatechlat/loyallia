@@ -23,29 +23,11 @@ from apps.customers.pass_engine.apple_pass import generate_pkpass
 from apps.customers.pass_engine.google_pass import generate_google_wallet_url
 from common.vault import clear_test_overrides, set_test_override
 from tests.factories import make_card, make_customer, make_customer_pass, make_tenant
-
-# Real self-signed certificate for testing (same as test_wallet.py)
-TEST_CERT_PEM = """-----BEGIN CERTIFICATE-----
-MIIC/zCCAeegAwIBAgIUEZcRLn/yVjSX6M1wUd7BXe480L8wDQYJKoZIhvcNAQEL
-BQAwDzENMAsGA1UEAwwEVGVzdDAeFw0yNjA2MDQxNTMxMTJaFw0yNjA2MDUxNTMx
-MTJaMA8xDTALBgNVBAMMBFRlc3QwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEK
-AoIBAQCn5rUIcRknZE5X4UeG5c3NlIADi5gMJ8YSk8KC/ab9IfmCiPJhfDjVnuVf
-tRmzupwyf5OKRwMEf4v3PXMjCe8wUyTXpWZjbQmkd9nfVqfbmVZ2FN9IeUxXmRfm
-Y2b3XEFdpvo0APzvAslE+m7X2VIcWkA8/yaKvPMtjM8Oh3X2hgEURwirtpGYwen8
-n+d8WF4CutwsulYeymlAlH7qnUjJvoButbnnnC0Br+SOgmEtO/Pxv7HAAkAz1Wp1
-5h21+7+Q1SXIv9t1YtOzKUrRKcnwEd4NIn34SpEz2Bf0OWCsOsW5TQJuwgEZjr+2
-USu9O3oLEToyugaSlDOz4rEIgyEPAgMBAAGjUzBRMB0GA1UdDgQWBBSapo+9DFjX
-5HT40evp8LQGoGUISTAfBgNVHSMEGDAWgBSapo+9DFjX5HT40evp8LQGoGUISTAP
-BgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBAQBbopyxMKRXjaQ0zUhn
-0zyY3hdtFa7738943KoGnrdnTM6UeU87/HgZ9xYe2kE5oSbhcn1+s6sV+71tEqwu
-HmQ+kkPvOtImDtUxDeAtCBB43mv2ZHzrHfhiKRtiqNQYBoVFOFdA9gyikzbpQk8s
-hkmAUx+ARNIWQX9Lkaq3hn8pTswQjKd+r1Hv+ZWLlXkSnZS1GAB26QhUhlSRKkJp
-K3Et+3fifAI5wiw4Lz50gCZjk6i5LPjIDlu7uRv1AFxEjZj68RHeCPZdnRDRjrfe
-kNoAvgOsfbecuYDRsP/1CRgE4UtZmu9iD8zU5ywf+VN+40E7kBUSNkmaECsGNCTJ
-WY6g
------END CERTIFICATE-----"""
-
-TEST_KEY_PEM = """REDACTED: test signing key material removed from repository history"""
+from tests.wallet_crypto_fixtures import (
+    TEST_CERT_PEM,
+    TEST_KEY_PEM,
+    TEST_SERVICE_ACCOUNT_JSON,
+)
 
 TEST_WWDR_PEM = """-----BEGIN CERTIFICATE-----
 MIIC/zCCAeegAwIBAgIUfszuFs3q9+1Fdx5f8mT0/qwlzOswDQYJKoZIhvcNAQEL
@@ -66,17 +48,6 @@ nwea455vDPwYL+4llBGrSYxp6aGYIhKV81AuHJJRBYo0cM/1E12UAOMHSP6M2nld
 Af3oeBowQV1bT2lCT2xq/ukG95T15k/9VMo8nQIS8163UCRS42ZH3v2MqslTcynu
 Hx+i
 -----END CERTIFICATE-----"""
-
-TEST_SERVICE_ACCOUNT_JSON = """{
-  \"type\": \"service_account\",
-  \"project_id\": \"test-project\",
-  \"private_key_id\": \"test-key-id\",
-  \"private_key\": \"REDACTED: test signing key material removed from repository history\\n\",
-  \"client_email\": \"test@test-project.iam.gserviceaccount.com\",
-  \"client_id\": \"123456789\",
-  \"auth_uri\": \"https://accounts.google.com/o/oauth2/auth\",
-  \"token_uri\": \"https://oauth2.googleapis.com/token\"
-}"""
 
 
 def _make_v2_wallet_studio(card_name: str, card_type: str) -> dict:
