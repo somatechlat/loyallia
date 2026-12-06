@@ -2,7 +2,7 @@ import type { WalletPassStudioState, CardType, Industry } from '@/components/wal
 import type { UnifiedField } from '@/components/wallet/types/unified-field';
 import type { BackField } from '@/components/wallet/types/back-content';
 import { DEFAULT_COLORS, DEFAULT_BARCODE } from '@/components/wallet/constants';
-import { getDefaultCardTypeConfig, type CashbackCardConfig, type CouponCardConfig } from '@/components/wallet/types/card-type-config';
+import { getDefaultCardTypeConfig, STAMPS_REQUIRED_MAX, type CashbackCardConfig, type CouponCardConfig, type StampCardConfig } from '@/components/wallet/types/card-type-config';
 import {
   getDefaultProgramNotifications,
   parseProgramNotifications,
@@ -52,6 +52,7 @@ const CARD_TYPE_MAP: Record<string, CardType> = {
  *   cardTypeConfig.coupon.expiryReminder       ↔ meta.push_expiry_reminder
  *   cardTypeConfig.coupon.expiryReminderTitle  ↔ meta.push_reminder_title
  *   cardTypeConfig.coupon.expiryReminderMessage ↔ meta.push_reminder_message
+ *   cardTypeConfig.stamp.stampsRequired         ↔ meta.stamps_required
  */
 
 /** Stable id of the notification-only field carrying the coupon expiry reminder. */
@@ -133,6 +134,16 @@ export function mergeWizardMetaIntoCardTypeConfig(
     if (hasMeta) patch = cashbackExpiryConfigFromMeta(meta);
   } else if (design.cardType === 'coupon') {
     patch = couponPushConfigFromMeta(meta);
+  } else if (design.cardType === 'stamp') {
+    // STP-02: stamps-required is a single source mirrored across the wizard
+    // config step and the studio StampTab. Clamp to the 30-stamp ceiling here
+    // so a hand-edited draft can never exceed the cap.
+    const required = meta.stamps_required;
+    if (typeof required === 'number' && Number.isFinite(required)) {
+      patch = {
+        stampsRequired: Math.min(STAMPS_REQUIRED_MAX, Math.max(1, Math.round(required))),
+      };
+    }
   }
   const keys = Object.keys(patch);
   if (keys.length === 0) return design;
@@ -162,6 +173,9 @@ export function wizardMetaFromCardTypeConfig(
   if (state.cardType === 'coupon') {
     return couponPushMetaFromConfig(state);
   }
+  if (state.cardType === 'stamp') {
+    return stampRequiredMetaFromConfig(state);
+  }
   return {};
 }
 
@@ -180,6 +194,17 @@ function cashbackExpiryMetaFromConfig(state: WalletPassStudioState): Record<stri
       ? cfg.creditExpiryDays
       : undefined;
   return creditExpiryMeta(mode, days);
+}
+
+/**
+ * Metadata-root mirror for the studio stamp config: `stamps_required` is the
+ * key the program config step and the backend rewards payload read.
+ */
+function stampRequiredMetaFromConfig(state: WalletPassStudioState): Record<string, unknown> {
+  const cfg = state.cardTypeConfig as Partial<StampCardConfig>;
+  return typeof cfg.stampsRequired === 'number' && Number.isFinite(cfg.stampsRequired)
+    ? { stamps_required: cfg.stampsRequired }
+    : {};
 }
 
 /**
@@ -367,6 +392,10 @@ export function buildWalletDesignMetadata(
   );
   const reminderField = couponCfg ? couponExpiryReminderField(couponCfg) : null;
   return {
+    // STP-02: stamps-required is a single source of truth in the studio
+    // cardTypeConfig; persist it at the metadata root (the key the program
+    // config step and the backend read) so every save path stays aligned.
+    ...(state.cardType === 'stamp' ? stampRequiredMetaFromConfig(state) : {}),
     // HIGH-1: persist the cashback credit-expiry contract at the metadata root
     // (cards.models reads `credit_expiry_mode` / `credit_expiry_days`). The
     // studio `cardTypeConfig` is the single source of truth for these values,

@@ -4,11 +4,15 @@
 
 'use client';
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import type { StampCardConfig } from '@/components/wallet/types/card-type-config';
+import { STAMPS_REQUIRED_MAX } from '@/components/wallet/types/card-type-config';
 import { IconPicker } from '@/components/wallet/studio/IconPicker';
 import { NumberInput } from '@/components/ui/NumberInput';
+import Tooltip from '@/components/ui/Tooltip';
+import { uploadFile } from '@/lib/upload';
+import { ImageCropEditor } from '@/components/wallet/studio/ImageCropEditor';
 
 export interface StampTabProps {
   config: StampCardConfig;
@@ -37,6 +41,135 @@ function ShapePreview({ shape, color }: { shape: StampCardConfig['stampShape']; 
     <svg viewBox="0 0 24 24" className="w-5 h-5" fill={color} stroke={color} strokeWidth="1.5">
       <path d={paths[shape]} />
     </svg>
+  );
+}
+
+/** Custom stamp glyphs are tiny on the pass art — one weight budget for both slots. */
+const CUSTOM_STAMP_ICON_MAX_MB = 1;
+
+function isCustomStampIcon(value: string): boolean {
+  return value.startsWith('http') || value.startsWith('/') || value.startsWith('data:');
+}
+
+/**
+ * One stamp-glyph slot: generic icon library OR a custom PNG upload with the
+ * non-destructive crop menu (client B.7.2 — "subir su propio diseño de sello
+ * ... con el menu de recorte"). PNG-only and weight-checked at the UI level.
+ */
+function StampIconField({
+  label,
+  value,
+  crop,
+  testId,
+  pickerTestId,
+  onChange,
+  onCropChange,
+}: {
+  label: string;
+  value: string;
+  crop?: NonNullable<StampCardConfig['stampIconCrop']>;
+  testId: string;
+  pickerTestId: string;
+  onChange: (value: string) => void;
+  onCropChange: (crop: NonNullable<StampCardConfig['stampIconCrop']>) => void;
+}) {
+  const { t } = useI18n();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showEditor, setShowEditor] = useState(false);
+  const isCustom = isCustomStampIcon(value);
+
+  const handleFile = useCallback(
+    async (file: File | undefined) => {
+      if (!file) return;
+      setError(null);
+      const isPng = file.type === 'image/png' || file.name.toLowerCase().endsWith('.png');
+      if (!isPng) {
+        setError(t('wallet.studio.stamp.customIconPngOnly'));
+        return;
+      }
+      if (file.size > CUSTOM_STAMP_ICON_MAX_MB * 1024 * 1024) {
+        setError(t('wallet.studio.stamp.customIconTooBig', { maxSize: CUSTOM_STAMP_ICON_MAX_MB }));
+        return;
+      }
+      setUploading(true);
+      try {
+        const url = await uploadFile(file, false);
+        if (!url) throw new Error('UPLOAD_FAILED');
+        onChange(url);
+      } catch (err: unknown) {
+        console.error('[StampTab] Custom stamp icon upload failed:', err);
+        setError(t('wallet.studio.stamp.uploadError'));
+      } finally {
+        setUploading(false);
+      }
+    },
+    [onChange, t]
+  );
+
+  return (
+    <div className="space-y-1" data-testid={testId}>
+      <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">{label}</label>
+      <div data-testid={pickerTestId}>
+        <IconPicker value={isCustom ? '' : value} onChange={onChange} category="stamp" />
+      </div>
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 text-[10px] font-medium text-neutral-700 dark:text-neutral-300 hover:border-blue-400 transition-colors disabled:opacity-50"
+          data-testid={`${testId}-upload`}
+        >
+          {uploading ? t('wallet.studio.upload.uploading') : t('wallet.studio.stamp.customIconUpload')}
+        </button>
+        {isCustom && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowEditor((v) => !v)}
+              className="px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 text-[10px] font-medium text-neutral-700 dark:text-neutral-300 hover:border-blue-400 transition-colors"
+              data-testid={`${testId}-crop-toggle`}
+            >
+              {showEditor ? t('wallet.studio.upload.closeEditor') : t('wallet.studio.upload.editImage')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onChange('');
+                setShowEditor(false);
+              }}
+              className="px-2 py-1 rounded-md border border-rose-200 dark:border-rose-800 text-[10px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors"
+              data-testid={`${testId}-remove`}
+            >
+              {t('wallet.studio.stamp.customIconRemove')}
+            </button>
+          </>
+        )}
+      </div>
+      <p className="text-[9px] text-neutral-400 dark:text-neutral-500 font-mono">{t('wallet.studio.stamp.customIconGuide')}</p>
+      {isCustom && showEditor && (
+        <ImageCropEditor
+          imageUrl={value}
+          aspectRatio="1"
+          initialState={crop}
+          onChange={(next) => onCropChange(next)}
+        />
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,.png"
+        className="hidden"
+        disabled={uploading}
+        onChange={(e) => {
+          void handleFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {error && <p className="text-[10px] text-rose-500 dark:text-rose-400">{error}</p>}
+    </div>
   );
 }
 
@@ -90,7 +223,7 @@ export function StampTab({ config, onChange }: StampTabProps) {
       {/* Stamps required — prominent first field */}
       <div className="space-y-0.5">
         <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">{t('wallet.studio.stamp.stampsRequired')}</label>
-        <NumberInput integer min={1} max={30} value={config.stampsRequired} onValueChange={(v) => v !== null && onChange({ stampsRequired: v })} className="w-full px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" data-testid="stamps-required-input" />
+        <NumberInput integer min={1} max={STAMPS_REQUIRED_MAX} value={config.stampsRequired} onValueChange={(v) => v !== null && onChange({ stampsRequired: v })} className="w-full px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" data-testid="stamps-required-input" />
       </div>
 
       {validationErrors.length > 0 && (
@@ -203,15 +336,25 @@ export function StampTab({ config, onChange }: StampTabProps) {
         </div>
       </div>
 
-      <div className="space-y-0.5">
-        <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">{t('wallet.studio.stamp.emptyIcon')}</label>
-        <div data-testid="icon-picker-stampIcon"><IconPicker value={config.stampIcon} onChange={(iconId) => onChange({ stampIcon: iconId })} category="stamp" /></div>
-      </div>
+      <StampIconField
+        label={t('wallet.studio.stamp.emptyIcon')}
+        value={config.stampIcon}
+        crop={config.stampIconCrop}
+        testId="stamp-icon-field"
+        pickerTestId="icon-picker-stampIcon"
+        onChange={(iconId) => onChange({ stampIcon: iconId })}
+        onCropChange={(crop) => onChange({ stampIconCrop: crop })}
+      />
 
-      <div className="space-y-0.5">
-        <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">{t('wallet.studio.stamp.filledIcon')}</label>
-        <div data-testid="icon-picker-stampFilledIcon"><IconPicker value={config.stampFilledIcon} onChange={(iconId) => onChange({ stampFilledIcon: iconId })} category="stamp" /></div>
-      </div>
+      <StampIconField
+        label={t('wallet.studio.stamp.filledIcon')}
+        value={config.stampFilledIcon}
+        crop={config.stampFilledIconCrop}
+        testId="stamp-filled-icon-field"
+        pickerTestId="icon-picker-stampFilledIcon"
+        onChange={(iconId) => onChange({ stampFilledIcon: iconId })}
+        onCropChange={(crop) => onChange({ stampFilledIconCrop: crop })}
+      />
 
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-0.5">
@@ -235,6 +378,17 @@ export function StampTab({ config, onChange }: StampTabProps) {
           <div className="flex gap-1">
             <button type="button" onClick={() => handleStampTypeChange('visit')} className={`flex-1 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors ${config.stampType === 'visit' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700' : 'border-neutral-200 text-neutral-600'}`} data-testid="stamp-type-visit">{t('wallet.studio.stamp.visit')}</button>
             <button type="button" onClick={() => handleStampTypeChange('consumption')} className={`flex-1 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors ${config.stampType === 'consumption' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700' : 'border-neutral-200 text-neutral-600'}`} data-testid="stamp-type-consumption">{t('wallet.studio.stamp.consumption')}</button>
+          </div>
+          {/* Floating info per option (client B.6.1) — same copy as the wizard config step. */}
+          <div className="flex gap-1">
+            <div className="flex-1 flex items-start gap-1" data-testid="stamp-type-visit-info">
+              <Tooltip text={t('programs.stampConfig.visitTooltip')} position="bottom" size={12} />
+              <span className="text-[9px] text-neutral-400 dark:text-neutral-500 leading-tight">{t('programs.stampConfig.visitExample')}</span>
+            </div>
+            <div className="flex-1 flex items-start gap-1" data-testid="stamp-type-consumption-info">
+              <Tooltip text={t('programs.stampConfig.consumptionTooltip')} position="bottom" size={12} />
+              <span className="text-[9px] text-neutral-400 dark:text-neutral-500 leading-tight">{t('programs.stampConfig.consumptionExample')}</span>
+            </div>
           </div>
         </div>
       </div>

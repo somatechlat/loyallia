@@ -148,9 +148,25 @@ describe('wizard ↔ studio credit expiry sync', () => {
   it('leaves non-cashback designs and keyless metadata untouched', () => {
     const stamp = makeDefaultStateFor('stamp');
     expect(mergeWizardMetaIntoCardTypeConfig(stamp, { credit_expiry_days: 10 })).toBe(stamp);
-    expect(wizardMetaFromCardTypeConfig(stamp)).toEqual({});
+    // STP-02: the stamp mirror exposes only stamps_required (its own key).
+    const stampCfg = stamp.cardTypeConfig as { stampsRequired: number };
+    expect(wizardMetaFromCardTypeConfig(stamp)).toEqual({ stamps_required: stampCfg.stampsRequired });
     const design = cashbackState({ creditExpiryType: 'unlimited', creditExpiryDays: 365 });
     expect(mergeWizardMetaIntoCardTypeConfig(design, {})).toBe(design);
+  });
+
+  it('mirrors stamps_required between the wizard config step and the studio', () => {
+    const stamp = makeDefaultStateFor('stamp');
+    const merged = mergeWizardMetaIntoCardTypeConfig(stamp, { stamps_required: 12 });
+    expect((merged.cardTypeConfig as { stampsRequired: number }).stampsRequired).toBe(12);
+    expect(wizardMetaFromCardTypeConfig(merged)).toEqual({ stamps_required: 12 });
+    // STP-02 ceiling: 30 stamps max, floored at 1.
+    const capped = mergeWizardMetaIntoCardTypeConfig(stamp, { stamps_required: 45 });
+    expect((capped.cardTypeConfig as { stampsRequired: number }).stampsRequired).toBe(30);
+    const floored = mergeWizardMetaIntoCardTypeConfig(stamp, { stamps_required: -3 });
+    expect((floored.cardTypeConfig as { stampsRequired: number }).stampsRequired).toBe(1);
+    // Non-numeric metadata never patches the studio config.
+    expect(mergeWizardMetaIntoCardTypeConfig(stamp, { stamps_required: 'ten' })).toBe(stamp);
   });
 });
 

@@ -2,7 +2,14 @@
  * Card-type-specific configuration types for the Wallet Pass Studio.
  */
 
-import type { CardType } from './unified-state';
+import type { CardType, ImageAsset } from './unified-state';
+
+/**
+ * Maximum stamps required for a reward (STP-02) — the client caps a stamp
+ * card at 30 stamps. Shared by the wizard config step, the studio StampTab
+ * and the meta↔config mirror so every surface enforces the same ceiling.
+ */
+export const STAMPS_REQUIRED_MAX = 30;
 
 export interface StampCardConfig {
   cardType: 'stamp';
@@ -22,6 +29,10 @@ export interface StampCardConfig {
   stampIcon: string;
   /** Visual customization: icon ID for filled stamp (resolved by IconRenderer) */
   stampFilledIcon: string;
+  /** Crop/transform for a custom PNG empty-stamp glyph (non-destructive, preview art). */
+  stampIconCrop?: NonNullable<ImageAsset['crop']>;
+  /** Crop/transform for a custom PNG filled-stamp glyph (non-destructive, preview art). */
+  stampFilledIconCrop?: NonNullable<ImageAsset['crop']>;
   /** Visual customization: color of filled stamps */
   stampColor: string;
   /** Visual customization: grid layout for stamp display */

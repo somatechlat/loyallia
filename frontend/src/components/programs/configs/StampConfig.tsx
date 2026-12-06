@@ -4,6 +4,7 @@ import React, { useCallback } from 'react';
 import { useI18n } from '@/lib/i18n';
 import Tooltip from '@/components/ui/Tooltip';
 import { NumberInput } from '@/components/ui/NumberInput';
+import { STAMPS_REQUIRED_MAX } from '@/components/wallet/types/card-type-config';
 import type { ConfigProps } from './types';
 
 const StampConfig = React.memo(function StampConfig({ meta, setMeta }: ConfigProps) {
@@ -14,6 +15,25 @@ const StampConfig = React.memo(function StampConfig({ meta, setMeta }: ConfigPro
 
   return (
     <div className="space-y-5">
+      {/* Stamps Required — first setting (STP-02): the reward goal is the
+          anchor of the stamp config and mirrors the studio StampTab. */}
+      <div>
+        <div className="flex items-center gap-2 mb-1">
+          <label className="label mb-0">{t('programs.stampConfig.stampsRequired')}</label>
+          <Tooltip text={t('programs.stampConfig.stampsRequiredTooltip')} />
+        </div>
+        <p className="text-xs text-surface-400 italic mb-3">{t('programs.stampConfig.stampsRequiredSubtitle')}</p>
+        {/* stamps_required is the TOTAL needed for the reward in every mode
+            (pass builders render it as the goal; the earn strategy triggers
+            REWARD_READY at this count) — one goal input, no per-visit equation.
+            Capped at 30 (STP-02). */}
+        <div className="flex items-center gap-2">
+          <NumberInput integer min={1} max={STAMPS_REQUIRED_MAX} className="input w-20" value={meta.stamps_required as number ?? 10}
+            onValueChange={v => set('stamps_required', v ?? 10)} />
+          <span className="text-xs text-surface-500">{t('programs.stampConfig.stampsLabel')}</span>
+        </div>
+      </div>
+
       {/* Stamp Type Selector */}
       <div>
         <div className="flex items-center gap-2 mb-2">
@@ -66,23 +86,6 @@ const StampConfig = React.memo(function StampConfig({ meta, setMeta }: ConfigPro
             </div>
           </div>
         )}
-      </div>
-
-      {/* Stamps Required — Two-column layout */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <label className="label mb-0">{t('programs.stampConfig.stampsRequired')}</label>
-          <Tooltip text={t('programs.stampConfig.stampsRequiredTooltip')} />
-        </div>
-        <p className="text-xs text-surface-400 italic mb-3">{t('programs.stampConfig.stampsRequiredSubtitle')}</p>
-        {/* stamps_required is the TOTAL needed for the reward in every mode
-            (pass builders render it as the goal; the earn strategy triggers
-            REWARD_READY at this count) — one goal input, no per-visit equation. */}
-        <div className="flex items-center gap-2">
-          <NumberInput integer min={1} max={99} className="input w-20" value={meta.stamps_required as number ?? 10}
-            onValueChange={v => set('stamps_required', v ?? 10)} />
-          <span className="text-xs text-surface-500">{t('programs.stampConfig.stampsLabel')}</span>
-        </div>
       </div>
 
       {/* Reward Section */}
