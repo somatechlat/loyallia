@@ -1,9 +1,9 @@
 ---
 title: "GAP ANALYSIS REPORT — Loyallia"
 document_id: "LOYALLIA-DOC-GAP-ANALYSIS-001"
-version: "1.0"
+version: "1.2"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-06"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-GAP-ANALYSIS-001 |
 | **Title** | GAP ANALYSIS REPORT — Loyallia |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-06 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -42,6 +42,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-12-06 | Engineering Lead | Closed client-request rows §6, §7, §8, §9, §10, §11, §21, §26, §27, §30 with implementation locations and commit references; recorded Apple/Google platform constraints for the stamp-area zone color and the "Powered By Loyallia" front footer (B.7.3/B.7.4) |
+| 1.2 | 2026-12-06 | Engineering Lead | Closed rewards rows §14 (CPN-03 linked-card issuance), §17 (tier ladder + multiplier enforcement) and §18 (happy hours) with implementation locations; recorded the Apple/Google "pass cannot morph in place" platform constraint for §14 and kept §16 "Points permanent vs time-limited" open with the honest residual (no runtime expiry enforcement — config-only) |
 
 ### Distribution List
 
@@ -443,13 +444,15 @@ parent_document: "N/A"
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| Linked card template | ❌ **NOT implemented** | **GAP** — Entirely new feature |
-| Select from existing cards | ❌ **NOT implemented** | **GAP** |
-| Card naming convention (type + name) | ❌ **NOT implemented** | **GAP** — Cards should auto-name as "Tipo + Nombre" |
+| Linked card template | ✅ **IMPLEMENTED** (2026-12-06) — redeeming a coupon issues the configured card: `backend/apps/customers/services/linked_card_issuance.py` + `backend/apps/redemption/strategies/coupon.py::_post_record` (CustomerPass + `Enrollment(enrollment_method="coupon_redemption")` + QR + wallet enroll notification) | Closed |
+| Select from existing cards | ✅ **IMPLEMENTED** (2026-12-06) — `frontend/src/components/programs/LinkedCardSelector.tsx` + `frontend/src/lib/linked-card.ts` (stores the `linked_card_id` / `linked_card_name` / `linked_card_type` triple; validated by `backend/apps/cards/models.py::validate_linked_card_config`) | Closed |
+| Card naming convention (type + name) | ✅ **IMPLEMENTED** (2026-12-06) — `frontend/src/lib/linked-card.ts::linkedCardDisplayName` renders "Card Type — Custom Name" in the selector and review step | Closed |
 
-**Verdict:** NOT IMPLEMENTED. Entirely new feature.
+**Verdict:** IMPLEMENTED (2026-12-06). Redeeming a coupon configured with a `linked_card_id` issues the linked card to the redeeming customer: exactly one `CustomerPass` per (customer, card) enforced by the unique constraint + `get_or_create`, an `Enrollment` recorded only on first issuance, and a two-sided link to the redemption (`Transaction.transaction_data["linked_card_issued"]` ↔ issued pass `pass_data["issued_from"]`). Issuance commits in the same database transaction as the redemption (a failed issuance rolls back and stays retryable); gateway idempotency replays never re-issue; single-use and multi-use `usage_limit_per_customer` gate the redemption itself. A missing, deleted, inactive or cross-tenant linked card is a safe no-op and never breaks the redemption.
 
-**Gap Size:** LARGE
+**Platform constraint (honest scope):** Apple Wallet and Google Wallet passes cannot transform into a different pass in place. "Converting" the coupon therefore means the redeeming customer receives the linked card's own pass — scannable QR + wallet links + the enroll notification (sent only when the program enables `onEnroll` and the customer consented on the redeemed coupon pass) — while the coupon pass reflects its used state.
+
+**Gap Size:** LARGE → **closed 2026-12-06**
 
 ---
 
@@ -476,10 +479,10 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 | Tier badge icon | ✅ `tierBadge` | Present |
 | Coin icon | ✅ `coinIcon` | Present |
 | Mockup preview in config section | ⚠️ May exist in wallet studio | **Verify** |
-| Points permanent vs time-limited | ❌ **NOT implemented** | **GAP** — "Puntos permanentes" option missing |
+| Points permanent vs time-limited | ❌ **NOT implemented** (runtime) | **GAP** — "Puntos permanentes" option missing. Residual as of 2026-12-06: accrual + multiplier enforcement at point-earning time is live (`backend/apps/redemption/accrual.py`), but there is still **no runtime expiry/lifetime enforcement** — `credit_expiry_days` and `points_lifetime_days()` remain config-only and are never applied at transaction time (points currently never expire). Not in the rewards-accrual wave's scope; tracked here honestly |
 | Card info section | ❌ **NOT implemented** | **GAP** — Same as Section 11 |
 
-**Verdict:** ~50% implemented. Missing permanent points, card expiry redesign, card info section.
+**Verdict:** ~50% implemented. Missing permanent points, card expiry redesign, card info section. Accrual enforcement (cashback % + happy-hour/tier multipliers, §17/§18) shipped 2026-12-06; the points-lifetime model (permanent vs time-limited, runtime expiry ledger) remains unimplemented and is the honest residual for this section.
 
 **Gap Size:** MEDIUM-LARGE
 
@@ -491,16 +494,16 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| Single tier name | ✅ `tierName` (one tier) | Present but limited |
-| Multiple tiers (4-5) | ❌ **NOT implemented** — Only 1 tier | **GAP** — Need array of tier configs |
-| Tier name customization | ❌ Only one name | **GAP** |
-| Spending threshold per tier | ❌ **NOT implemented** | **GAP** |
-| Points multiplier per tier | ❌ **NOT implemented** | **GAP** |
-| Visual tier display in wallet | ❌ **NOT implemented** | **GAP** — "300/500" progress display |
+| Single tier name | ✅ `tierName` (one tier) | Present but superseded by the `cashback_tiers` ladder |
+| Multiple tiers (4-5) | ✅ **IMPLEMENTED** (2026-12-06) — `metadata["cashback_tiers"]` ladder of 4–5 strictly-increasing rungs: `backend/apps/cards/rewards.py` (`MIN_TIERS`/`MAX_TIERS` + validation), `frontend/src/components/programs/configs/CashbackRewardsConfig.tsx` | Closed |
+| Tier name customization | ✅ **IMPLEMENTED** (2026-12-06) — per-rung `name` (unique) + optional `benefits` | Closed |
+| Spending threshold per tier | ✅ **IMPLEMENTED** (2026-12-06) — per-rung `threshold`, resolved at accrual against `total_spent + current amount` (`backend/apps/redemption/accrual.py::resolve_tier_multiplier`) and as progress on the pass | Closed |
+| Points multiplier per tier | ✅ **IMPLEMENTED** (2026-12-06) — enforced at point-earning time: `earned = amount * cashback_percentage / 100 * happy_hour_multiplier * tier_multiplier` (half up at the cent) in `backend/apps/redemption/accrual.py`, applied by `backend/apps/redemption/strategies/cashback.py`; resolved factors audited in `Transaction.transaction_data["accrual"]`; tier upgrades send the reward notification | Closed |
+| Visual tier display in wallet | ✅ **IMPLEMENTED** (2026-12-06) — `frontend/src/lib/cashback-rewards.ts` (`tierProgress`, `formatTierTarget` → "300/500") + `frontend/src/components/pass/PassRewards.tsx` | Closed |
 
-**Verdict:** NOT IMPLEMENTED (only single tier exists). This is a significant new feature.
+**Verdict:** IMPLEMENTED (2026-12-06). Ladder config, wallet display and runtime multiplier enforcement are live. The purchase that crosses a threshold earns the new tier's multiplier (tier resolved on `total_spent + amount`), matching the progress shown on the pass after the transaction; a tier upgrade unlocks the reward notification through `apps/notifications` (email/push).
 
-**Gap Size:** LARGE
+**Gap Size:** LARGE → **closed 2026-12-06**
 
 ---
 
@@ -510,13 +513,13 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 
 | Feature | Current State | Gap |
 |---------|--------------|-----|
-| Happy hours configuration | ❌ **NOT implemented** | **GAP** — Entirely new feature |
-| Multiplier per time slot | ❌ **NOT implemented** | **GAP** |
-| Day-of-week scheduling | ❌ **NOT implemented** | **GAP** |
+| Happy hours configuration | ✅ **IMPLEMENTED** (2026-12-06) — `metadata["happy_hours"]` windows (≤10, no same-weekday overlap): `backend/apps/cards/rewards.py::validate_happy_hours` + `frontend/src/components/programs/configs/CashbackRewardsConfig.tsx` | Closed |
+| Multiplier per time slot | ✅ **IMPLEMENTED** (2026-12-06) — per-window `multiplier` (> 1, ≤ 10) enforced at accrual: `backend/apps/redemption/accrual.py::resolve_happy_hour_multiplier` (start inclusive, end exclusive), stacking multiplicatively with the tier multiplier | Closed |
+| Day-of-week scheduling | ✅ **IMPLEMENTED** (2026-12-06) — per-window `days` (JavaScript `Date.getDay()` convention: 0 = Sunday), evaluated on the transaction timestamp in the **tenant business wall clock** (`Tenant.timezone`) — `backend/apps/redemption/accrual.py::scan_wall_time` | Closed |
 
-**Verdict:** NOT IMPLEMENTED. Entirely new feature.
+**Verdict:** IMPLEMENTED (2026-12-06). Locked config semantics: windows are same-day (`start` < `end`, latest end 23:59 — no overnight wrap), start inclusive / end exclusive, weekdays in the JS convention (0 = Sunday). Happy hours are a point-of-sale concept and resolve on the tenant's wall clock at scan time; the pass display renders them on the viewer's clock (`frontend/src/lib/cashback-rewards.ts`). Every earn records the resolved factors in `Transaction.transaction_data["accrual"]` so the credit is reproducible from history.
 
-**Gap Size:** LARGE
+**Gap Size:** LARGE → **closed 2026-12-06**
 
 ---
 
