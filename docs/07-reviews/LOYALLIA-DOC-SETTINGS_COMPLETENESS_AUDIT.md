@@ -99,7 +99,7 @@ parent_document: "N/A"
 
 > **Audit Date:** 2026-06-11 (snapshot; original audit 2026-01-19)
 > **Auditor:** Senior Django Configuration Specialist
-> **Server:** 140.82.15.48 (rewards.loyallia.com) — historical reference only
+> **Server:** <prod-server-ip> (rewards.loyallia.com) — historical reference only
 > **Project Root:** `/opt/loyallia/backend/` — historical reference only
 
 ---

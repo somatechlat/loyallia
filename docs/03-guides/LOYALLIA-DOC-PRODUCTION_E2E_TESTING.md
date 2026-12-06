@@ -105,7 +105,7 @@ Loyallia has a comprehensive Playwright E2E test suite (~233 tests across 46 spe
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                    PRODUCTION SERVER                      │
-│                  140.82.15.48 / loyallia                  │
+│                  <prod-server-ip> / loyallia                  │
 │                                                           │
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐ │
 │  │ Nginx    │  │ API      │  │ Web      │  │ PostgreSQL│ │
@@ -237,7 +237,7 @@ docker exec loyallia-api python manage.py provision_production_e2e_test_users --
 ### Login returns 503
 Vault token may have expired. Unseal Vault:
 ```bash
-ssh root@[REDACTED]
+ssh root@<prod-server-ip>
 # Get unseal keys from secure storage
 vault operator unseal <key1>
 vault operator unseal <key2>

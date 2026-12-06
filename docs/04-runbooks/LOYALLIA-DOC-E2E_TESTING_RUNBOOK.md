@@ -101,14 +101,14 @@ parent_document: "N/A"
 
 - [ ] Node.js 18+ installed locally
 - [ ] Playwright browsers installed (`npx playwright install chromium`)
-- [ ] SSH access to production server (`root@[REDACTED]`)
+- [ ] SSH access to production server (`root@<prod-server-ip>`)
 - [ ] Vault unsealed (3 of 5 unseal keys)
 - [ ] `.auth/e2e-credentials.json` exists on server
 
 ## Step 1: Verify Production Server Health
 
 ```bash
-ssh root@[REDACTED]
+ssh root@<prod-server-ip>
 
 # Check all containers are running
 docker compose -f /opt/loyallia/docker-compose.yml -f /opt/loyallia/docker-compose.prod.yml ps
@@ -143,10 +143,10 @@ docker exec loyallia-api cat /app/frontend/.auth/e2e-credentials.json | jq .user
 
 ```bash
 # From your local machine
-sshpass -p '<password>' scp root@[REDACTED]:/opt/loyallia/frontend/.auth/e2e-credentials.json ./frontend/.auth/e2e-credentials.json
+sshpass -p '<password>' scp root@<prod-server-ip>:/opt/loyallia/frontend/.auth/e2e-credentials.json ./frontend/.auth/e2e-credentials.json
 
 # Or if SSH key is configured
-scp root@[REDACTED]:/opt/loyallia/frontend/.auth/e2e-credentials.json ./frontend/.auth/e2e-credentials.json
+scp root@<prod-server-ip>:/opt/loyallia/frontend/.auth/e2e-credentials.json ./frontend/.auth/e2e-credentials.json
 ```
 
 ## Step 4: Set Environment Variables

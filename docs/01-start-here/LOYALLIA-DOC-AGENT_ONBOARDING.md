@@ -128,7 +128,7 @@ parent_document: "N/A"
 | Google OAuth | Verify locally | Client ID/secret live in Vault/local ignored files |
 | Mailjet Email | Verify locally | Mailjet credentials live in Vault |
 | Nginx | 🟢 Healthy | Reverse proxy active, SSL via Let's Encrypt |
-| Production Server | 🟢 Healthy | `140.82.15.48` / `loyallia` — 31GB RAM, 4 CPU, 94GB disk |
+| Production Server | 🟢 Healthy | `<prod-server-ip>` / `loyallia` — 31GB RAM, 4 CPU, 94GB disk |
 
 **Test Credentials (Production E2E):**
 - Owner: `e2e-owner@loyallia.com`
@@ -419,11 +419,11 @@ export PLAYWRIGHT_BASE_URL=https://rewards.loyallia.com
 export E2E_ALLOW_HOSTS=rewards.loyallia.com
 
 # Provision E2E users on production (first time only)
-ssh root@[REDACTED]
+ssh root@<prod-server-ip>
 docker exec loyallia-api python manage.py provision_production_e2e_test_users --generate
 
 # Copy credentials to local machine
-scp root@[REDACTED]:/opt/loyallia/frontend/.auth/e2e-credentials.json ./frontend/.auth/e2e-credentials.json
+scp root@<prod-server-ip>:/opt/loyallia/frontend/.auth/e2e-credentials.json ./frontend/.auth/e2e-credentials.json
 
 # Run smoke tests (safe, read-only)
 cd frontend && npx playwright test --project=auth,role-isolation
