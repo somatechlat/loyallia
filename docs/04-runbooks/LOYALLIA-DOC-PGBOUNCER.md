@@ -1,9 +1,9 @@
 ---
 title: "PgBouncer"
 document_id: "LOYALLIA-DOC-PGBOUNCER.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | ops | Documentation audit fixes: `loyallia_dev` connection strings, host port 33901, Django `default`/`direct` aliases. |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -92,6 +93,8 @@ parent_document: "N/A"
 | Major release | — | Triggered by major platform release |
 
 # PgBouncer
+
+> Owner: ops · Version: 1.1 · Review: 2026-12-08 · Classification: internal
 
 ## Purpose
 
@@ -140,6 +143,10 @@ test_loyallia = host=postgres port=5432 auth_user=loyallia
 | `auth_type` | `scram-sha-256` | Password authentication method |
 | `auth_file` | `/etc/pgbouncer/userlist.txt` | User/password mapping file |
 
+**Host mapping:** `127.0.0.1:33901` → container `6432`. The live production
+database is `loyallia_dev` (user `loyallia`); the wildcard `[databases]` entry
+proxies whatever database name the client requests.
+
 #### Adjusting Pool Size
 
 If PostgreSQL `max_connections` is increased, scale PgBouncer accordingly:
@@ -159,13 +166,19 @@ docker compose restart pgbouncer
 
 ### Connection String
 
-Applications should connect to PgBouncer instead of PostgreSQL directly:
+Application services connect to PgBouncer instead of PostgreSQL directly. The
+Django `default` database alias uses `PGBOUNCER_URL`; migrations and schema
+operations use the `direct` alias (`DATABASE_DIRECT_URL`, straight to
+`postgres:5432`):
 
 ```
-postgresql://user:pass@pgbouncer:6432/loyallia
+postgres://loyallia@pgbouncer:6432/loyallia_dev
 ```
 
-In `docker-compose.yml`, ensure the app services use the PgBouncer hostname and port `6432`.
+In `docker-compose.yml` the app services resolve PgBouncer at hostname
+`pgbouncer`, port `6432` (host port `127.0.0.1:33901`). Note
+`conn_max_age=0` is mandatory with transaction pooling
+(`backend/loyallia/settings/base.py`).
 
 ### Deploy / Restart
 
@@ -204,6 +217,6 @@ SHOW SERVERS;    -- Backend server connections
 
 ## Related Docs
 
-- [`deploy/postgres/`](../postgres/) — PostgreSQL primary and replica configuration
-- [`deploy/bootstrap/full-deploy.sh`](../bootstrap/full-deploy.sh) — Deployment orchestrator
+- [`deploy/postgres/`](../../deploy/postgres/) — PostgreSQL primary and replica configuration
+- [`deploy/bootstrap/full-deploy.sh`](../../deploy/bootstrap/full-deploy.sh) — Deployment orchestrator
 - [`../../docs/02-architecture/LOYALLIA-DOC-ARCHITECTURE.md`](../02-architecture/LOYALLIA-DOC-ARCHITECTURE.md) — Data layer architecture

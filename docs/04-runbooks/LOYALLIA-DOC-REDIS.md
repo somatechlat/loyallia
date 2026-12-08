@@ -1,9 +1,9 @@
 ---
 title: "Redis"
 document_id: "LOYALLIA-DOC-REDIS.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | ops | Documentation audit fixes: real ports and runtime settings from `docker-compose.yml`, Sentinel quorum reality check. |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,6 +94,8 @@ parent_document: "N/A"
 
 # Redis
 
+> Owner: ops · Version: 1.1 · Review: 2026-12-08 · Classification: internal
+
 ## Purpose
 
 Redis serves as the **caching layer**, **Celery message broker**, and **Celery result backend** for the Loyallia platform. It is a critical dependency for:
@@ -102,6 +105,12 @@ Redis serves as the **caching layer**, **Celery message broker**, and **Celery r
 - **Rate limiting & real-time features** — Fast in-memory counters and pub/sub.
 
 This directory contains the **Redis Sentinel** configuration for high availability and automatic failover.
+
+**Runtime reality (`docker-compose.yml`):** master `loyallia-redis` on host port
+`127.0.0.1:33902`, password from `/run/loyallia-vault/redis_password` (Vault
+runtime injection), `--appendonly yes` with RDB save points, `maxmemory 400mb`
+/ `allkeys-lru`. Sentinel `loyallia-redis-sentinel` on `26379` (bind controlled
+by `DOCKER_BIND_HOST`, default `127.0.0.1`).
 
 ## Files
 
@@ -121,6 +130,14 @@ This directory contains the **Redis Sentinel** configuration for high availabili
 | `sentinel failover-timeout loyallia-master 60000` | — | Complete failover within 60 seconds |
 | `sentinel parallel-syncs loyallia-master 1` | — | Replicate to 1 replica at a time during failover |
 | `sentinel auth-pass loyallia-master ${REDIS_PASSWORD}` | — | Authenticate with the master using the password from environment |
+
+> **Quorum reality check:** `quorum = 2`, but the stack deploys **one** Sentinel
+> container (`loyallia-redis-sentinel`). With a single Sentinel the quorum of 2
+> can never be reached, so automatic failover will **not** trigger; Sentinel is
+> effectively monitoring-only until at least two Sentinel instances run. Manual
+> failover (below) still works. Application failover also requires a
+> Sentinel-aware client or a connection-string update — the app connects via
+> `redis_url` (host `redis:6379`).
 
 #### Environment Variable
 
@@ -200,6 +217,6 @@ Celery uses separate databases on the same Redis instance:
 
 ## Related Docs
 
-- [`deploy/vault/`](../vault/) — Vault stores `redis_url` and derived `redis_password`
-- [`deploy/bootstrap/full-deploy.sh`](../bootstrap/full-deploy.sh) — Deployment orchestrator
+- [`deploy/vault/`](../../deploy/vault/) — Vault stores `redis_url` and derived `redis_password`
+- [`deploy/bootstrap/full-deploy.sh`](../../deploy/bootstrap/full-deploy.sh) — Deployment orchestrator
 - [`../../docs/02-architecture/LOYALLIA-DOC-ARCHITECTURE.md`](../02-architecture/LOYALLIA-DOC-ARCHITECTURE.md) — Caching and task queue architecture

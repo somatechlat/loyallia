@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -66,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -91,12 +93,11 @@ parent_document: "N/A"
 | Annual review | 2026-12-31 | End of year review cycle |
 | Major release | — | Triggered by major platform release |
 
-> **Estado del documento (2026-06-11):** Revisión basada en el código y documentación vigente.
-> **Snapshot as of 2026-06-11:** Command paths and migration practices reflect the codebase at this date; verify against current HEAD before acting.
-> Algunos hallazgos pueden haber cambiado; verificar siempre contra el código fuente.
-
 # Database Migration Rollback Strategy
 **LYL-M-ARCH-034**
+
+> **Standing rulebook.** Command paths verified against the codebase on 2026-12-08
+> (`deploy/backups/`, `docker-compose.yml` service names). Re-verify after infra changes.
 
 ## Overview
 
@@ -107,7 +108,11 @@ and data loss during deployments.
 
 1. **Backup first**: Always create a point-in-time backup before running migrations
    ```bash
-   ./deploy/backups/pg_dump_backup.sh
+   # Local development
+   deploy/backups/development/pg_dump.sh
+
+   # Production (host pg_dump, custom format, compressed)
+   deploy/backups/production/postgres.sh
    ```
 
 2. **Test on staging**: Run migration on staging environment with production-like data
@@ -166,29 +171,29 @@ migrations.RemoveField(model_name='tenant', name='deprecated_field')
 
 ### Immediate Rollback (< 5 minutes)
 ```bash
-# 1. Stop the API server
-docker compose stop api celery-worker
+# 1. Stop the API and Celery workers
+docker compose stop api celery-default celery-pass celery-push
 
 # 2. Rollback the migration
 docker compose exec api python manage.py migrate <app> <previous_migration_number>
 
 # 3. Restart
-docker compose start api celery-worker
+docker compose start api celery-default celery-pass celery-push
 ```
 
 ### Full Restore (if data corruption)
 ```bash
 # 1. Stop all services
-docker compose stop api celery-worker celery-beat
+docker compose stop api celery-default celery-pass celery-push celery-beat
 
-# 2. Restore from backup
-pg_restore -h postgres -U loyallia -d loyallia --clean /var/backups/postgresql/daily/latest.dump
+# 2. Restore from the latest encrypted backup (decrypts with age, restores with pg_restore)
+deploy/backups/production/restore-postgres.sh
 
 # 3. Apply any pending migrations up to the rollback point
 docker compose exec api python manage.py migrate <app> <safe_migration>
 
 # 4. Restart
-docker compose start api celery-worker celery-beat
+docker compose start api celery-default celery-pass celery-push celery-beat
 ```
 
 ## Monitoring After Migration

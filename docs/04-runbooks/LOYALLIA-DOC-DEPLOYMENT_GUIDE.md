@@ -1,11 +1,11 @@
 ---
-title: "Loyallia Production Deployment Guide"
+title: "Loyallia Deployment & Release Runbook"
 document_id: "LOYALLIA-DOC-DEPLOYMENT_GUIDE.MD"
-version: "1.1"
+version: "1.0"
 status: "approved"
-last_updated: "2026-10-24"
-author: "Engineering Lead"
-owner: "Engineering Lead"
+last_updated: "2026-12-08"
+author: "ops"
+owner: "ops"
 approver: "Product Owner"
 classification: "Internal Use"
 confidentiality: "Internal — Restricted to Engineering and Product teams"
@@ -19,416 +19,292 @@ parent_document: "N/A"
 | Field | Details |
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-DEPLOYMENT_GUIDE.MD |
-| **Title** | Loyallia Production Deployment Guide |
-| **Version** | 1.1 |
-| **Date** | 2026-10-24 |
-| **Author** | Engineering Lead |
+| **Title** | Loyallia Deployment & Release Runbook |
+| **Version** | 1.0 |
+| **Date** | 2026-12-08 |
+| **Author** | ops |
 | **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
+| **Owner** | ops |
 | **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
 | **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011|
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
 | **Location** | `docs/04-runbooks/LOYALLIA-DOC-DEPLOYMENT_GUIDE.md` |
 
 ### Revision History
 
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-| 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): migrate/collectstatic per release, `seed_subscription_plans --check` catalog audits and `--archive-orphans` semantics, PlatformSetting `super_admin_expose_temp_password`, and required `NEXT_PUBLIC_*` map variables for the frontend build. |
+| 1.0 | 2026-12-08 | ops | Rewritten by documentation audit. Aligned with live production state: `COMPOSE_FILE` serve-override model (`docker-compose.serve.yml`), Gunicorn/standalone-Next process managers, `loyallia_dev` database, serve-switch enable/rollback with `pre-serve01` image tags, real container and port inventory. Supersedes prior 1.x content (which described a `docker-compose.prod.yml`-only flow). |
 
 ### Distribution List
 
 | Recipient | Role | Purpose |
 |-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
+| ops | Author / Owner | Maintains document |
 | Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+| Engineering Lead | Reviewer | Release approval |
 
 ### Related Documents
 
 | Document ID | Title | Relationship |
 |-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-DOC-ARCHITECTURE.MD | Loyallia Architecture, Sequence & Flowchart Diagrams | Reference |
+| LOYALLIA-DOC-INCIDENT_ROLLBACK | Incident & Rollback Runbook | Rollback detail and incident response |
+| LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK | Backup & Restore Runbook | Pre-release backup |
+| LOYALLIA-DOC-VAULT | Vault & Secrets Runbook | Secret validation before release |
+| LOYALLIA-DOC-E2E_TESTING_RUNBOOK | Test Battery & Baseline Restore Runbook | Post-release verification |
 
 ### Change Control Process
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
-3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
+3. Major changes increment the major version; minor corrections increment the minor version.
+4. Deprecated documents are hard-deleted; git history is the audit trail.
+5. All dates use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
 
 | Role | Name | Signature | Date | Decision |
 |------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
+| ops | — | — | 2026-12-08 | Approved |
+| Product Owner | — | — | — | Pending Review |
 
-### Document Lifecycle
+# Loyallia Deployment & Release Runbook
 
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
+> Owner: ops · Version: 1.0 · Review: 2026-12-08 · Classification: internal
 
-### Next Review Date
+## 1. Purpose & Scope
 
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
+How Loyallia runs in production and how to ship a release to it: the compose file
+model (`COMPOSE_FILE` + the `docker-compose.serve.yml` switch), per-release
+upgrades, and rollback. Initial server provisioning is summarized in §8 and lives
+in `deploy/bootstrap/`.
 
-# Loyallia Production Deployment Guide
+## 2. Production Topology
 
-## Overview
+- **Server:** Ubuntu, 4 vCPU / 31 GB RAM, Docker Compose v2. Host: `<prod-server-ip>`.
+- **Stack root:** `/opt/loyallia` (git repository, `main` branch).
+- **Public entry:** host **nginx** terminates TLS for `rewards.loyallia.com` and
+  proxies to two upstreams: `django_api` → `127.0.0.1:33905` (API) and
+  `nextjs_web` → `127.0.0.1:33906` (web). Nginx runs on the host, not in Docker.
+- **Database:** PostgreSQL 17.4, database **`loyallia_dev`** (this is production
+  data), user `loyallia`. Streaming replica on `postgres-replica`.
+- **Secrets:** HashiCorp Vault (`loyallia-vault`), KV v2 path read by the app:
+  `secret/data/loyallia/development` (historical name, set via `VAULT_SECRET_PATH`
+  in `/opt/loyallia/.env`). See `LOYALLIA-DOC-VAULT.md`.
 
-This guide covers the complete deployment of Loyallia to a production server.
+### Containers (`docker compose ps`)
 
-**Server:** Ubuntu 24.04 LTS  
-**Domain:** `rewards.loyallia.com`  
-**IP:** `<production-server-ip>`
-**Path:** `/opt/loyallia`
+| Container | Role | Host port |
+|-----------|------|-----------|
+| `loyallia-web` | Next.js web (pre-built standalone, `node server.js`) | 33906 |
+| `loyallia-api` | Django API (Gunicorn 4 workers × 4 gthread, `0.0.0.0:8000`) | 33905 |
+| `loyallia-ai-agent` | Agent Zero AI service | 34200 |
+| `loyallia-postgres` | PostgreSQL 17.4 primary | 33900 |
+| `loyallia-postgres-replica` | Streaming replica (hot standby) | 33911 |
+| `loyallia-pgbouncer` | Connection pooler (transaction mode) | 33901 |
+| `loyallia-redis` | Cache / Celery broker | 33902 |
+| `loyallia-redis-sentinel` | Redis Sentinel | 26379 (via `DOCKER_BIND_HOST`, default 127.0.0.1) |
+| `loyallia-celery-default` / `-push` / `-pass` | Celery workers (queues `default`, `push`, `pass`) | — |
+| `loyallia-celery-beat` | Celery Beat scheduler | — |
+| `loyallia-flower` | Celery monitoring UI | 33907 |
+| `loyallia-whatsapp-bridge` | WhatsApp bridge (Baileys) | 33914 |
+| `loyallia-minio` | S3-compatible storage (passes + assets) | 33903 (S3), 33904 (console) |
+| `loyallia-vault` | HashiCorp Vault 1.19 | 33908 (in-network `8200`) |
+| `loyallia-vault-init` | One-shot Vault init/unseal/seed | — |
+| `loyallia-prometheus` | Metrics | 33909 |
+| `loyallia-grafana` | Dashboards | 33910 |
+| `loyallia-loki` | Logs | 33912 |
+| `loyallia-alertmanager` | Alert routing | 9093 (via `DOCKER_BIND_HOST`, default 127.0.0.1) |
+| `loyallia-searxng` | Search service | — |
+| `loyallia-minio-init` | One-shot MinIO bucket init | — |
 
----
+## 3. The `COMPOSE_FILE` Model and the Serve Override
 
-## Architecture
+`/opt/loyallia/.env` selects which compose files are active via `COMPOSE_FILE`.
+Two layouts exist:
 
-```
-Internet → Host Nginx (SSL/443) → Docker Containers
-                                    ├── web (Next.js) :33906
-                                    ├── api (Django)  :33905
-                                    ├── postgres      :33900
-                                    ├── redis         :33902
-                                    ├── minio         :33903/33904
-                                    ├── vault         :33908
-                                    └── etc.
-```
+| Layout | `COMPOSE_FILE` | api process | web process |
+|--------|----------------|-------------|-------------|
+| Base (pre-serve / dev process managers) | `/opt/loyallia/docker-compose.yml` | `runserver` | `next dev` |
+| SERVE-01 (current production) | `/opt/loyallia/docker-compose.yml:/opt/loyallia/docker-compose.serve.yml` | Gunicorn (4 × 4 gthread, `0.0.0.0:8000`) | pre-built standalone Next (`node server.js`) |
 
-**Host nginx** handles SSL termination, rate limiting, and proxies to containers.  
-**Container nginx** runs internally only (no host port binding in production).
+`docker-compose.serve.yml` changes **only** how HTTP is served. Data
+(`loyallia_dev`), the Vault path and its Apple/Google wallet certificates,
+PgBouncer, Celery, Redis, all ports (33905 / 33906) and host nginx stay the
+same. The api command also runs `migrate --database=direct` and `collectstatic`
+on every container start.
 
----
+> **Note:** `docker-compose.prod.yml` also exists in the repository (used by
+> `deploy/bootstrap/bootstrap-production.sh` and the backup/DR/factory-reset
+> scripts, which pass their own `-f` flags). It is **not** the file set selected
+> on the live server — the live selection is base + serve override, as above.
 
-## Prerequisites
-
-1. Ubuntu 24.04 LTS server
-2. Docker 24.x + Docker Compose 2.x
-3. Git
-4. SSH access
-5. Domain with DNS A record pointing to server IP
-6. Ports 80, 443 open in firewall
-
----
-
-## Step 1: Server Setup
+## 4. Enable the Serve Override (SERVE-01 switch)
 
 ```bash
-# Update system
-apt update && apt upgrade -y
+# 1. Edit /opt/loyallia/.env — set:
+#    COMPOSE_FILE=/opt/loyallia/docker-compose.yml:/opt/loyallia/docker-compose.serve.yml
 
-# Install Docker
-apt install -y docker.io docker-compose-v2 nginx certbot python3-certbot-nginx jq
+# 2. Apply
+cd /opt/loyallia
+docker compose up -d
 
-# Enable Docker
-systemctl enable --now docker
+# 3. Verify process managers
+docker compose exec api sh -c 'ps aux | grep -E "gunicorn|runserver" | grep -v grep'
+docker compose exec web sh -c 'ps aux | grep -E "node server.js|next" | grep -v grep'
 
-# Create app directory
-mkdir -p /opt/loyallia
+# 4. Health
+curl -sf http://127.0.0.1:33905/api/v1/health/ && echo "API OK"
+curl -sf http://127.0.0.1:33906/api/v1/health/ && echo "WEB OK"
+curl -sfI https://rewards.loyallia.com/api/v1/health/ && echo "PUBLIC OK"
+```
+
+Note from `docker-compose.serve.yml`: keep the api `sh -c` command on a single
+line — folded-YAML line breaks silently truncate it.
+
+## 5. Per-Release Upgrade
+
+```bash
 cd /opt/loyallia
 
-# Clone repo
-git clone https://github.com/somatechlat/loyallia.git .
+# 1. Take a backup first (see LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md)
+docker exec loyallia-postgres pg_dump -U loyallia -d loyallia_dev \
+  --format=custom --compress=9 -f /tmp/pre-release.dump
+docker cp loyallia-postgres:/tmp/pre-release.dump /var/backups/loyallia/manual/
+
+# 2. Fetch and check out the release (main or tag)
+git fetch --all && git checkout <release-tag>
+
+# 3. Rebuild and restart (build args NEXT_PUBLIC_* / NEXT_INTERNAL_API_URL are
+#    provided by docker-compose.serve.yml for the web image)
+docker compose build
+docker compose up -d
+
+# 4. Migrations run automatically on api start; to run them explicitly:
+docker compose exec api python manage.py migrate --database=direct --noinput
+docker compose exec api python manage.py collectstatic --noinput
+
+# 5. Post-release audits (report-only)
+docker compose exec api python manage.py seed_subscription_plans --check
+docker compose exec api python manage.py check_vault_config
+docker compose exec api python manage.py verify_schema --dry-run
+
+# 6. Health verification
+curl -sf http://127.0.0.1:33905/api/v1/health/ready/ && echo "API READY"
+curl -sf http://127.0.0.1:33906/api/v1/health/ && echo "WEB OK"
+curl -sfI https://rewards.loyallia.com/ && echo "PUBLIC OK"
+
+# 7. Optional: smoke the test battery (see LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md)
 ```
 
----
-
-## Step 2: Configure Host Nginx
+### Seed / bootstrap commands (initial deployment or new environments only)
 
 ```bash
-# Copy production nginx config
+docker compose exec api python manage.py seed_subscription_plans
+docker compose exec api python manage.py seed_platform_settings
+docker compose exec api python manage.py recover_admin_access \
+    --email "admin@loyallia.com" --password "$ADMIN_PASSWORD" --create --force
+```
+
+`recover_admin_access` is the only supported way to create/recover the admin
+account. `seed_subscription_plans --archive-orphans` archives (never deletes)
+orphan plan rows; use only after a normal seed run.
+
+## 6. Rollback
+
+Rollback of SERVE-01 = remove the serve override and go back to the base file
+set. The pre-serve images are preserved as `loyallia-api:pre-serve01` and
+`loyallia-web:pre-serve01`.
+
+```bash
+# 1. Edit /opt/loyallia/.env — set:
+#    COMPOSE_FILE=/opt/loyallia/docker-compose.yml   (serve override removed)
+
+# 2. Restore pre-serve images ONLY IF api/web images were rebuilt after SERVE-01
+#    (compose runs the untagged `loyallia-api` / `loyallia-web` = `:latest`):
+docker tag loyallia-api:pre-serve01 loyallia-api:latest
+docker tag loyallia-web:pre-serve01 loyallia-web:latest
+
+# 3. Apply
+cd /opt/loyallia
+docker compose up -d
+
+# 4. Verify (web back on next dev / api back on runserver)
+docker compose ps
+curl -sf http://127.0.0.1:33905/api/v1/health/ && echo "API OK"
+curl -sf http://127.0.0.1:33906/api/v1/health/ && echo "WEB OK"
+```
+
+For code-level rollback (a bad release, not a process-manager problem), check out
+the previous tag/commit and re-run §5. Incident playbook:
+`LOYALLIA-DOC-INCIDENT_ROLLBACK.md`.
+
+## 7. Database Migrations
+
+Schema changes always go through Django migrations against the **direct**
+connection (bypasses PgBouncer):
+
+```bash
+docker compose exec api python manage.py migrate --database=direct --noinput
+```
+
+The api container runs this automatically at start (both base and serve layouts).
+Post-migration schema audit: `python manage.py verify_schema --check`.
+
+## 8. Initial Server Provisioning (reference)
+
+```bash
+# Host packages
+apt update && apt install -y docker.io docker-compose-v2 nginx certbot python3-certbot-nginx jq
+
+# Stack
+mkdir -p /opt/loyallia && cd /opt/loyallia
+git clone <repo-url> .
+
+# Host nginx + TLS (config: deploy/rewards.loyallia.com.conf)
 cp deploy/rewards.loyallia.com.conf /etc/nginx/sites-available/rewards.loyallia.com
 ln -sf /etc/nginx/sites-available/rewards.loyallia.com /etc/nginx/sites-enabled/
 rm -f /etc/nginx/sites-enabled/default
-
-# Test and reload
 nginx -t && nginx -s reload
-```
-
-### SSL Certificate (Let's Encrypt)
-
-```bash
 certbot --nginx -d rewards.loyallia.com --agree-tos --no-eff-email -m admin@loyallia.com
+
+# Bootstrap (Vault init + secret seeding + builds): orchestrated scripts
+./deploy/bootstrap/bootstrap-production.sh    # core bootstrap
+./deploy/bootstrap/full-deploy.sh             # full orchestrator (steps 00-14)
 ```
 
----
+The bootstrap generates the secret seed file (`.bootstrap_secrets.production.env`,
+see `deploy/bootstrap/generate_secrets.sh`) and the `vault-init` container
+initializes Vault, seeds KV v2 and writes the app token to
+`/vault/runtime/app-token`. Secrets management: `LOYALLIA-DOC-VAULT.md`.
 
-## Step 3: Start Infrastructure
-
-```bash
-cd /opt/loyallia
-
-# Start Vault, vault-init, Postgres, Redis, and MinIO first
-docker compose up -d vault vault-init postgres redis minio
-
-# Wait for Vault init
-docker compose logs vault-init -f
-# Look for: "Vault initialized successfully"
-```
-
----
-
-## Step 4: Initialize Vault
-
-The bootstrap process (`deploy/bootstrap/bootstrap-production.sh` / `deploy/vault/init.sh`) already initializes Vault, seeds KV v2, and creates the `loyallia-app` policy and its token at `/vault/runtime/app-token` inside the shared `vault_runtime` volume. Manual creation is only needed if you are recovering or rotating the app token.
+## 9. Health Verification
 
 ```bash
-# Get root token
-ROOT_TOKEN=$(docker compose exec vault cat /vault/file/init.json | jq -r '.root_token')
-# Do not echo or log root tokens.
+# Liveness (API and web surfaces both expose it)
+curl -s http://127.0.0.1:33905/api/v1/health/
+curl -s http://127.0.0.1:33906/api/v1/health/
+curl -s https://rewards.loyallia.com/api/v1/health/
 
-# Create or rotate the app token (policy name is loyallia-app, not app)
-docker compose exec -e VAULT_TOKEN="$ROOT_TOKEN" vault \
-  vault token create -policy=loyallia-app -ttl=8760h -format=json | \
-  jq -r '.auth.client_token' > /tmp/app-token
+# Readiness (checks PostgreSQL + Redis; 503 when a dependency is down)
+curl -s http://127.0.0.1:33905/api/v1/health/ready/
 
-# Copy to runtime volume
-docker cp /tmp/app-token loyallia-vault:/tmp/app-token
-docker compose exec vault cp /tmp/app-token /vault/runtime/app-token
-```
-
----
-
-## Step 5: Configure ALL Secrets in Vault
-
-### Required Secrets
-
-Run this command block to set all secrets:
-
-```bash
-cd /opt/loyallia
-ROOT_TOKEN=$(docker compose exec vault cat /vault/file/init.json | jq -r '.root_token')
-
-docker compose exec -e VAULT_TOKEN="$ROOT_TOKEN" vault vault kv put secret/loyallia/production \
-  secret_key="$(openssl rand -hex 50)" \
-  jwt_secret_key="$(openssl rand -hex 50)" \
-  postgres_password="$(openssl rand -hex 32)" \
-  redis_url="redis://:$(openssl rand -hex 32)@redis:6379/0" \
-  celery_broker_url="redis://:$(openssl rand -hex 32)@redis:6379/1" \
-  celery_result_backend="redis://:$(openssl rand -hex 32)@redis:6379/2" \
-  google_oauth_client_id="<vault:google_oauth_client_id>" \
-  google_oauth_client_secret="<vault:google_oauth_client_secret>" \
-  google_wallet_issuer_id="<vault:google_wallet_issuer_id>" \
-  google_service_account_json='{"type":"service_account","project_id":"..."}' \
-  mailjet_api_key="<vault:mailjet_api_key>" \
-  mailjet_secret_key="<vault:mailjet_secret_key>" \
-  mailjet_sender_email="<vault:mailjet_sender_email>" \
-  twilio_account_sid="<vault:twilio_account_sid>" \
-  twilio_auth_token="<vault:twilio_auth_token>" \
-  twilio_from_number="<vault:twilio_from_number>" \
-  payment_gateway_login="<vault:payment_gateway_login>" \
-  payment_gateway_tran_key="<vault:payment_gateway_tran_key>" \
-  payment_gateway_webhook_secret="$(openssl rand -hex 32)" \
-  whatsapp_bridge_api_key="$(openssl rand -hex 32)" \
-  whatsapp_bridge_url="http://whatsapp-bridge:3001" \
-  minio_access_key="$(openssl rand -hex 16)" \
-  minio_secret_key="$(openssl rand -hex 32)" \
-  pass_hmac_secret="$(openssl rand -hex 32)" \
-  flower_basic_auth="admin:$(openssl rand -hex 16)"
-```
-
-### Google Cloud Console Setup
-
-For **rewards.loyallia.com** (Production):
-
-| Setting | Value |
-|---------|-------|
-| **Authorized JS Origins** | `https://rewards.loyallia.com` |
-| **Authorized Redirect URIs** | `https://rewards.loyallia.com/api/v1/auth/google/callback/` |
-
-For **localhost** (Development):
-
-| Setting | Value |
-|---------|-------|
-| **Authorized JS Origins** | `http://localhost:33906` |
-| **Authorized Redirect URIs** | `http://localhost:33905/api/v1/auth/google/callback/` |
-
----
-
-## Step 6: Build and Start All Services
-
-```bash
-cd /opt/loyallia
-
-# Build all containers
-docker compose -f docker-compose.yml -f docker-compose.prod.yml build --no-cache
-
-# Start everything
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-
-# Verify all healthy
+# Containers
 docker compose ps
 ```
 
-> **Required frontend build variables:** `NEXT_PUBLIC_*` variables are inlined at build time. The build MUST provide `NEXT_PUBLIC_NOMINATIM_URL`, `NEXT_PUBLIC_NOMINATIM_REVERSE_URL`, and `NEXT_PUBLIC_LEAFLET_ICON_URL` in addition to `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_APP_URL`. If any map variable is missing, `frontend/src/lib/constants.ts` flags the misconfiguration at load and the map components (LocationPicker / LocationMap) show the Spanish configuration error (`Configuración de mapas incompleta...`) instead of a map.
+## 10. Troubleshooting
 
-> **Note:** The production API container (`docker-compose.prod.yml`) does NOT auto-run seed commands on startup. Seeds must be executed manually during initial deployment. The container only runs `migrate`, `collectstatic`, and starts Gunicorn.
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| `column ... does not exist` on login | Migrations applied to a different DB than the running one | `docker compose exec api python manage.py migrate --database=direct --noinput`, then `verify_schema --dry-run` |
+| 503 on `/api/v1/auth/login/` after restart | Vault not ready / app token missing | `LOYALLIA-DOC-VAULT.md` § Unseal; restart `api` after Vault is healthy |
+| Web 502 through nginx | Web container down or not on 33906 | `docker compose ps web`; `docker compose logs web` |
+| Google OAuth "Client ID not found" | Vault key `google_oauth_client_id` still holds the bootstrap default value | Update the Vault key to the real OAuth client ID, restart `api` (see `LOYALLIA-DOC-VAULT.md`) |
+| Map components show configuration error | `NEXT_PUBLIC_NOMINATIM_URL` / `NEXT_PUBLIC_NOMINATIM_REVERSE_URL` / `NEXT_PUBLIC_LEAFLET_ICON_URL` missing at web build time | Rebuild `web` with the map build args set (they are inlined at build) |
+| Port bind conflicts | Another service on 33900–33914 | Check `docs/08-references/LOYALLIA-DOC-PORT_AUTHORITY.md` and `ss -ltnp` |
 
----
+## 11. Monitoring & Backups
 
-## Step 7: Database Setup
-
-```bash
-# Run migrations (bypass PgBouncer for schema changes)
-docker compose exec api python manage.py migrate --database=direct --noinput
-
-# Collect static files
-docker compose exec api python manage.py collectstatic --noinput
-
-# Seed canonical subscription plans from JSON fixture
-docker compose exec api python manage.py seed_subscription_plans
-
-# Audit the plan catalog (report only — never modifies the database):
-# reports orphan plans (DB slugs not in the fixture), duplicate slugs, and
-# duplicate published trial-like plans (slug='trial' or price 0)
-docker compose exec api python manage.py seed_subscription_plans --check
-
-# Optionally archive orphans after a normal seed run (sets status='archived';
-# NEVER deletes rows and never touches fixture slugs; ignored with --check)
-docker compose exec api python manage.py seed_subscription_plans --archive-orphans
-
-# Seed platform settings
-docker compose exec api python manage.py seed_platform_settings
-
-# Create/recover superadmin (REQUIRES ADMIN_PASSWORD in production; production also needs --force)
-docker compose exec api python manage.py recover_admin_access \
-    --email "admin@loyallia.com" \
-    --password "$ADMIN_PASSWORD" \
-    --create \
-    --force
-```
-
-**CRITICAL:** The `recover_admin_access` command is the only supported way to create/recover the admin account. Do not use inline shell scripts or hardcoded passwords.
-
----
-
-## Per-Release Upgrades
-
-Run these steps for **every** release, not only the initial deployment:
-
-```bash
-cd /opt/loyallia
-git fetch --all && git checkout <release-tag>
-
-# Rebuild images (frontend build args, incl. the NEXT_PUBLIC_* map variables, must be set)
-docker compose -f docker-compose.yml -f docker-compose.prod.yml build
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-
-# Apply schema migrations and refresh static assets on each release
-docker compose exec api python manage.py migrate --database=direct --noinput
-docker compose exec api python manage.py collectstatic --noinput
-
-# Audit the subscription plan catalog after the release (report only)
-docker compose exec api python manage.py seed_subscription_plans --check
-```
-
----
-
-## Platform Settings Relevant to Deployment
-
-| Setting | Default | Effect |
-|---------|---------|--------|
-| `super_admin_expose_temp_password` | `true` | Gates the `temp_password` field in SuperAdmin tenant-creation responses (`CreateTenantOut`). When `false`, the field is returned empty; the temporary password is still emailed to the owner. Toggle via the audited SUPER_ADMIN platform-settings API. |
-
----
-
-## Step 8: Mailjet Setup
-
-Configure `mailjet_api_key`, `mailjet_secret_key`, and `mailjet_sender_email` in Vault.
-The sender email must be verified in Mailjet.
-
----
-
-## Step 9: Health Verification
-
-```bash
-# API health
-curl -s https://rewards.loyallia.com/api/v1/health/
-
-# Google OAuth config
-curl -s https://rewards.loyallia.com/api/v1/auth/google/config/
-
-# Frontend
-curl -s -o /dev/null -w "%{http_code}" https://rewards.loyallia.com/
-```
-
----
-
-## Troubleshooting
-
-### 500 Error on Login
-
-**Symptom:** `column loyallia_users.X does not exist`.  
-**Cause:** Migrations marked as applied but columns don't exist in DB.  
-**Fix:** Manually add missing columns:
-```bash
-docker compose exec -T postgres psql -U loyallia -d loyallia -c "
-ALTER TABLE loyallia_users ADD COLUMN security_pin_hash VARCHAR(128) NOT NULL DEFAULT '';
-ALTER TABLE loyallia_tenants ADD COLUMN scheduled_deletion_at TIMESTAMP WITH TIME ZONE;
-"
-```
-
-### Nginx Port Conflict
-
-**Symptom:** `failed to bind host port 127.0.0.1:80`.  
-**Cause:** Container nginx conflicts with host nginx.  
-**Fix:** Override in `docker-compose.prod.yml`:
-```yaml
-nginx:
-  ports: !reset []
-```
-
-### Google OAuth "Client ID Not Found"
-
-**Symptom:** GSI error in browser console.  
-**Cause:** Vault has placeholder `google_oauth_client_id`.  
-**Fix:** Update Vault with real Google OAuth client ID and restart API.
-
----
-
-## Monitoring
-
-| Service | URL | Auth |
-|---------|-----|------|
-| Grafana | `http://localhost:33910` | Basic Auth |
-| Prometheus | `http://localhost:33909` | None |
-| Flower (Celery) | `http://localhost:33907` | Basic Auth |
-| Vault UI | `http://localhost:33908` | Token |
-
----
-
-## Backup
-
-```bash
-# Database
-docker compose exec -T postgres pg_dump -U loyallia loyallia > backup_$(date +%Y%m%d).sql
-
-# Vault secrets
-docker cp loyallia-vault:/vault/file/init.json vault-backup-$(date +%Y%m%d).json
-```
-
----
-
+- Monitoring URLs and alert triage: `LOYALLIA-DOC-MONITORING_ALERTING.md`
+  (Grafana 33910, Prometheus 33909, Flower 33907, Alertmanager 9093).
+- Backups before every release: `LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md`.

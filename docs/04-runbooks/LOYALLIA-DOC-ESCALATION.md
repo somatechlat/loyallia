@@ -1,9 +1,9 @@
 ---
 title: "Loyallia On-Call Escalation Matrix"
 document_id: "LOYALLIA-DOC-ESCALATION.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | ops | Documentation audit fixes: contact channels aligned with the configured Alertmanager receivers (email), runbook links corrected, removed unconfigured paging services. |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -92,6 +93,8 @@ parent_document: "N/A"
 | Major release | — | Triggered by major platform release |
 
 # Loyallia On-Call Escalation Matrix
+
+> Owner: ops · Version: 1.1 · Review: 2026-12-08 · Classification: internal
 
 ## Severity Levels & Response Times
 
@@ -122,16 +125,23 @@ L4 CTO / VP Engineering
 
 ## Contact Procedures
 
-### Primary Contact
-- PagerDuty alert channel (primary)
-- Slack: `#infrastructure-alerts`
+### Primary Contact — automated alerts
+Prometheus alerts are routed by Alertmanager (receivers `default`, `critical`,
+`warning`) and delivered by **email to `admin@loyallia.com`** — this is the only
+notification channel configured in `deploy/alertmanager/alertmanager.yml`.
+Verify delivery during onboarding (see
+`LOYALLIA-DOC-MONITORING_ALERTING.md` §3 for the SMTP caveat).
 
 ### Secondary Contact
-- Direct phone call for P1/P2 after primary channel timeout
-- WhatsApp group: "Loyallia On-Call Escalation"
+- Direct phone call for P1/P2 if the email channel does not produce an ack
+  within the response time.
+- WhatsApp group: "Loyallia On-Call Escalation".
 
 ### Tertiary Contact
-- Email to `oncall-escalation@loyallia.com` (always CC'd)
+- Email to `oncall-escalation@loyallia.com` (always CC'd).
+
+No external paging service (PagerDuty/OpsGenie) is configured today; if one is
+added, update this section and `deploy/alertmanager/alertmanager.yml` together.
 
 ## Alert Routing
 
@@ -147,6 +157,8 @@ L4 CTO / VP Engineering
 
 ## Runbooks
 
+- [Incident & Rollback Runbook](LOYALLIA-DOC-INCIDENT_ROLLBACK.md)
 - [Disaster Recovery Playbook](LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md)
 - [Backup Operations Runbook](LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md)
-- [Factory Reset Procedure](../09-archive/superseded-runbooks/LOYALLIA-DOC-FACTORY_RESET_PROCEDURE.md)
+- [Monitoring & Alerting Runbook](LOYALLIA-DOC-MONITORING_ALERTING.md)
+- [Factory Reset](LOYALLIA-DOC-FACTORY_RESET.md) (disposable environments only)

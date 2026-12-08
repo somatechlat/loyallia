@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -66,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -90,22 +92,14 @@ parent_document: "N/A"
 |---------|------|-------|
 | Annual review | 2026-12-31 | End of year review cycle |
 | Major release | — | Triggered by major platform release |
-
-> **Estado del documento (2026-06-11):** Revisión basada en el código y documentación vigente.
-> **Snapshot as of 2026-06-11:** Document list and finding status reflect the codebase at this date; verify against current HEAD before acting.
-> Algunos hallazgos pueden haber cambiado; verificar siempre contra el código fuente.
-
 # Reviews & Audits
 
-This folder contains code reviews, security reviews, and audit reports organized by domain.
+This folder keeps only standing review standards. Point-in-time review reports and
+audit reports of past code states were removed during the 2026-12-08 documentation
+audit — git history is the audit trail.
 
-## Sub-folders
+## Documents
 
-- [`audit/`](audit/) — Formal audit reports (full-system, database, API security, QA/testing, UI/UX, architecture patterns).
-
-## Key documents
-
-- [`audit/FULL_SYSTEM_AUDIT_REPORT.md`](audit/LOYALLIA-DOC-FULL_SYSTEM_AUDIT_REPORT.md) — Latest enterprise full-system audit report.
-- [`MIGRATION_ROLLBACK.md`](LOYALLIA-DOC-MIGRATION_ROLLBACK.md) — Database migration rollback strategy.
-- [`REVIEW_ARCHITECTURE.md`](LOYALLIA-DOC-REVIEW_ARCHITECTURE.md) — Backend architecture and design patterns review.
-- [`REVIEW_FRONTEND.md`](LOYALLIA-DOC-REVIEW_FRONTEND.md) — Frontend codebase review.
+This section holds no documents of its own. The standing migration safety rules
+moved to [`../04-runbooks/LOYALLIA-DOC-MIGRATION_ROLLBACK.md`](../04-runbooks/LOYALLIA-DOC-MIGRATION_ROLLBACK.md)
+(LYL-M-ARCH-034). Point-in-time review reports remain available in git history.

@@ -1,9 +1,9 @@
 ---
 title: "Factory Reset"
 document_id: "LOYALLIA-DOC-FACTORY_RESET.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | ops | Documentation audit fixes: correct API routes (`/api/v1/admin/reset/platform/...`), real volume names (`loyallia_*`), compose flags of the production script, explicit never-on-production safety rule. |
 | 1.1 | 2026-10-08 | Engineering Lead | Canonical factory-reset runbook. Duplicate procedure archived. |
 
 ### Distribution List
@@ -67,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -94,9 +95,16 @@ parent_document: "N/A"
 
 # Factory Reset
 
+> Owner: ops · Version: 1.1 · Review: 2026-12-08 · Classification: internal
+
 ## Purpose
 
-Safe, auditable way to destroy a Loyallia environment and return to clean slate. Three mechanisms exist:
+Safe, auditable way to destroy a Loyallia environment and return to clean slate.
+
+> **SAFETY RULE:** never run any factory reset against production or
+> production-like environments unless the user explicitly requested it for a
+> disposable environment. Playwright/E2E tests must never trigger factory reset
+> or seed-demo flows (`LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md` §6). Three mechanisms exist:
 
 | Mechanism | Level | Destroys | Safety |
 |---|---|---|---|
@@ -133,11 +141,18 @@ Three confirmations:
 2. Type domain `rewards.loyallia.com`
 3. Type `DESTROY`
 
-Destroys 14 named volumes: `postgres_data`, `postgres_replica_data`, `redis_data`, `minio_data`, `vault_data`, `vault_runtime`, `static_files`, `media_files`, `next_cache`, `prometheus_data`, `grafana_data`, `loki_data`, `alertmanager-data`, `sentinel-data`.
+Destroys 14 named volumes (compose project prefix `loyallia_`):
+`loyallia_postgres_data`, `loyallia_postgres_replica_data`, `loyallia_redis_data`,
+`loyallia_minio_data`, `loyallia_vault_data`, `loyallia_vault_runtime`,
+`loyallia_static_files`, `loyallia_media_files`, `loyallia_next_cache`,
+`loyallia_prometheus_data`, `loyallia_grafana_data`, `loyallia_loki_data`,
+`loyallia_alertmanager-data`, `loyallia_sentinel-data`.
 
-Destroys 3 networks: `frontend-net`, `backend-net`, `monitoring-net`.
+Destroys 3 networks: `loyallia_frontend-net`, `loyallia_backend-net`, `loyallia_monitoring-net`.
 
-Optionally removes built Docker images.
+The script runs `docker compose -f docker-compose.yml -f docker-compose.prod.yml
+down --volumes --remove-orphans` with its own file flags, then removes the named
+volumes above explicitly. Optionally removes built Docker images.
 
 ## API Factory Reset (platform_reset.py)
 
@@ -146,7 +161,7 @@ Two-step process:
 ### Step 1: Request OTP
 
 ```
-POST /api/v1/admin/platform/factory-reset/request/
+POST /api/v1/admin/reset/platform/factory-reset/request/
 Authorization: Bearer <SUPER_ADMIN_JWT>
 ```
 
@@ -157,7 +172,7 @@ Authorization: Bearer <SUPER_ADMIN_JWT>
 ### Step 2: Confirm with OTP
 
 ```
-POST /api/v1/admin/platform/factory-reset/confirm/
+POST /api/v1/admin/reset/platform/factory-reset/confirm/
 Authorization: Bearer <SUPER_ADMIN_JWT>
 Body: { "otp": "123456" }
 ```
@@ -182,7 +197,7 @@ Location → User (EXCEPT SUPER_ADMIN) → Tenant
 ## Seed Demo Data
 
 ```
-POST /api/v1/admin/platform/seed-demo-data/
+POST /api/v1/admin/reset/platform/seed-demo-data/
 Authorization: Bearer <SUPER_ADMIN_JWT>
 ```
 

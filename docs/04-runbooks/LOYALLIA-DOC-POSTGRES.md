@@ -1,9 +1,9 @@
 ---
 title: "PostgreSQL"
 document_id: "LOYALLIA-DOC-POSTGRES.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | ops | Documentation audit fixes: live database `loyallia_dev`, host ports (33900/33911), real tuning and WAL-archiving values from `docker-compose.yml`, corrected reload/promote commands. |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,13 +94,22 @@ parent_document: "N/A"
 
 # PostgreSQL
 
+> Owner: ops · Version: 1.1 · Review: 2026-12-08 · Classification: internal
+
 ## Purpose
 
 This directory contains the **PostgreSQL configuration** for the Loyallia platform, including host-based authentication (`pg_hba.conf`) and the **streaming replica entrypoint script**. PostgreSQL is the primary relational database for the platform, storing all business data, user accounts, wallet passes, and campaign records.
 
 Loyallia uses a **primary + streaming replica** setup for high availability and read scaling:
-- **Primary** — Accepts all writes and reads.
-- **Replica** — Hot standby fed via streaming replication from the primary.
+- **Primary** — Accepts all writes and reads. Host port `127.0.0.1:33900`.
+- **Replica** — Hot standby fed via streaming replication from the primary. Host port `127.0.0.1:33911`.
+
+The live production database is **`loyallia_dev`** (user `loyallia`) — this is
+production data despite the name. The container healthcheck is
+`pg_isready -U loyallia -d loyallia_dev`. Compose tuning (primary):
+`shared_buffers=384MB`, `effective_cache_size=1GB`, `work_mem=16MB`,
+`max_connections=200`, `wal_level=replica`, `archive_mode=on` (WAL archived to
+`/var/lib/postgresql/data/wal_archive`), data checksums enabled at init.
 
 ## Files
 
@@ -132,7 +142,7 @@ host  all  all  10.0.0.0/8  scram-sha-256
 Replace the `0.0.0.0/0` lines with your trusted CIDRs. Then reload PostgreSQL:
 
 ```bash
-docker compose exec postgres pg_ctl reload
+docker compose exec postgres psql -U loyallia -d loyallia_dev -c "SELECT pg_reload_conf();"
 ```
 
 ### `replica-entrypoint.sh`
@@ -178,14 +188,14 @@ The replica will automatically perform an initial base backup if its data direct
 
 ### Checking Replication Status
 
-On the **primary**:
-```sql
-SELECT * FROM pg_stat_replication;
+On the **primary** (host: `127.0.0.1:33900`):
+```bash
+docker compose exec postgres psql -U loyallia -d loyallia_dev -c "SELECT * FROM pg_stat_replication;"
 ```
 
-On the **replica**:
-```sql
-SELECT * FROM pg_stat_wal_receiver;
+On the **replica** (host: `127.0.0.1:33911`):
+```bash
+docker compose exec postgres-replica psql -U loyallia -d loyallia_dev -c "SELECT * FROM pg_stat_wal_receiver;"
 ```
 
 ### Promoting Replica to Primary (Failover)
@@ -193,10 +203,13 @@ SELECT * FROM pg_stat_wal_receiver;
 If the primary fails, promote the replica:
 
 ```bash
-docker compose exec postgres-replica gosu postgres pg_ctl promote
+docker compose exec -u postgres postgres-replica pg_ctl -D /var/lib/postgresql/data promote
 ```
 
-Then update application connection strings to point to the new primary.
+Then update application connection strings to point to the new primary
+(`PGBOUNCER_URL` / `DATABASE_DIRECT_URL` in `/opt/loyallia/.env`, and the
+PgBouncer `[databases]` host in `deploy/pgbouncer/pgbouncer.ini`) and restart
+the affected containers.
 
 ## Troubleshooting
 
@@ -211,7 +224,7 @@ Then update application connection strings to point to the new primary.
 
 ## Related Docs
 
-- [`deploy/pgbouncer/`](../pgbouncer/) — Connection pooling in front of PostgreSQL
-- [`deploy/vault/`](../vault/) — Vault injects `postgres_password` into containers
-- [`deploy/bootstrap/full-deploy.sh`](../bootstrap/full-deploy.sh) — Deployment orchestrator
+- [`deploy/pgbouncer/`](../../deploy/pgbouncer/) — Connection pooling in front of PostgreSQL
+- [`deploy/vault/`](../../deploy/vault/) — Vault injects `postgres_password` into containers
+- [`deploy/bootstrap/full-deploy.sh`](../../deploy/bootstrap/full-deploy.sh) — Deployment orchestrator
 - [`../../docs/02-architecture/LOYALLIA-DOC-ARCHITECTURE.md`](../02-architecture/LOYALLIA-DOC-ARCHITECTURE.md) — Data layer architecture

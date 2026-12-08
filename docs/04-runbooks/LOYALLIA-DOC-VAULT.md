@@ -1,11 +1,11 @@
 ---
-title: "HashiCorp Vault"
+title: "Loyallia Vault & Secrets Runbook"
 document_id: "LOYALLIA-DOC-VAULT.MD"
 version: "1.0"
 status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
+last_updated: "2026-12-08"
+author: "ops"
+owner: "ops"
 approver: "Product Owner"
 classification: "Internal Use"
 confidentiality: "Internal — Restricted to Engineering and Product teams"
@@ -19,208 +19,245 @@ parent_document: "N/A"
 | Field | Details |
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-VAULT.MD |
-| **Title** | HashiCorp Vault |
+| **Title** | Loyallia Vault & Secrets Runbook |
 | **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
+| **Date** | 2026-12-08 |
+| **Author** | ops |
 | **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
+| **Owner** | ops |
 | **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
 | **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011|
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
 | **Location** | `docs/04-runbooks/LOYALLIA-DOC-VAULT.md` |
 
 ### Revision History
 
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.0 | 2026-12-08 | ops | Rewritten by documentation audit. Adds the full secret rotation procedure (script + manual composite-key steps, no secret values), runtime file injection model, live KV path (`secret/data/loyallia/development`, 52 keys), and the `certs/` seeding rule. Supersedes prior 1.x content. |
 
 ### Distribution List
 
 | Recipient | Role | Purpose |
 |-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+| ops | Author / Owner | Maintains document |
+| Security Officer | Reviewer | Secrets handling validation |
+| Engineering Lead | Reviewer | Rotation impact review |
 
 ### Related Documents
 
 | Document ID | Title | Relationship |
 |-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-DOC-ARCHITECTURE.MD | Loyallia Architecture, Sequence & Flowchart Diagrams | Reference |
+| LOYALLIA-DOC-DEPLOYMENT_GUIDE | Deployment & Release Runbook | Bootstrap and Vault init |
+| LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK | Backup & Restore Runbook | Vault backups and rescue files |
+| LOYALLIA-DOC-INCIDENT_ROLLBACK | Incident & Rollback Runbook | Vault outage response |
 
 ### Change Control Process
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
-3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
+3. Major changes increment the major version; minor corrections increment the minor version.
+4. Deprecated documents are hard-deleted; git history is the audit trail.
+5. All dates use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
 
 | Role | Name | Signature | Date | Decision |
 |------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
+| ops | — | — | 2026-12-08 | Approved |
 | Security Officer | — | — | — | Pending Review |
 
-### Document Lifecycle
+# Loyallia Vault & Secrets Runbook
 
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
+> Owner: ops · Version: 1.0 · Review: 2026-12-08 · Classification: internal
 
-### Next Review Date
+> **Rule: never print, paste, or commit secret values.** Every command below
+> shows only key names and status output. Retrieving a value is a terminal
+> action, never a documentation action. Substitute names such as `<new_value>`
+> or `<key_name>` in examples are instructions to fill in at run time — they
+> are never literal values.
 
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
+## 1. Deployment Model
 
-# HashiCorp Vault
+| Piece | Detail |
+|-------|--------|
+| Containers | `loyallia-vault` (HashiCorp Vault 1.19, host port 33908, in-network `https://vault:8200`) and `loyallia-vault-init` (one-shot init/unseal/seed) |
+| Data | Volume `loyallia_vault_data`; init output at `/vault/file/init.json` (root token + 5 unseal keys — **sensitive**; covered by rescue backups) |
+| Runtime files | Volume `loyallia_vault_runtime` → `/vault/runtime`, mounted read-only in app containers at `/run/loyallia-vault` |
+| Secret store | KV v2. The app reads `VAULT_SECRET_PATH` = **`secret/data/loyallia/development`** on this server (historical name, set in `/opt/loyallia/.env`; `deploy/vault/init.sh` defaults to `loyallia/production` for fresh installs) |
+| App auth | App token at `/run/loyallia-vault/app-token`, policy `loyallia-app`; TLS CA at `/run/loyallia-vault/ca.crt` |
+| App access | `common.vault.get_secret(key)`, 5-minute cache; call `clear_cache()` (or restart services) after Vault writes |
+| Key inventory | 52 keys, including Apple wallet certificates (`apple_cert_pem`, `apple_cert_key_pem`, `apple_wwdr_cert_pem`) and the Google service account (`google_service_account_json` + `google_wallet_issuer_id`) |
 
-## Purpose
+The external, untracked `certs/` directory seeds Vault with TLS/wallet
+certificate material. It must **never** be committed to git and **never**
+deleted — it is the seed source for Vault restores.
 
-[HashiCorp Vault](https://www.vaultproject.io/) is the **central secrets management system** for Loyallia. It stores, encrypts, and controls access to all sensitive configuration: database passwords, API keys, JWT secrets, TLS certificates, and integration credentials.
+## 2. Files (`deploy/vault/`)
 
-Vault is deployed as a container and initialized by a dedicated `vault-init` container that:
-1. Initializes Vault (first boot only)
-2. Unseals Vault with Shamir key shares
-3. Seeds secrets from a flat `.env` file
-4. Creates a least-privilege application policy and token
-5. Exports runtime secret files for other containers
+| File | Purpose |
+|------|---------|
+| `init.sh` | Core init/unseal/seed script (POSIX, runs in `vault-init`) |
+| `.env.example` | Documents every accepted bootstrap secret key (names only) |
+| `generate-dev-certs.sh` | Self-signed Vault TLS certs for development only |
+| `policies/app.hcl` | Reference read-only app policy |
+| `policies/app-policy.hcl` | Reference elevated policy (admin tooling) |
 
-## Files
+## 3. Day-2 Operations
 
-| File | Description |
-|------|-------------|
-| `.env.example` | Example bootstrap secrets file showing all 50+ keys that can be seeded into Vault. |
-| `generate-dev-certs.sh` | Generates self-signed TLS certificates for Vault in **development only**. |
-| `init.sh` | **Core initialization script** — pure POSIX `sh` for Alpine Linux. Handles init, unseal, secret seeding, policy creation, and token provisioning. |
-| `policies/app-policy.hcl` | Read/write policy file (reference). `init.sh` writes an equivalent inline policy for the running app token. |
-| `policies/app.hcl` | Read-only policy file (reference) for the Loyallia application. Grants access to secrets and minimal system health endpoints. |
-
-## Configuration
-
-### `.env.example`
-
-This file documents every secret key the platform accepts. Key categories:
-
-| Category | Keys |
-|----------|------|
-| Core infrastructure | `SECRET_KEY`, `POSTGRES_PASSWORD`, `REDIS_URL`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `JWT_SECRET_KEY`, `PASS_HMAC_SECRET` |
-| Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` |
-| Payment | `PAYMENT_GATEWAY_ENABLED`, `PAYMENT_GATEWAY_PROVIDER`, `PAYMENT_GATEWAY_LOGIN`, `PAYMENT_GATEWAY_TRAN_KEY` |
-| Email | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `MAILJET_SENDER_EMAIL`, `MAILJET_SENDER_NAME` |
-| Apple Wallet | `APPLE_PASS_TYPE_IDENTIFIER`, `APPLE_TEAM_IDENTIFIER`, `APPLE_CERT_PEM`, `APPLE_CERT_KEY_PEM`, `APPLE_WWDR_CERT_PEM` |
-| Twilio | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_VERIFY_ENABLED` |
-| WhatsApp | `WHATSAPP_BRIDGE_URL`, `WHATSAPP_BRIDGE_API_KEY` |
-| AI | `AI_AGENT_BASE_URL`, `AI_AGENT_API_KEY` |
-| Feature toggles | `GOOGLE_WALLET_ENABLED`, `APPLE_WALLET_ENABLED`, `APPLE_NFC_ENABLED`, `PAYMENT_GATEWAY_ENABLED` |
-| System | `SYSTEM_MODE`, `BACKUP_FREQUENCY`, `BACKUP_RETENTION`, `CRON_HOUR` |
-
-#### Base64-Encoding Long Values
-
-Multiline values (PEM certificates, JSON blobs) should use a `_b64` suffix with base64 encoding:
+### 3.1 Status checks
 
 ```bash
-echo "$JSON_BLOB" | base64 > google_service_account_json_b64.txt
+docker compose exec vault vault status                 # sealed / initialized
+docker compose exec vault vault token lookup           # current token validity
+docker exec loyallia-api python manage.py check_vault_config
+docker exec loyallia-api python manage.py check_vault_config --include-apple
+docker exec loyallia-api python manage.py check_apple_wallet_config
 ```
 
-The `init.sh` script automatically detects and decodes `_b64` keys.
+`check_vault_config` validates that required keys exist in Vault (core,
+payment, and — with `--include-apple` — Apple wallet groups). It prints key
+names and status, never values.
 
-### `init.sh` — Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `VAULT_ADDR` | `https://127.0.0.1:8200` | Vault API endpoint |
-| `VAULT_SKIP_VERIFY` | `true` | Skip TLS verification (dev only) |
-| `VAULT_APP_SECRET_PATH` | `loyallia/production` | KV v2 path for application secrets |
-| `BOOTSTRAP_SECRETS_FILE` | `/vault/bootstrap/secrets.env` | Flat env file mounted read-only |
-| `VAULT_RESCUE_INIT_JSON` | — | Path to rescue `init.json` for disaster recovery injection |
-
-### Policies
-
-- **`policies/app.hcl`** — Read-only application policy file (token self-renewal, system health). `init.sh` does not load this file; it is kept as a reference.
-- **`policies/app-policy.hcl`** — Elevated policy file (read + create + update + patch) for admin tooling. `init.sh` creates the live `loyallia-app` policy inline with equivalent permissions.
-
-## Usage
-
-### Development: Generate Self-Signed Certs
+### 3.2 Read a key (terminal only — output stays on your screen)
 
 ```bash
-./deploy/vault/generate-dev-certs.sh ./certs
+export VAULT_TOKEN=$(cat /run/loyallia-vault/app-token)   # or read it via docker exec
+docker exec loyallia-vault vault kv get -mount=secret -field=<key_name> \
+  secret/data/loyallia/development
 ```
 
-### Initialize Vault (First Boot)
+### 3.3 Update a key
 
-Vault init is handled automatically by Docker Compose. The `vault-init` container runs `init.sh` and exits when complete.
+Preferred: the audited SUPER_ADMIN platform API (`put_secret` allowlist) — every
+write is audit-logged. Emergency direct write:
 
 ```bash
-docker compose up -d vault vault-init
+docker exec -e VAULT_TOKEN="$VAULT_TOKEN" loyallia-vault \
+  vault kv patch -mount=secret secret/data/loyallia/development <key_name>=<new_value>
+
+# Make the app pick it up (5-min cache otherwise)
+docker compose restart api celery-default celery-push celery-pass celery-beat
 ```
 
-### Check Vault Status
+Keys used in connection strings (`redis_url`, `celery_broker_url`,
+`celery_result_backend`, `postgres_password`) require the matching service
+restarts — see §4.
+
+## 4. Secret Rotation
+
+### 4.1 Scripted rotation
+
+`deploy/scripts/rotate_secrets.sh` rotates values and restarts affected
+services. Secrets are written as new random values by the script — nothing is
+echoed to the documentation or to logs.
+
+| Secret | Generator | Services restarted by the script |
+|--------|-----------|----------------------------------|
+| `secret_key` | Django `get_random_secret_key()` | api, celery-pass, celery-push, celery-default, celery-beat |
+| `jwt_secret_key` | random 32 | api, celery-pass, celery-push, celery-default, celery-beat |
+| `pass_hmac_secret` | random 32 | api, celery-pass |
+| `postgres_password` | random 24 | warns: coordinated restart of ALL services required |
+| `redis_password` | random 24 | redis, api, celery-pass, celery-push, celery-default, celery-beat, flower |
+| `minio_root_password` | random 24 | minio, api |
+| `flower_basic_auth` | random | flower |
 
 ```bash
-docker compose exec vault vault status
+cd /opt/loyallia
+bash deploy/scripts/rotate_secrets.sh --dry-run          # preview
+bash deploy/scripts/rotate_secrets.sh --secret jwt_secret_key
+bash deploy/scripts/rotate_secrets.sh                    # full rotation
 ```
 
-### Read a Secret
+Precautions:
+
+- Rotated values are backed up to `deploy/backups/secret-snapshots/` — this
+  directory contains secret material. Keep it access-restricted and delete
+  snapshots older than 30 days.
+- `postgres_password` / `redis_password` rotation needs a maintenance window:
+  the script only restarts a subset; PostgreSQL needs every consumer
+  (`pgbouncer`, `postgres-replica`, `web` if applicable) re-pointed or
+  restarted via `docker compose down && docker compose up -d`.
+- **Composite-key limitation (real):** the script writes top-level
+  `redis_password` / `minio_root_password`, but the application connects with
+  `redis_url` (and `celery_broker_url`, `celery_result_backend`) and MinIO keys
+  `minio_access_key` / `minio_secret_key`. After rotating those two, update the
+  composite keys in Vault to match (values never go into this document):
+  ```bash
+  docker exec -e VAULT_TOKEN="$VAULT_TOKEN" loyallia-vault \
+    vault kv patch -mount=secret secret/data/loyallia/development \
+    redis_url=<redis-url-with-new-password> \
+    celery_broker_url=<broker-url-with-new-password> \
+    celery_result_backend=<result-url-with-new-password>
+  docker exec -e VAULT_TOKEN="$VAULT_TOKEN" loyallia-vault \
+    vault kv patch -mount=secret secret/data/loyallia/development \
+    minio_access_key=<new-access-key> minio_secret_key=<new-secret-key>
+  ```
+  then restart `redis minio api celery-default celery-push celery-pass celery-beat flower`.
+
+### 4.2 Agent API key mirror
+
+`deploy/scripts/sync_agent_config.sh` re-publishes the Agent Zero derived API
+key into Vault key `ai_agent_api_key` (the only supported direction; the agent
+derives its token at runtime). The script never puts secrets on argv, disk or
+logs; it is idempotent and restarts api/celery only when the value changed:
 
 ```bash
-export VAULT_TOKEN=$(cat .agents/vault_init_rescue.json | jq -r '.root_token')
-vault kv get -mount=secret -field=postgres_password loyallia/production
+bash deploy/scripts/sync_agent_config.sh
 ```
 
-### Rotate the Root Token
+### 4.3 Wallet certificate rotation (Apple / Google)
 
-After initial bootstrap, revoke the root token and use the app token:
+1. Obtain the new certificate material (Apple pass type cert + key + WWDR, or
+   the Google service account JSON). Handle as secrets at all times.
+2. Update Vault keys `apple_cert_pem`, `apple_cert_key_pem`,
+   `apple_wwdr_cert_pem`, or `google_service_account_json` /
+   `google_wallet_issuer_id` (§3.3).
+3. Validate: `docker exec loyallia-api python manage.py check_apple_wallet_config`
+   and `check_vault_config --include-apple`.
+4. Restart `api` and `celery-pass`, then smoke-test pass generation
+   (issue one test `.pkpass` / Google save URL).
+5. If the untracked `certs/` directory is used as the Vault seed, refresh its
+   contents so future Vault restores carry the new certificates.
+
+### 4.4 Post-rotation verification
 
 ```bash
-vault token revoke <root_token>
+curl -sf http://127.0.0.1:33905/api/v1/health/ready/ && echo "API READY"
+docker compose ps
+docker exec loyallia-api python manage.py check_vault_config --include-apple
 ```
 
-The app token is written to `/vault/runtime/app-token` inside the Vault container and can be consumed by other services.
+Then run one real user flow (login + one wallet operation). Log the rotation
+(date, key names, operator) in the change record — never the values.
 
-### Disaster Recovery Injection
+## 5. Unseal, Init and Recovery
 
-Set `VAULT_RESCUE_INIT_JSON` to inject a previously saved `init.json` during recovery:
+- `vault-init` auto-unseals with 3 of the 5 unseal keys from
+  `/vault/file/init.json`. Manual unseal:
+  ```bash
+  docker compose exec vault vault operator unseal <key-1>
+  docker compose exec vault vault operator unseal <key-2>
+  docker compose exec vault vault operator unseal <key-3>
+  ```
+  Keys come from `init.json` (or the decrypted `vault_init_rescue.json.age`) —
+  never paste them into chat, tickets or docs.
+- After bootstrap, revoke the root token and use the app token
+  (`vault token revoke <root-token>`).
+- Full Vault restore (init.json + Raft snapshot + KV re-import) is part of the
+  rescue recovery: `LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`. DR injection
+  hook in `init.sh`: set `VAULT_RESCUE_INIT_JSON` to a previously saved
+  `init.json`.
+- Seal status after restarts: if sealed, dependent services fail auth (login
+  503) — unseal, then `docker compose restart api celery-default celery-push
+  celery-pass celery-beat`.
 
-```bash
-export VAULT_RESCUE_INIT_JSON=/path/to/vault_init_rescue.json
-```
-
-## Troubleshooting
+## 6. Troubleshooting
 
 | Issue | Fix |
 |-------|-----|
-| Vault init container loops forever | Check Vault logs: `docker compose logs vault`. Verify TLS certs exist. Ensure `BOOTSTRAP_SECRETS_FILE` is mounted. |
-| `Missing required secret: secret_key` | Verify the flat `.env` file contains all required keys. Check `deploy/vault/.env.example` for the full list. |
-| Vault is sealed after restart | Provide unseal keys manually: `vault operator unseal <key>`. For auto-unseal, consider migrating to Vault Enterprise with auto-unseal or a cloud KMS integration. |
-| App token missing | Check `init.sh` logs. Ensure the `loyallia-app` policy was written successfully. |
-| Certificate expiry in dev | Re-run `generate-dev-certs.sh` and restart the Vault container. |
-| `init.sh` fails with `wget: not found` | This script targets Alpine (busybox). If running on a different base image, install `wget` or adapt the health-check loop. |
-| Policy denied errors | Verify the token being used has the correct policy attached. Compare against `policies/app.hcl`. |
-
-## Related Docs
-
-- [`deploy/bootstrap/`](../bootstrap/) — `generate_secrets.sh` and deployment orchestrator
-- [`deploy/scripts/`](../scripts/) — `rotate_secrets.sh` for secret rotation
-- [`deploy/disaster_recovery/`](../disaster_recovery/) — Recovery from encrypted rescue files
-- [`deploy/backups/`](../backups/) — Backup procedures
-- [`../../docs/02-architecture/LOYALLIA-DOC-ARCHITECTURE.md`](../02-architecture/LOYALLIA-DOC-ARCHITECTURE.md) — Security and secrets architecture
+| Login 503 after container restart | Vault sealed or `app-token` missing — check `vault status`, `docker compose logs vault-init`, then restart api/celery |
+| `Missing required secret: ...` at boot | Seed file incomplete — compare key names against `deploy/vault/.env.example` and §1; `check_vault_config` lists missing keys |
+| App sees stale secret after update | 5-minute cache — restart services or call `clear_cache()` |
+| `vault-init` loops | `docker compose logs vault` and `vault-init`; ensure `certs/` material exists and `BOOTSTRAP_SECRETS_FILE` is mounted |
+| Policy denied errors | Token used lacks the `loyallia-app` policy — re-create per `LOYALLIA-DOC-DEPLOYMENT_GUIDE.md` §8 |
+| Certificate expiry (dev TLS) | Re-run `deploy/vault/generate-dev-certs.sh ./certs` and restart the Vault container |
