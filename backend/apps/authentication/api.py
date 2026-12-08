@@ -159,6 +159,20 @@ def logout(request: HttpRequest, payload: LogoutIn):
     """
     token_hash = hash_token(payload.refresh_token)
     services.revoke_refresh_tokens(token_hash, request.user)  # type: ignore[reportArgumentType]
+    # AI chat hygiene: the chatbot conversation mirrors the login session —
+    # logging out ends it immediately (agent context terminated, binding
+    # deactivated). Best-effort: teardown must never block the logout.
+    ai_sessions_cleared = 0
+    try:
+        from apps.ai.services.session_lifecycle import clear_user_sessions
+
+        ai_sessions_cleared = clear_user_sessions(
+            tenant=getattr(request, "tenant", None),
+            user_id=request.user.id,
+            reason="logout",
+        )
+    except Exception:
+        logger.exception("Failed to clear AI chat sessions on logout")
     try:
         from apps.audit.models import AuditAction
         from apps.audit.service import log_action
@@ -169,7 +183,7 @@ def logout(request: HttpRequest, payload: LogoutIn):
             resource_type="user",
             resource_id=str(request.user.id),
             tenant_id=(str(request.tenant.id) if hasattr(request, "tenant") and request.tenant else None),
-            details={"method": "refresh_token_revocation"},
+            details={"method": "refresh_token_revocation", "ai_sessions_cleared": ai_sessions_cleared},
             status="success",
         )
     except Exception as e:

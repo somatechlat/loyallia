@@ -250,6 +250,15 @@ def reset_user_password(uid: str, token: str, new_password: str) -> dict:
         user.set_password(new_password)
         user.save(update_fields=["password", "updated_at"])
         RefreshToken.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=dj_timezone.now())
+    # AI chat hygiene: revoking every refresh token ends the login session, so
+    # the chatbot conversations end with it (agent contexts terminated,
+    # bindings deactivated). Best-effort: never block the password reset.
+    try:
+        from apps.ai.services.session_lifecycle import clear_user_sessions
+
+        clear_user_sessions(tenant=None, user_id=user.id, reason="password_reset")
+    except Exception:
+        logger.exception("Failed to clear AI chat sessions on password reset")
     logger.info("Password reset completed for %s", user.email)
     return {"success": True}
 

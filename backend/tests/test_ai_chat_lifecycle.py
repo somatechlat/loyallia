@@ -26,7 +26,8 @@ from django.utils import timezone
 import apps.tenants.services.ai_proxy as ai_proxy_module
 from apps.ai.models import AIChatSession
 from apps.ai.tasks import cleanup_expired_ai_chat_sessions
-from apps.authentication.models import UserRole
+from apps.authentication.models import RefreshToken, UserRole
+from apps.authentication.tokens import hash_token
 from apps.tenants.services.ai_proxy import chat_with_ai
 from common.vault import clear_test_overrides, set_test_override
 from tests.factories import make_plan, make_subscription, make_tenant, make_user
@@ -36,6 +37,7 @@ from tests.test_api_plan_limits import _get_auth_header
 CHAT_URL = "/api/v1/tenants/me/ai-chat/"
 SESSION_URL = "/api/v1/tenants/me/ai-chat/session/"
 END_URL = "/api/v1/tenants/me/ai-chat/end/"
+LOGOUT_URL = "/api/v1/auth/logout/"
 
 
 class AIChatSessionModelTest(TestCase):
@@ -109,7 +111,7 @@ class AIChatSessionModelTest(TestCase):
             created_by_id=self.user.id,
         )
         AIChatSession.objects.filter(context_id="ctx-expired").update(expires_at=timezone.now() - timedelta(seconds=1))
-        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, "ctx-expired"))
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, self.user.id, "ctx-expired"))
 
     def test_resolve_rejects_inactive_context(self):
         AIChatSession.bind(
@@ -119,7 +121,7 @@ class AIChatSessionModelTest(TestCase):
             created_by_id=self.user.id,
         )
         AIChatSession.objects.filter(context_id="ctx-off").update(is_active=False)
-        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, "ctx-off"))
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, self.user.id, "ctx-off"))
 
     def test_resolve_rejects_foreign_and_missing_contexts(self):
         AIChatSession.bind(
@@ -127,9 +129,23 @@ class AIChatSessionModelTest(TestCase):
             context_id="ctx-foreign",
             agent_profile="loyallia-help",
         )
-        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, "ctx-foreign"))
-        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, None))
-        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, ""))
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, self.user.id, "ctx-foreign"))
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, self.user.id, None))
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, self.user.id, ""))
+
+    def test_resolve_rejects_other_users_context(self):
+        """An AI chat session belongs to the user logged in when it was created."""
+        AIChatSession.bind(
+            tenant=self.tenant,
+            context_id="ctx-mine",
+            agent_profile="loyallia-help",
+            created_by_id=self.user.id,
+        )
+        colleague = make_user(tenant=self.tenant, role=UserRole.MANAGER)
+        self.assertIsNone(AIChatSession.resolve_for_tenant(self.tenant, colleague.id, "ctx-mine"))
+        session = AIChatSession.resolve_for_tenant(self.tenant, self.user.id, "ctx-mine")
+        assert session is not None
+        self.assertEqual(session.context_id, "ctx-mine")
 
     def test_resolve_accepts_active_unexpired_context(self):
         AIChatSession.bind(
@@ -138,7 +154,7 @@ class AIChatSessionModelTest(TestCase):
             agent_profile="loyallia-help",
             created_by_id=self.user.id,
         )
-        session = AIChatSession.resolve_for_tenant(self.tenant, "ctx-live")
+        session = AIChatSession.resolve_for_tenant(self.tenant, self.user.id, "ctx-live")
         assert session is not None
         self.assertEqual(session.context_id, "ctx-live")
 
@@ -515,6 +531,13 @@ class CleanupTaskTest(_AgentHTTPTestCase):
         super().setUp()
         self.tenant = make_tenant()
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # The sweep keeps sessions open while the owner stays logged in —
+        # a valid (unrevoked, unexpired) refresh token is that login state.
+        RefreshToken.objects.create(
+            user=self.user,
+            token_hash="f" * 64,
+            expires_at=timezone.now() + timedelta(days=30),
+        )
 
     def _bind(self, context_id, **kwargs):
         return AIChatSession.bind(
@@ -582,3 +605,184 @@ class CleanupTaskTest(_AgentHTTPTestCase):
         self.assertEqual(result["terminated"], 0)
         self.assertEqual(result["terminate_failed"], 1)
         self.assertFalse(AIChatSession.objects.get(context_id="ctx-expired").is_active)
+
+    def test_cleanup_keeps_sessions_of_logged_in_owners(self):
+        self._bind("ctx-live")
+        with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
+            result = cleanup_expired_ai_chat_sessions()
+        self.assertEqual(result["processed"], 0)
+        self.assertEqual(len(_FakeClient.calls), 0)
+        self.assertTrue(AIChatSession.objects.get(context_id="ctx-live").is_active)
+
+    def test_cleanup_sweeps_sessions_of_logged_out_owners(self):
+        """No valid refresh token = the login is gone: the chat session ends."""
+        logged_out = make_user(tenant=self.tenant, role=UserRole.MANAGER)
+        RefreshToken.objects.create(
+            user=logged_out,
+            token_hash="e" * 64,
+            expires_at=timezone.now() + timedelta(days=30),
+            revoked_at=timezone.now(),  # revoked = logged out
+        )
+        AIChatSession.bind(
+            tenant=self.tenant,
+            context_id="ctx-abandoned",
+            agent_profile="loyallia-help",
+            created_by_id=logged_out.id,
+        )
+        _FakeClient.queue = [_FakeResponse(200, {"success": True})]
+        with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
+            result = cleanup_expired_ai_chat_sessions()
+        self.assertEqual(result["processed"], 1)
+        self.assertEqual(result["terminated"], 1)
+        self.assertFalse(AIChatSession.objects.get(context_id="ctx-abandoned").is_active)
+
+    def test_cleanup_sweeps_ownerless_sessions(self):
+        """A chatbot session must belong to a user logged in."""
+        AIChatSession.bind(
+            tenant=self.tenant,
+            context_id="ctx-orphan",
+            agent_profile="loyallia-help",
+            created_by_id=None,
+        )
+        _FakeClient.queue = [_FakeResponse(200, {"success": True})]
+        with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
+            result = cleanup_expired_ai_chat_sessions()
+        self.assertEqual(result["processed"], 1)
+        self.assertFalse(AIChatSession.objects.get(context_id="ctx-orphan").is_active)
+
+
+class LogoutClearsAISessionTest(_AgentHTTPTestCase):
+    """Logging out ends the chatbot conversation (login-mirrored lifecycle)."""
+
+    def setUp(self):
+        super().setUp()
+        self.tenant = make_tenant()
+        self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        self.header = _get_auth_header(self.user)
+        self.refresh_token = "refresh-token-value-logout"
+        RefreshToken.objects.create(
+            user=self.user,
+            token_hash=hash_token(self.refresh_token),
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+        AIChatSession.bind(
+            tenant=self.tenant,
+            context_id="ctx-chat",
+            agent_profile="loyallia-help",
+            created_by_id=self.user.id,
+        )
+
+    def _logout(self):
+        return self.client.post(
+            LOGOUT_URL,
+            data=json.dumps({"refresh_token": self.refresh_token}),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self.header,
+        )
+
+    def test_logout_terminates_agent_context_and_clears_sessions(self):
+        _FakeClient.queue = [_FakeResponse(200, {"success": True})]
+        with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
+            resp = self._logout()
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(_FakeClient.calls), 1)
+        self.assertTrue(_FakeClient.calls[0]["url"].endswith("/api/api_terminate_chat"))
+        self.assertEqual(_FakeClient.calls[0]["body"]["context_id"], "ctx-chat")
+        self.assertFalse(AIChatSession.objects.get(context_id="ctx-chat").is_active)
+        token_row = RefreshToken.objects.get(token_hash=hash_token(self.refresh_token))
+        self.assertIsNotNone(token_row.revoked_at)
+
+    def test_logout_never_clears_a_colleagues_conversation(self):
+        colleague = make_user(tenant=self.tenant, role=UserRole.MANAGER)
+        AIChatSession.bind(
+            tenant=self.tenant,
+            context_id="ctx-colleague",
+            agent_profile="loyallia-help",
+            created_by_id=colleague.id,
+        )
+        _FakeClient.queue = [_FakeResponse(200, {"success": True})]
+        with mock.patch.object(ai_proxy_module.httpx, "Client", _FakeClient):
+            resp = self._logout()
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(AIChatSession.objects.get(context_id="ctx-colleague").is_active)
+
+
+class SupersedeOnNewConversationTest(TestCase):
+    """Starting a new conversation cleans up the previous open one."""
+
+    def setUp(self):
+        cache.clear()
+        self.tenant = make_tenant()
+        self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        self.header = _get_auth_header(self.user)
+        make_subscription(
+            self.tenant,
+            plan=make_plan(features=["ai_assistant"], max_ai_queries_month=50),
+        )
+
+    def _post(self, payload):
+        return self.client.post(
+            CHAT_URL,
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self.header,
+        )
+
+    def test_new_conversation_supersedes_and_cleans_the_previous_one(self):
+        AIChatSession.bind(
+            tenant=self.tenant,
+            context_id="ctx-old",
+            agent_profile="loyallia-help",
+            created_by_id=self.user.id,
+        )
+        with mock.patch("apps.tenants.api.chat_with_ai") as transport, mock.patch(
+            "apps.tenants.services.ai_proxy.terminate_context", return_value=True
+        ) as terminate:
+            transport.return_value = {"context_id": "ctx-new", "response": "ok"}
+            resp = self._post({"message": "hola"})  # no context_id -> new conversation
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["context_id"], "ctx-new")
+        terminate.assert_called_once()
+        self.assertEqual(terminate.call_args.kwargs["context_id"], "ctx-old")
+        self.assertFalse(AIChatSession.objects.get(context_id="ctx-old").is_active)
+        self.assertTrue(AIChatSession.objects.get(context_id="ctx-new").is_active)
+
+    def test_continuing_the_conversation_terminates_nothing(self):
+        AIChatSession.bind(
+            tenant=self.tenant,
+            context_id="ctx-cur",
+            agent_profile="loyallia-help",
+            created_by_id=self.user.id,
+        )
+        with mock.patch("apps.tenants.api.chat_with_ai") as transport, mock.patch(
+            "apps.tenants.services.ai_proxy.terminate_context"
+        ) as terminate:
+            transport.return_value = {"context_id": "ctx-cur", "response": "ok"}
+            resp = self._post({"message": "hola", "context_id": "ctx-cur"})
+        self.assertEqual(resp.status_code, 200)
+        terminate.assert_not_called()
+        self.assertTrue(AIChatSession.objects.get(context_id="ctx-cur").is_active)
+
+
+class CleanupScheduleSeedTest(TestCase):
+    """The django-celery-beat row is the authoritative schedule (DatabaseScheduler)."""
+
+    def test_ensure_creates_and_repairs_the_periodic_task_row(self):
+        from django_celery_beat.models import PeriodicTask
+
+        from apps.ai.schedule import CLEANUP_TASK_NAME, CLEANUP_TASK_PATH, ensure_cleanup_schedule
+
+        PeriodicTask.objects.filter(name=CLEANUP_TASK_NAME).delete()
+        self.assertTrue(ensure_cleanup_schedule())
+        row = PeriodicTask.objects.get(name=CLEANUP_TASK_NAME)
+        self.assertEqual(row.task, CLEANUP_TASK_PATH)
+        self.assertTrue(row.enabled)
+        self.assertIsNotNone(row.crontab)
+        self.assertEqual(row.crontab.hour, "3")
+        self.assertEqual(row.crontab.minute, "0")
+
+        # Idempotent, and repairs a disabled row (restores re-create it lost).
+        row.enabled = False
+        row.save()
+        self.assertTrue(ensure_cleanup_schedule())
+        self.assertTrue(PeriodicTask.objects.get(name=CLEANUP_TASK_NAME).enabled)

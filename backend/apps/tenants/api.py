@@ -10,6 +10,7 @@ import logging
 import uuid
 from typing import cast
 
+from django.conf import settings
 from django.utils import timezone
 from ninja import Router
 from ninja.errors import HttpError
@@ -17,6 +18,7 @@ from ninja.errors import HttpError
 from apps.ai.chat_api import router as ai_chat_router  # noqa: E402
 from apps.ai.models import AIChatSession, AIQueryLog  # noqa: E402
 from apps.ai.services.cost_tracker import CostTracker  # noqa: E402
+from apps.ai.services.session_lifecycle import clear_user_sessions  # noqa: E402
 from apps.audit.models import AuditAction, AuditStatus  # noqa: E402
 from apps.audit.service import log_action  # noqa: E402
 from apps.tenants.models import Location
@@ -407,8 +409,10 @@ def ai_chat_proxy(request, payload: AIChatIn):
          with the usage row pre-inserted — concurrent requests serialize on
          the subscription row, so the check and the meter commit together
          (no TOCTOU) and failed upstream calls are never charged.
-      3. ``context_id`` resolved through ``AIChatSession`` (tenant binding);
-         a context owned by another tenant is never forwarded to the agent.
+      3. ``context_id`` resolved through ``AIChatSession`` (tenant + user
+         binding); a context owned by another tenant or another user is never
+         forwarded to the agent — an AI chat session belongs to the user
+         logged in when it was created.
       4. Transport via ``ai_proxy`` (Vault key, server-side PII mask, tenant
          identity headers, one fresh-session retry if the agent dropped the
          context).
@@ -420,14 +424,24 @@ def ai_chat_proxy(request, payload: AIChatIn):
     if not get_platform_config_bool("ai_agent_enabled", True):
         raise HttpError(503, get_message("AI_ASSISTANT_UNAVAILABLE"))
 
-    session = AIChatSession.resolve_for_tenant(tenant=request.tenant, context_id=payload.context_id)
+    session = AIChatSession.resolve_for_tenant(
+        tenant=request.tenant, user_id=request.user.id, context_id=payload.context_id
+    )
     # Existing sessions keep the profile they were created with (the agent
     # rejects profile changes on a live context); new sessions take the
     # SysAdmin-configured default.
     agent_profile = session.agent_profile if session else get_platform_config("ai_agent_profile", "loyallia-help")
+    # The chatbot conversation mirrors the login session (cleared at logout and
+    # swept once the owner's login is gone — apps.ai.tasks), so the context
+    # lifetime tracks the refresh-token window: while the user stays logged in
+    # the conversation is kept open, never idled out.
+    login_window_hours = settings.JWT_REFRESH_TOKEN_LIFETIME_DAYS * 24
     lifetime_hours = max(
         1,
-        min(get_platform_config_int("ai_agent_context_lifetime_hours", 24), 24 * 7),
+        min(
+            get_platform_config_int("ai_agent_context_lifetime_hours", login_window_hours),
+            login_window_hours,
+        ),
     )
 
     cost_tracker = CostTracker()
@@ -488,6 +502,17 @@ def ai_chat_proxy(request, payload: AIChatIn):
         if bound is None:
             # Defensive: context already bound to another tenant — never expose it.
             new_context = None
+
+    if new_context:
+        # One conversation per user: starting a new context supersedes any
+        # earlier open conversation, which is cleaned up (agent context
+        # terminated, binding deactivated) instead of being leaked.
+        clear_user_sessions(
+            tenant=request.tenant,
+            user_id=request.user.id,
+            keep_context_id=new_context,
+            reason="superseded",
+        )
 
     response_text = result.get("response") or ""
     cost_tracker.finalize_cost(

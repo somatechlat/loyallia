@@ -5,7 +5,7 @@ AI-powered features: design assistants for the wallet pass studio and the dashbo
 ## Models
 
 - `AIQueryLog` — per-call log (endpoint, prompt/completion/total tokens, `cost_usd`, status, request/response data).
-- `AIChatSession` — chat session keyed by `context_id` + `agent_profile`, with message count and expiry.
+- `AIChatSession` — chat session keyed by `context_id` + `agent_profile`, owned by (`tenant`, `created_by` user), with message count and expiry. A context is only ever resumed by the user it was created for (`resolve_for_tenant(tenant, user_id, context_id)`).
 
 ## API endpoints
 
@@ -33,10 +33,36 @@ The chat turn itself (`POST /api/v1/tenants/me/ai-chat/`) lives in `apps/tenants
 - `kimi_service.py` — LLM integration for design generation.
 - `fallback_designer.py` — deterministic design fallback when AI is unavailable.
 - `cost_tracker.py` — token/cost accounting into `AIQueryLog`.
+- `session_lifecycle.py` — user-scoped teardown of chat sessions (`end_session`, `clear_user_sessions`), shared by logout, password reset, supersession and the daily sweep.
+
+## Chat session lifecycle
+
+The chatbot conversation **mirrors the Loyallia login session**:
+
+- **Kept open** while the user stays logged in — the context lifetime tracks the
+  refresh-token window (`ai_agent_context_lifetime_hours`, default
+  `JWT_REFRESH_TOKEN_LIFETIME_DAYS * 24`, clamped to that window), refreshed on
+  every message. There is no idle teardown while the login lives.
+- **Cleared when the login ends**: explicit `POST /auth/logout/`, password reset
+  (all refresh tokens revoked), or the daily sweep once the owner holds no
+  valid refresh token. Every clear terminates the agent-side context
+  (`api_terminate_chat`, best-effort) and deactivates the binding.
+- **One conversation per user** — starting a new context supersedes and cleans
+  up the previous open one.
+- A session is bound to the user logged in when it was created; a colleague on
+  the same tenant can neither resume nor end it.
 
 ## Tasks and middleware
 
-- `tasks.py` → `cleanup_expired_ai_chat_sessions` (Celery, `default` queue).
+- `tasks.py` → `cleanup_expired_ai_chat_sessions` (Celery, `default` queue,
+  daily 3 AM): sweep 1 clears sessions past `expires_at`; sweep 2 clears
+  sessions whose owner has no valid refresh token (the login is gone) or has
+  no owner at all.
+- `schedule.py` → single source of truth for that schedule; `apps.py` seeds it
+  into the django-celery-beat `PeriodicTask` table (authoritative for the
+  `DatabaseScheduler`) after every migrate and on first DB use of every
+  process — data-only restores have been observed to drop the row, silently
+  stopping the sweep.
 - `middleware.py` → `AIRateLimitMiddleware` (hourly/daily AI endpoint limits on top of the global rate limiter).
 
 ## Configuration and quotas
@@ -48,6 +74,7 @@ The chat turn itself (`POST /api/v1/tenants/me/ai-chat/`) lives in `apps/tenants
 
 | Version | Date | Description of Changes |
 |---------|------|------------------------|
+| 2.1 | 2026-12-08 | Chat session lifecycle made login-mirrored: logout/password-reset clears, per-user context resolution, supersession cleanup, sweep of sessions whose owner is no longer logged in, schedule seeding (`schedule.py`, `apps.py`), lifetime clamped to the refresh-token window. |
 | 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.

@@ -121,7 +121,11 @@ class AIChatSession(TimestampedModel):
     created_by_id = models.UUIDField(
         null=True,
         blank=True,
-        help_text="ID of the user who started the session (audit only).",
+        help_text=(
+            "ID of the user who started the session. Ownership scoping: the "
+            "conversation belongs to this user (resumable/terminable only by "
+            "them) and is cleared when their login ends."
+        ),
     )
     message_count = models.PositiveIntegerField(default=1, help_text="Messages exchanged in this session.")
     is_active = models.BooleanField(default=True, help_text="Inactive sessions are never resumed.")
@@ -142,17 +146,22 @@ class AIChatSession(TimestampedModel):
         return f"AIChatSession({self.tenant_id} {self.context_id[:8]})"
 
     @classmethod
-    def resolve_for_tenant(cls, tenant, context_id: str | None) -> AIChatSession | None:
-        """Return the session only when it is active, unexpired and owned by ``tenant``.
+    def resolve_for_tenant(cls, tenant, user_id, context_id: str | None) -> AIChatSession | None:
+        """Return the session only when active, unexpired and owned by (tenant, user_id).
 
         Returns ``None`` for missing, foreign, inactive or expired contexts so
         the caller starts a fresh session — a context_id that fails this check
         is never forwarded to the agent.
+
+        SEC: ``user_id`` is required — an AI chat session belongs to the user
+        logged in when it was created. A colleague on the same tenant can
+        neither resume nor end it through the message proxy.
         """
         if not context_id:
             return None
         return cls.objects.filter(
             tenant=tenant,
+            created_by_id=user_id,
             context_id=context_id,
             is_active=True,
             expires_at__gt=timezone.now(),

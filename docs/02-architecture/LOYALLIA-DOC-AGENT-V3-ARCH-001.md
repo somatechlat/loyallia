@@ -40,8 +40,9 @@ parent_document: "LOYALLIA-DOC-ARCHITECTURE"
 
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
-| 1.0 | 2026-10-16 | Engineering Lead | Initial release (Agent V3 program baseline: vendored Agent Zero, contract, lifecycle, `project = tenant` targets, scale architecture). |
+| 2.1 | 2026-12-08 | Engineering Lead | Conversation lifecycle made **login-mirrored**: the session is kept open while the user stays logged in and cleared when the login ends (logout, password reset, supersession by a new conversation, daily sweep of sessions whose owner holds no valid refresh token). `resolve_for_tenant()` now scopes contexts per (tenant, user) — R-LC-02/04/07 and the invariant updated; R-API-02 lifetime clamp changed from `1…168` (default 24) to the refresh-token window `1…720` (default 720). The daily sweep's schedule is seeded into the django-celery-beat table (`apps.ai.schedule` / `apps.ai.apps`) after a baseline restore was found to have dropped it, silently stopping cleanup. |
 | 2.0 | 2026-12-08 | Engineering Lead | Merged the predecessor LOYALLIA-DOC-AGENT_ARCHITECTURE into this document (plan binding matrix, enforcement rules, profile catalogue, defect register D-01…D-16, live production evidence) and hard-deleted it as a duplicate. Verified the whole document against code on 2026-12-08: corrected the `project_name` claims (the field is **not** yet forwarded by `ai_proxy`), clarified that `ended_at`/`end_reason` are V3 target fields not present in the current `AIChatSession` model, and confirmed the 8000-char edge cap, the `ai_agent_context_lifetime_hours` clamp (1…168, default 24), the `api_message`/`api_terminate_chat` contract and the pinned vendor SHA against `services/agent-zero/VENDOR.md`. |
+| 1.0 | 2026-10-16 | Engineering Lead | Initial release (Agent V3 program baseline: vendored Agent Zero, contract, lifecycle, `project = tenant` targets, scale architecture). |
 
 ### Distribution List
 
@@ -222,7 +223,7 @@ Contract rules (binding):
 | ID | Rule |
 |----|------|
 | R-API-01 | The API key never reaches the frontend; C4 injects it from Vault. Only `key_prefix` may be logged (`agent_api/auth.py` pattern). |
-| R-API-02 | `lifetime_hours` MUST be > 0; Loyallia clamps it to `1 … 168` via `ai_agent_context_lifetime_hours` (default 24) — `backend/apps/tenants/api.py`. |
+| R-API-02 | `lifetime_hours` MUST be > 0; Loyallia clamps it to `1 … 720` (the refresh-token window) via `ai_agent_context_lifetime_hours` (default `JWT_REFRESH_TOKEN_LIFETIME_DAYS * 24`) — `backend/apps/tenants/api.py`. The conversation mirrors the login session: kept open while the user stays logged in, cleared when the login ends (§5). |
 | R-API-03 | A context keeps the `agent_profile` it was created with; profile changes on an existing context are rejected by the agent and MUST NOT be attempted (see R-LC-04). |
 | R-API-04 | On `404 unknown context`, C4 retries **once** without `context_id` (transparent fresh session) instead of failing the user. |
 | R-API-05 | Transport failures normalise to HTTP 503 `AI_ASSISTANT_UNAVAILABLE`; the platform never fabricates an answer. |
@@ -236,7 +237,7 @@ Contract rules (binding):
 |-------|---------|-------------|-----------------|
 | **ACTIVE** | Conversation bound and resumable | `AIChatSession` row (`is_active=True`, `expires_at > now`) + agent-side `usr/chats/ctx-<context_id>/` | First successful `api_message` response issued a `context_id` and C3 bound it (`AIChatSession.bind()`) |
 | **IDLE-EXPIRED** | Idle beyond `lifetime_hours`; context no longer resumable | Row remains for audit (`expires_at <= now`); agent-side context purged by agent lifetime | `expires_at` passes without a message (idle expiry) |
-| **ENDED** | Explicitly terminated before expiry | `is_active=False` (`ended_at` / `end_reason` are **V3 target fields** — not yet in the model) + agent-side `api_terminate_chat` | Operator/user/system calls terminate (`POST /me/ai-chat/end/`); tenant deactivation; security kill |
+| **ENDED** | Explicitly terminated before expiry | `is_active=False` (`ended_at` / `end_reason` are **V3 target fields** — not yet in the model) + agent-side `api_terminate_chat` | `POST /me/ai-chat/end/`; **logout** or **password reset** (the login ends → its conversations end); a new conversation **superseding** this one; the daily sweep once the owner holds no valid refresh token; tenant deactivation; security kill |
 
 ### 5.2 Transitions
 
@@ -254,14 +255,14 @@ Contract rules (binding):
 | ID | From | To | Trigger | Guard | Enforcement point |
 |----|------|----|---------|-------|-------------------|
 | R-LC-01 | unbound | ACTIVE | First `api_message` reply carries `context_id` | Reply `context_id` not already bound to a foreign tenant | `AIChatSession.bind()` — `backend/apps/ai/models.py` |
-| R-LC-02 | ACTIVE | ACTIVE | Message while `expires_at > now` | `resolve_for_tenant()` passes (tenant + active + unexpired) | `AIChatSession.resolve_for_tenant()`; `expires_at` refreshed on each message (`bind()` refresh path) |
+| R-LC-02 | ACTIVE | ACTIVE | Message while `expires_at > now` | `resolve_for_tenant()` passes (tenant + user + active + unexpired) | `AIChatSession.resolve_for_tenant()`; `expires_at` refreshed on each message (`bind()` refresh path) |
 | R-LC-03 | ACTIVE | IDLE-EXPIRED | `expires_at <= now` (idle ≥ `lifetime_hours`) | Automatic (time) | `resolve_for_tenant()` filters `expires_at__gt=now` → expired context transparently starts a new session |
-| R-LC-04 | ACTIVE | ENDED | `api_terminate_chat` (via `POST /me/ai-chat/end/` and the `apps.ai.tasks` cleanup path), tenant deactivation, admin kill switch | Caller authorised (tenant owner of the context) | C3 terminate → C4 `terminate_context()` → agent; row sets `is_active=False` |
+| R-LC-04 | ACTIVE | ENDED | `api_terminate_chat` (via `POST /me/ai-chat/end/`, logout / password reset — `apps.ai.services.session_lifecycle`), supersession by a new conversation, and the `apps.ai.tasks` daily sweep (expired, or owner holds no valid refresh token), tenant deactivation, admin kill switch | Caller authorised (owner of the context) | C3 terminate → C4 `terminate_context()` → agent; row sets `is_active=False` |
 | R-LC-05 | IDLE-EXPIRED | — (terminal) | — | — | Old `context_id` is **never revived**; a new message creates a new context |
 | R-LC-06 | ENDED | — (terminal) | — | — | `is_active=False` sessions are never resumed (`resolve_for_tenant()` filter) |
-| R-LC-07 | any | fresh session | Client presents a `context_id` failing tenant/active/expiry checks | — | `resolve_for_tenant()` returns `None` → **no existence disclosure** (identical UX to "no context") |
+| R-LC-07 | any | fresh session | Client presents a `context_id` failing tenant/user/active/expiry checks | — | `resolve_for_tenant()` returns `None` → **no existence disclosure** (identical UX to "no context") |
 
-Invariant: **a `context_id` never crosses tenants and never outlives `expires_at` in a resumable state.** Both are enforced server-side (D-04 remediation, verified 2026-10-15).
+Invariant: **a `context_id` never crosses tenants or users, never outlives `expires_at` in a resumable state, and never outlives its owner's login.** All three are enforced server-side (D-04 remediation, verified 2026-10-15; login mirroring verified 2026-12-08).
 
 ## 6. Context Binding Model
 

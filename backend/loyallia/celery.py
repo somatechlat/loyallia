@@ -77,14 +77,15 @@ if _backup_schedule is not None:
     }
 
 
-# AI chat hygiene: terminate expired agent-side chat contexts daily at 3 AM
-# (deterministic, idempotent — see apps.ai.tasks.cleanup_expired_ai_chat_sessions).
+# AI chat hygiene: sweep agent-side chat contexts whose binding is no longer
+# legitimate, daily at 3 AM (deterministic, idempotent — see apps.ai.tasks).
+# Single source of truth for the schedule is apps.ai.schedule; its PeriodicTask
+# row is also seeded into the django-celery-beat table (authoritative for the
+# DatabaseScheduler this deployment runs).
+from apps.ai.schedule import CLEANUP_TASK_NAME, beat_schedule_entry  # noqa: E402
+
 app.conf.beat_schedule = getattr(app.conf, "beat_schedule", {})
-app.conf.beat_schedule["cleanup-expired-ai-chat-sessions"] = {
-    "task": "apps.ai.tasks.cleanup_expired_ai_chat_sessions",
-    "schedule": crontab(hour="3", minute="0"),
-    "options": {"queue": "default"},
-}
+app.conf.beat_schedule[CLEANUP_TASK_NAME] = beat_schedule_entry()
 
 
 @app.task(bind=True, ignore_result=True)
