@@ -1,9 +1,9 @@
 ---
 title: "Loyallia — Backup & Disaster Recovery Architecture"
 document_id: "LOYALLIA-DOC-BACKUP_ARCHITECTURE.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-BACKUP_ARCHITECTURE.MD |
 | **Title** | Loyallia — Backup & Disaster Recovery Architecture |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | Engineering Lead | Documentation audit against code: redacted the offsite MinIO host IP (placeholder `<prod-server-ip>`; the raw address must not appear in docs), corrected the `age` key storage locations to the paths actually used by `deploy/backups/lib/encrypt.sh`, annotated the file-structure tree as abridged, and confirmed the hardcoded-credential caveat in `deploy/backups/lib/minio-client.sh` is still accurate. |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -173,7 +174,7 @@ The Loyallia backup system adheres to the **3-2-1 rule**:
 |------|---------------|----------|
 | **3 copies** | Primary data + local `.age` backup + offsite MinIO | Local disk + Avender S3 |
 | **2 media types** | Local filesystem (ext4/XFS) + S3 object storage | Host disk + MinIO bucket |
-| **1 offsite** | Avender MinIO server (`[REDACTED]:9100`) | Remote datacenter — **credentials are currently hardcoded in `deploy/backups/lib/minio-client.sh` and must be moved to Vault; do not change the script until migrated** |
+| **1 offsite** | Avender MinIO server (`<prod-server-ip>:9100`; address redacted from docs) | Remote datacenter — **credentials are currently hardcoded in `deploy/backups/lib/minio-client.sh` and must be moved to Vault; do not change the script until migrated** |
 | **Encryption at rest** | `age` public-key encryption on all backups | All backup files |
 | **Encryption in transit** | HTTPS/TLS for MinIO upload/download | Network layer |
 | **Integrity verification** | SHA-256 checksums in rescue manifests | Rescue packages |
@@ -250,6 +251,10 @@ deploy/
     └── production/
         └── factory_reset.sh      ← Destroy all prod Docker resources
 ```
+
+*(Abridged: per-environment test scripts — `development/test.sh`,
+`development/test_backups.sh`, `production/test.sh` — are omitted from the
+tree above; everything else is complete.)*
 
 ### Backup Output Paths
 
@@ -358,13 +363,14 @@ All backups are encrypted with **[`age`](https://github.com/FiloSottile/age)** �
 
 ### Key Storage
 
+Paths below are the defaults used by `deploy/backups/lib/encrypt.sh`; both
+can be overridden with `AGE_PUBLIC_KEY_FILE` / `AGE_PRIVATE_KEY_FILE`.
+
 ```
 .age_keys/
 └── loyallia_age_public_key.txt    ← Public recipient key (can be in repo)
-
-# Private key stored OFFLINE, never committed:
-# ~/.config/age/loyallia_age_private_key.txt
-# or $AGE_PRIVATE_KEY_FILE
+└── loyallia_age_private_key.txt   ← Private key — NEVER committed; keep
+                                     offline or outside the repository
 ```
 
 ### Encryption Flow
@@ -386,11 +392,14 @@ All backups are encrypted with **[`age`](https://github.com/FiloSottile/age)** �
 
 ```bash
 # Decrypt a file to stdout
-age -d -i ~/.config/age/loyallia_key.txt file.age
+age -d -i "$AGE_PRIVATE_KEY_FILE" file.age
 
 # Decrypt to a file
-age -d -i ~/.config/age/loyallia_key.txt -o file file.age
+age -d -i "$AGE_PRIVATE_KEY_FILE" -o file file.age
 ```
+
+(`AGE_PRIVATE_KEY_FILE` defaults to `.age_keys/loyallia_age_private_key.txt`
+relative to `deploy/backups/lib/`.)
 
 ### Library Functions
 
@@ -416,7 +425,7 @@ Encrypted backups are replicated to an **offsite MinIO server** hosted on Avende
 
 | Property | Value |
 |----------|-------|
-| **Endpoint** | `http://[REDACTED]:9100` |
+| **Endpoint** | `http://<prod-server-ip>:9100` (address redacted from docs) |
 | **Bucket** | `backups` |
 | **Region** | `us-east-1` |
 | **Protocol** | HTTP (internal network) |

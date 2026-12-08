@@ -1,5 +1,5 @@
 # Loyallia Docker Compose Stack
-# PORT RANGE: 33900+ (see docs/PORT_AUTHORITY.md)
+# PORT RANGE: 33900+ (see docs/08-references/LOYALLIA-DOC-PORT_AUTHORITY.md)
 # CLUSTER LIMIT: 12GB RAM total, ~9.4GB allocated (headroom for OS/Docker)
 #
 # SECRETS: Local development seeds Vault from .env. Production reads from Vault.

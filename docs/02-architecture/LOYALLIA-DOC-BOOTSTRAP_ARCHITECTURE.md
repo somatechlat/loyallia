@@ -1,9 +1,9 @@
 ---
 title: "Loyallia — Zero Trust Bootstrap Architecture"
 document_id: "LOYALLIA-DOC-BOOTSTRAP_ARCHITECTURE.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-BOOTSTRAP_ARCHITECTURE.MD |
 | **Title** | Loyallia — Zero Trust Bootstrap Architecture |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | Engineering Lead | Documentation audit against code: corrected the secrets-file contract (`generate_secrets.sh` output names, mode-specific `BOOTSTRAP_SECRETS_FILE`, flat `key=value` format and the `loyallia_bootstrap_tmp` → `/vault/bootstrap/secrets.env` mount chain), corrected the vault-init idempotency behaviour (skips when initialized+unsealed+app-token valid — does not abort) and the missing-secrets-file behaviour (fails, never falls back), added `ca.crt` to the runtime file list, replaced the rescue-file inventory with the real `deploy/disaster_recovery/{development,production}/{create_rescue,recover,verify_rescue}.sh` package contents (age-encrypted files + `rescue_manifest.json` in `.agents/rescue/` / `/var/backups/loyallia/rescue`), and fixed stale paths (`factory_reset/*/factory_reset.sh`, this document's own filename). |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,10 +94,12 @@ parent_document: "N/A"
 
 # Loyallia — Zero Trust Bootstrap Architecture
 
-**Document ID:** LYL-ARCH-BOOTSTRAP-001
+Owner: backend · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
+**Document ID:** LOYALLIA-DOC-BOOTSTRAP_ARCHITECTURE
 **Classification:** Internal — Security Critical
-**Version:** 2.3
-**Last Updated:** 2026-06-02
+**Version:** 1.1
+**Last Updated:** 2026-12-08
 
 ## 1. Core Principles
 
@@ -154,28 +157,45 @@ generate_secrets.sh          vault-init container            All other container
   - `client_secret_*.apps.googleusercontent.com.json` → `google_oauth_client_id` + `google_oauth_client_secret`
 
 **Output files:**
-Both `.bootstrap_secrets.json` and `.bootstrap_secrets.env` are created during generation.
-- `.bootstrap_secrets.json` — Canonical JSON secrets file used as the single source of truth.
-- `.bootstrap_secrets.env` — Derivative flat key=value file created for `vault-init` compatibility (Alpine-compatible, no Python required inside the container).
 
+- `generate_secrets.sh` writes its canonical JSON to `OUTPUT_FILE`
+  (`$BOOTSTRAP_SECRETS_FILE`, default `$PROJECT_ROOT/.bootstrap_secrets.json`)
+  and then derives a flat `key=value` file at the same path with `.json`
+  replaced by `.env` (default: `.bootstrap_secrets.env`). Multiline or long
+  values (certificates, JSON blobs) are base64-encoded as `key_b64=…`.
+- The bootstrap orchestrators invoke the generator with the mode-specific
+  name `BOOTSTRAP_SECRETS_FILE=./.bootstrap_secrets.<mode>.env`
+  (`.bootstrap_secrets.development.env` / `.bootstrap_secrets.production.env`).
+  Because such a path contains no `.json` suffix, the flat `key=value`
+  derivation **replaces** the JSON at that path — so the mode file's final
+  content is the flat `key=value` format that `vault-init` parses.
 - Permissions: `0600`
-- Format: JSON is canonical; `.env` is derived from JSON for `vault-init`
-- Lifetime: Both files are persistent — kept for re-bootstrap and disaster recovery. Any temporary `.bootstrap_secrets.json` generated during a single bootstrap run is securely shredded.
+- Lifetime: The files are persistent — kept for re-bootstrap and disaster
+  recovery. Any temporary `.bootstrap_secrets.json` generated during a single
+  bootstrap run is securely shredded.
 
 ### 3.2 Injection
 
-`deploy/vault/init.sh` reads the flat `.env` file via a read-only Docker volume mount:
+`deploy/vault/init.sh` reads the flat `key=value` file via a read-only Docker
+volume mount:
 
 ```bash
 BOOTSTRAP_FILE="${BOOTSTRAP_SECRETS_FILE:-/vault/bootstrap/secrets.env}"
 ```
 
-The init script parses key=value pairs and writes them to Vault KV v2.
-Base64-encoded values (certificates, JSON blobs) are decoded before storage.
+The flow into that mount: step 3 of the bootstrap orchestrators copies the
+mode file `.bootstrap_secrets.<mode>.env` from the project root into the
+ephemeral `loyallia_bootstrap_tmp` volume as `/bootstrap/secrets.env`, which
+`docker-compose.yml` mounts read-only at `/vault/bootstrap/secrets.env` in the
+`vault-init` container only. The init script parses `key=value` pairs
+(base64-decoding `key_b64` variants) and writes them to Vault KV v2.
 
 - Only `vault-init` container mounts this file
 - Mount is `:ro` (read-only)
-- If secrets file is missing, falls back to existing Vault values (idempotency)
+- If the secrets file is missing, `seed_secrets()` **fails with an error**
+  (`exit 1`) — it never invents values. Recovery from existing values is
+  handled one level up: the bootstrap scripts skip the vault-init step when
+  Vault is already healthy, and rescue files (§9) provide the fallback data.
 
 ### 3.3 Runtime
 
@@ -188,6 +208,7 @@ After Vault is seeded, `vault-init` creates runtime files:
 /vault/runtime/minio_root_password
 /vault/runtime/app-token
 /vault/runtime/loyallia-app.hcl
+/vault/runtime/ca.crt
 ```
 
 All other containers mount `vault_runtime:/run/loyallia-vault:ro` and read secrets from these files. No container ever sees the bootstrap JSON.
@@ -214,13 +235,13 @@ passwords are normal Django password hashes. Vault stores system secrets only.
    ls certs/passNew.pem certs/apple_pass_new.key certs/AppleWWDRCAG4.pem
    ls certs/loyalliarewardswallet-*.json
    ```
-4. **No existing Loyallia containers** (if there are, run `./deploy/bootstrap/factory-reset.sh` first)
+4. **No existing Loyallia containers** (if there are, run `deploy/factory_reset/development/factory_reset.sh` first)
 
 ### Development — Step by Step
 
 ```bash
 # Step 1: Generate secrets (creates .bootstrap_secrets.development.env)
-./deploy/bootstrap/generate_secrets.sh
+BOOTSTRAP_SECRETS_FILE=./.bootstrap_secrets.development.env ./deploy/bootstrap/generate_secrets.sh
 
 # Step 2: Run the 10-step bootstrap
 ./deploy/bootstrap/bootstrap-development.sh
@@ -358,15 +379,30 @@ After vault-init succeeds, the bootstrap script automatically creates 2 rescue f
 | `.agents/vault_init_rescue.json` | `loyallia-vault:/vault/file/init.json` | Vault unseal keys + root token |
 | `.agents/vault_secrets_rescue.json` | active environment Vault path | All secrets for the active bootstrap mode |
 
-**Additional rescue files** (created by `deploy/disaster_recovery/create_rescue_files.sh`):
-| `.agents/pg_dump_rescue_YYYYMMDD.dump` | PostgreSQL dump | Full database dump |
-| `.agents/certs_rescue_YYYYMMDD.txt` | All certificates from `certs/` | Complete certificate backup |
-| `.agents/vault_runtime_rescue_YYYYMMDD.txt` | All runtime files + Vault TLS | postgres_password, redis_password, minio creds, app-token, etc. |
-| `.agents/redis_rescue_YYYYMMDD.rdb` | Redis RDB snapshot | Redis data snapshot |
+**Additional rescue package** (created by `deploy/disaster_recovery/development/create_rescue.sh`
+or `deploy/disaster_recovery/production/create_rescue.sh`, selected by
+environment directory — there are no `--dev`/`--prod` flags). Each script
+builds an **age-encrypted rescue package** (`.age` per file, plus
+`rescue_manifest.json`) written to the environment's rescue directory —
+`.agents/rescue/` (development) or `/var/backups/loyallia/rescue`
+(production). Every payload file is age-encrypted and keeps its source name
+plus a `.age` suffix; the manifest is plaintext JSON:
+
+| File | Content |
+|------|---------|
+| `vault_init_rescue.json.age` | Vault init.json (unseal keys + root token) |
+| `vault_secrets_rescue.json.age` | Recursive KV secrets export for the active Vault path |
+| `vault_raft_snapshot.snap.age` | Vault Raft storage snapshot |
+| `postgres_rescue_<TS>.dump.age` | PostgreSQL custom-format dump (compressed) |
+| `redis_rescue_<TS>.rdb.age` | Redis RDB snapshot |
+| `certs_rescue_<TS>.tar.gz.age` | All certificates from `certs/` |
+| `runtime_rescue_<TS>.tar.gz.age` | All runtime files from `/run/loyallia-vault` (postgres/redis/minio credentials, app-token, CA) |
+| `rescue_manifest.json` | Plaintext manifest: per-file SHA-256 checksum + size, creation timestamp, environment |
 
 **Scripts:**
-- `deploy/disaster_recovery/create_rescue_files.sh` — Creates all rescue files (environment-aware: `--dev` or `--prod`)
-- `deploy/disaster_recovery/recover_from_rescue.sh` — Restores from `.agents/` rescue files (environment-aware)
+- `deploy/disaster_recovery/{development,production}/create_rescue.sh` — Creates the encrypted rescue package
+- `deploy/disaster_recovery/{development,production}/recover.sh` — Full stack recovery from the rescue package (decrypts against the manifest)
+- `deploy/disaster_recovery/{development,production}/verify_rescue.sh` — Validates rescue package integrity
 
 **Permissions:** `0600` on all rescue files
 **Failure behavior:** If `.agents/` is not writable, bootstrap warns but does NOT abort.
@@ -391,8 +427,8 @@ secure_delete() {
 - Any temporary `.bootstrap_secrets.json` generated during the run
 
 **What is PRESERVED:**
-- `.bootstrap_secrets.development.env` — required for re-bootstrap and CI/CD
-- `.bootstrap_secrets.production.env` — required for re-bootstrap and CI/CD
+- `.bootstrap_secrets.development.env` / `.bootstrap_secrets.production.env` — the active mode secrets file (flat `key=value`), required for re-bootstrap and CI/CD
+- `.bootstrap_secrets.env` — mirror of the active mode file kept at the canonical path by the orchestrators
 - `.agents/vault_init_rescue.json` — disaster recovery
 - `.agents/vault_secrets_rescue.json` — disaster recovery
 
@@ -400,7 +436,7 @@ secure_delete() {
 
 | Scenario | Behavior |
 |----------|----------|
-| Vault already initialized | Detect via `vault status`. Abort with clear message. |
+| Vault already initialized | `vault-init` detects initialization via `vault status` and **skips** (exit 0) when the Vault is initialized, unsealed and the app token is valid; otherwise it resumes init/unseal. The bootstrap scripts skip the vault-init step entirely when Vault is already healthy. |
 | `.bootstrap_secrets.json` missing | If Vault has secrets → skip generation. If not → error. |
 | Re-run after success | Prompts for confirmation. Existing Vault values preserved. |
 | vault-init fails | Keeps `.bootstrap_secrets.json` for debugging. Does NOT delete. |
@@ -430,13 +466,13 @@ secure_delete() {
 
 | File | Purpose | Status |
 |------|---------|--------|
-| `docs/02-architecture/BOOTSTRAP_ARCHITECTURE.md` | This document | **Updated** |
-| `deploy/bootstrap/generate_secrets.sh` | Generate `.bootstrap_secrets.json` + read certs | **Modified** |
-| `deploy/vault/init.sh` | Read JSON, initialize Vault, seed certs | **Modified** |
+| `docs/02-architecture/LOYALLIA-DOC-BOOTSTRAP_ARCHITECTURE.md` | This document | **Updated** |
+| `deploy/bootstrap/generate_secrets.sh` | Generate bootstrap secrets + read certs | **Modified** |
+| `deploy/vault/init.sh` | Read flat secrets file, initialize Vault, seed certs | **Modified** |
 | `deploy/bootstrap/bootstrap-development.sh` | Orchestrate DEV bootstrap, auto-rescue, cleanup | **Idempotent** |
 | `deploy/bootstrap/bootstrap-production.sh` | Orchestrate PROD bootstrap, auto-rescue, cleanup | **Idempotent** |
 | `docker-compose.yml` | Add `loyallia_bootstrap_tmp` volume | **Modified** |
-| `docs/09-archive/superseded-runbooks/FACTORY_RESET_PROCEDURE.md` | Reference new architecture | **Updated** |
+| `docs/09-archive/superseded-runbooks/FACTORY_RESET_PROCEDURE.md` (removed 2026-12-08 — see git history) | Reference new architecture | **Updated** |
 
 **Note:** The unified `bootstrap.sh` was split into `bootstrap-development.sh` and `bootstrap-production.sh` in commit `5d8d02f` for complete environment isolation. Both scripts are now fully idempotent.
 
@@ -451,7 +487,7 @@ docker run --rm -v loyallia_bootstrap_tmp:/bootstrap alpine cat /bootstrap/secre
 
 ### Vault init fails with "Vault is already initialized"
 **Cause:** Previous bootstrap left Vault data in the volume.
-**Fix:** The idempotent bootstrap scripts auto-detect this and skip Vault initialization. Simply re-run the script. If you truly need a fresh start, run `deploy/bootstrap/factory-reset.sh` first.
+**Fix:** The idempotent bootstrap scripts auto-detect this and skip Vault initialization. Simply re-run the script. If you truly need a fresh start, run `deploy/factory_reset/development/factory_reset.sh` (or `deploy/factory_reset/production/factory_reset.sh`) first.
 
 ### Rescue files not created
 **Cause:** `.agents/` directory is not writable.
