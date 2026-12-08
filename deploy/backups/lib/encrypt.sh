@@ -13,7 +13,7 @@ source "$SCRIPT_DIR/common.sh"
 
 # --- Find public key ---------------------------------------------------------
 find_public_key() {
-    local key_file="${AGE_PUBLIC_KEY_FILE:-$SCRIPT_DIR/../../.age_keys/loyallia_age_public_key.txt}"
+    local key_file="${AGE_PUBLIC_KEY_FILE:-$SCRIPT_DIR/../../../.age_keys/loyallia_age_public_key.txt}"
     if [ ! -f "$key_file" ]; then
         die "Age public key not found: $key_file"
     fi
@@ -22,7 +22,7 @@ find_public_key() {
 
 # --- Find private key --------------------------------------------------------
 find_private_key() {
-    local key_file="${AGE_PRIVATE_KEY_FILE:-$SCRIPT_DIR/../../.age_keys/loyallia_age_private_key.txt}"
+    local key_file="${AGE_PRIVATE_KEY_FILE:-$SCRIPT_DIR/../../../.age_keys/loyallia_age_private_key.txt}"
     if [ ! -f "$key_file" ]; then
         die "Age private key not found: $key_file"
     fi

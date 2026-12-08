@@ -140,7 +140,7 @@ generate_or_load_secrets() {
 
     if [ -f "$SECRETS_FILE" ]; then
         skip "Secrets file already exists: $SECRETS_FILE"
-    elif [ -f "$RESCUE_DIR/vault_secrets_rescue.json" ]; then
+    elif [ -f "$RESCUE_DIR/vault_secrets_rescue.json" ] || [ -f "$RESCUE_DIR/vault_secrets_rescue.json.age" ]; then
         log "No .bootstrap_secrets.json found, but rescue files exist in .agents/"
         warn "This appears to be a DISASTER RECOVERY, not a fresh bootstrap."
         warn "Use deploy/disaster_recovery/recover_from_rescue.sh instead."
@@ -290,43 +290,67 @@ start_vault() {
 }
 
 auto_create_rescue_files() {
-    step "5/10 — Creating rescue files"
+    step "5/10 — Creating rescue files (age-encrypted — never plaintext)"
 
-    if [ -f "$RESCUE_DIR/vault_init_rescue.json" ] && [ -f "$RESCUE_DIR/vault_secrets_rescue.json" ]; then
-        skip "Rescue files already exist."
+    if [ -f "$RESCUE_DIR/vault_init_rescue.json.age" ] && [ -f "$RESCUE_DIR/vault_secrets_rescue.json.age" ]; then
+        skip "Encrypted rescue files already exist."
         return 0
     fi
+
+    # SECURITY: rescue exports contain the Vault root token and every secret.
+    # They must NEVER land on disk as plaintext: everything is age-encrypted
+    # (deploy/backups/lib/encrypt.sh) before it reaches $RESCUE_DIR, and the
+    # plaintext staging directory is wiped when this function returns.
+    if ! command -v age >/dev/null 2>&1; then
+        warn "age is not installed — skipping encrypted rescue export (no plaintext is written)."
+        return 0
+    fi
+    if [ ! -f "$PROJECT_ROOT/.age_keys/loyallia_age_public_key.txt" ]; then
+        warn "Age public key missing at .age_keys/ — skipping encrypted rescue export."
+        return 0
+    fi
+
+    export AGE_PUBLIC_KEY_FILE="$PROJECT_ROOT/.age_keys/loyallia_age_public_key.txt"
+    # shellcheck source=../backups/lib/encrypt.sh
+    source "$PROJECT_ROOT/deploy/backups/lib/encrypt.sh"
 
     mkdir -p "$RESCUE_DIR"
     chmod 0700 "$RESCUE_DIR"
 
-    log "Extracting Vault init.json..."
-    docker cp loyallia-vault:/vault/file/init.json "$RESCUE_DIR/vault_init_rescue.json" 2>/dev/null || {
-        warn "Failed to copy init.json. Vault may not have initialized."
-        return 0
-    }
-    chmod 0600 "$RESCUE_DIR/vault_init_rescue.json"
-    log "Saved: $RESCUE_DIR/vault_init_rescue.json"
+    local _stage
+    _stage="$(mktemp -d)"
+    chmod 0700 "$_stage"
+    # shellcheck disable=SC2064
+    trap "rm -rf '$_stage'" RETURN
 
-    log "Exporting Vault secrets..."
+    log "Extracting Vault init.json (staged, encrypted on write)..."
+    docker cp loyallia-vault:/vault/file/init.json "$_stage/vault_init_rescue.json" 2>/dev/null || {
+        warn "Failed to copy init.json. Vault may not have initialized."
+        return 1
+    }
+    chmod 0600 "$_stage/vault_init_rescue.json"
+    encrypt_file "$_stage/vault_init_rescue.json" "$RESCUE_DIR/vault_init_rescue.json.age"
+    rm -f "$_stage/vault_init_rescue.json"
+
+    log "Exporting Vault secrets (staged, encrypted on write)..."
     local root_token
     root_token="$(docker exec loyallia-vault sh -c 'cat /vault/file/init.json' | python3 -c 'import json,sys; print(json.load(sys.stdin)["root_token"])')"
 
     curl -sf -k -H "X-Vault-Token: $root_token" \
         "https://127.0.0.1:33908/v1/secret/data/$VAULT_KV_PATH" \
-        > "$RESCUE_DIR/vault_secrets_rescue.json" 2>/dev/null || {
-        warn "Failed to export Vault secrets via API. Continuing without rescue file."
-    }
-    chmod 0600 "$RESCUE_DIR/vault_secrets_rescue.json"
-    log "Saved: $RESCUE_DIR/vault_secrets_rescue.json"
+        > "$_stage/vault_secrets_rescue.json" 2>/dev/null || true
+    if [ -s "$_stage/vault_secrets_rescue.json" ]; then
+        chmod 0600 "$_stage/vault_secrets_rescue.json"
+        encrypt_file "$_stage/vault_secrets_rescue.json" "$RESCUE_DIR/vault_secrets_rescue.json.age"
+        rm -f "$_stage/vault_secrets_rescue.json"
+    else
+        warn "Vault secrets export empty/failed — continuing without secrets rescue file."
+    fi
 
-    log "╔══════════════════════════════════════════════════════════════════════╗"
-    log "║  RESCUE FILES CREATED                                               ║"
-    log "║                                                                     ║"
-    log "║  Store these OFFLINE (USB drive, password manager):                 ║"
-    log "║    - $RESCUE_DIR/vault_init_rescue.json                             ║"
-    log "║    - $RESCUE_DIR/vault_secrets_rescue.json                           ║"
-    log "╚══════════════════════════════════════════════════════════════════════╝"
+    log "ENCRYPTED RESCUE FILES CREATED (age). Store OFFLINE (USB drive, password manager):"
+    log "  - $RESCUE_DIR/vault_init_rescue.json.age"
+    log "  - $RESCUE_DIR/vault_secrets_rescue.json.age"
+    log "Decrypt with the age private key (.age_keys/ — offline only, never in git)."
 }
 
 start_stateful_services() {
