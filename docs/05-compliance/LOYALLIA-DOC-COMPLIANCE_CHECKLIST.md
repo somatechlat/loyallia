@@ -1,11 +1,11 @@
 ---
 title: "Loyallia — Production Compliance Checklist"
 document_id: "LOYALLIA-DOC-COMPLIANCE_CHECKLIST.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
+last_updated: "2026-12-08"
+author: "compliance"
+owner: "compliance"
 approver: "Product Owner"
 classification: "Internal Use"
 confidentiality: "Internal — Restricted to Engineering and Product teams"
@@ -14,17 +14,19 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-COMPLIANCE_CHECKLIST.MD |
 | **Title** | Loyallia — Production Compliance Checklist |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
+| **Author** | compliance |
 | **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
+| **Owner** | compliance |
 | **Classification** | Internal Use |
 | **Confidentiality** | Internal — Restricted to Engineering and Product teams |
 | **Review Cycle** | Upon each major release, or annually (whichever comes first) |
@@ -41,6 +43,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | compliance | Re-baselined to the completed ISO 27001:2022 documentation set (docs 01–10, SoA 93/93). Added the compliance documentation index; corrected verified-stale findings (password minima now 12 across all schemas; wallet rate limit; monitoring stack framing — Sentry is optional, primary stack is Prometheus/Grafana/Loki/Alertmanager). Open compliance gaps retained and cross-referenced to the SoA treatment plan. |
 
 ### Distribution List
 
@@ -55,9 +58,17 @@ parent_document: "N/A"
 
 | Document ID | Title | Relationship |
 |-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-DOC-ARCHITECTURE.MD | Loyallia Architecture, Sequence & Flowchart Diagrams | Reference |
+| LOYALLIA-DOC-01-ISMS-SCOPE | ISMS Scope Statement | Compliance documentation set |
+| LOYALLIA-DOC-02-RISK-ASSESSMENT | Risk Assessment and Risk Treatment Plan | Compliance documentation set |
+| LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY | Statement of Applicability (93/93 controls) | Compliance documentation set |
+| LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY | Access Control Policy | Compliance documentation set |
+| LOYALLIA-DOC-05-INCIDENT-MANAGEMENT | Incident Management Procedure | Compliance documentation set |
+| LOYALLIA-DOC-06-BCP-DR-POLICY | Business Continuity and Disaster Recovery Policy | Compliance documentation set |
+| LOYALLIA-DOC-07-SUPPLIER-SERVICE-MANAGEMENT | Supplier and Service Management Policy | Compliance documentation set |
+| LOYALLIA-DOC-08-SECURE-DEVELOPMENT-POLICY | Secure Development Policy | Compliance documentation set |
+| LOYALLIA-DOC-09-LOGGING-MONITORING-POLICY | Logging and Monitoring Policy | Compliance documentation set |
+| LOYALLIA-DOC-10-CRYPTOGRAPHY-KEY-MANAGEMENT | Cryptography and Key Management Policy | Compliance documentation set |
+| LOYALLIA-DOC-REVIEW_RULES_COMPLIANCE | Rules Compliance Audit | Compliance documentation set |
 
 ### Change Control Process
 
@@ -66,7 +77,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,10 +104,37 @@ parent_document: "N/A"
 
 # Loyallia — Production Compliance Checklist
 
-**Audit Date:** 2026-04-29
+> **Owner:** compliance · **Version:** 1.0 · **Review:** 2026-12-08 · **Classification:** internal
+
+## Compliance Documentation Set — COMPLETE
+
+The ISO/IEC 27001:2022 documentation set for Loyallia is **complete and synchronized with the production system as of 2026-12-08**. All documents carry the controlled header and are maintained under `docs/05-compliance/`.
+
+| # | Document | Path | Status |
+|---|----------|------|--------|
+| 01 | ISMS Scope Statement | `docs/05-compliance/iso27001/LOYALLIA-DOC-01-ISMS-SCOPE.md` | ✅ Complete / synced |
+| 02 | Risk Assessment & Risk Treatment Plan | `docs/05-compliance/iso27001/LOYALLIA-DOC-02-RISK-ASSESSMENT.md` | ✅ Complete / synced |
+| 03 | Statement of Applicability (93/93 controls) | `docs/05-compliance/iso27001/LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY.md` | ✅ Complete / synced |
+| 04 | Access Control Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY.md` | ✅ Complete / synced |
+| 05 | Incident Management Procedure | `docs/05-compliance/iso27001/LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.md` | ✅ Complete / synced |
+| 06 | Business Continuity & DR Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-06-BCP-DR-POLICY.md` | ✅ Complete / synced |
+| 07 | Supplier and Service Management Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-07-SUPPLIER-SERVICE-MANAGEMENT.md` | ✅ Complete |
+| 08 | Secure Development Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-08-SECURE-DEVELOPMENT-POLICY.md` | ✅ Complete |
+| 09 | Logging and Monitoring Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-09-LOGGING-MONITORING-POLICY.md` | ✅ Complete |
+| 10 | Cryptography and Key Management Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-10-CRYPTOGRAPHY-KEY-MANAGEMENT.md` | ✅ Complete |
+| — | Production Compliance Checklist (this document) | `docs/05-compliance/LOYALLIA-DOC-COMPLIANCE_CHECKLIST.md` | ✅ Complete |
+| — | Rules Compliance Audit | `docs/05-compliance/LOYALLIA-DOC-REVIEW_RULES_COMPLIANCE.md` | ✅ Complete |
+
+**Statement of Applicability coverage:** 93/93 Annex A controls (Organizational 37, People 8, Physical 14, Technological 34) — see `LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY.md`.
+
+> **Note:** Documentation completeness is distinct from control implementation. The assessment below records the current control-implementation status; **open compliance gaps remain and are tracked** in the SoA treatment plan (`LOYALLIA-DOC-03` §6) and the roadmap at the end of this document.
+
+## Last Compliance Assessment
+
+**Audit Date:** 2026-04-29 (findings re-verified against the code base 2026-12-08)
 **Auditor:** Compliance & Data Protection Officer (Automated Review)
 **Scope:** Full codebase review — backend API, frontend, infrastructure, legal pages
-**Status:** 10 FAIL / 6 PARTIAL / 39 PASS
+**Status:** 6 FAIL / 9 PARTIAL / 63 PASS (78 checks across 7 categories)
 
 ## Table of Contents
 
@@ -127,7 +165,7 @@ Ley Orgánica de Protección de Datos Personales (LOPDP) — effective since May
 | L-11 | **Audit trail retention (7 years)** | PARTIAL | Retention period documented in model docstring and privacy policy, but **no automated purge/cleanup task** exists to enforce or verify the 7-year window. | **Remediation:** Create a Celery beat task that monitors audit log age and alerts when entries approach 7-year boundary. Consider archival strategy for entries beyond retention. |
 | L-12 | **Encargado del Tratamiento declaration** | PASS | Privacy policy §1 explicitly declares Loyallia as "Encargado del Tratamiento" and tenant as "Responsable del Tratamiento". | — |
 | L-13 | **Security measures documentation** | PASS | Privacy policy §4 references technical and organizational measures, forensic audit trail, 7-year retention. | — |
-| L-14 | **Data breach notification process** | FAIL | **No breach notification mechanism found.** No endpoint, no email template, no automated alert for data breach scenarios. LOPDP Art. 44 requires notification to the Superintendencia de Control del Poder de Mercado within 72 hours. | **Remediation:** Implement: (1) Incident detection via Sentry alerts, (2) Automated email template for affected users, (3) Escalation playbook with 72-hour SLA, (4) Registration with Superintendencia as data processor. |
+| L-14 | **Data breach notification process** | FAIL | **No automated breach-notification mechanism found.** No endpoint or automated customer/regulator alert for data breach scenarios. LOPDP Art. 44 requires notification to the Superintendencia de Control del Poder de Mercado within 72 hours. A manual incident procedure now exists (`LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.md` §8.3), but detection→notification is not automated. | **Remediation:** Implement: (1) Incident detection via the Prometheus/Alertmanager stack, (2) Automated email template for affected users, (3) Escalation playbook with 72-hour SLA (see `LOYALLIA-DOC-05`), (4) Registration with Superintendencia as data processor. |
 
 ## 2. GDPR (EU Data Protection)
 
@@ -156,9 +194,9 @@ If serving EU users (even one), GDPR applies.
 | OWASP-04 | **A04: Insecure Design** | PASS | Multi-tenant architecture with strict isolation. Immutable audit trail. Refresh token rotation (B-002). Account lockout after failed attempts. Rate limiting middleware. | — |
 | OWASP-05 | **A05: Security Misconfiguration** | PASS | `DEBUG=False` in production. `SECRET_KEY` from Vault. Security headers in production Nginx config (CSP, HSTS with `includeSubDomains`, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy). `preload` directive is not currently enabled. | — |
 | OWASP-06 | **A06: Vulnerable and Outdated Components** | PARTIAL | No `pip-audit` or `npm audit` in CI pipeline observed. Dependency versions not pinned in reviewed files. | **Remediation:** Add `pip-audit` and `npm audit --production` to CI. Pin dependency versions. Enable Dependabot/Renovate. |
-| OWASP-07 | **A07: Identification and Authentication Failures** | PASS | JWT with rotation. Refresh tokens are single-use (revoked after use). Account lockout after 5 failed attempts (15-min lockout). Password validation: Django validators enforce 12+ chars with complexity, but registration schema enforces min 8 and password-reset schema enforces min 6. OTP-based email/phone verification. Google OAuth with audience validation. | — |
+| OWASP-07 | **A07: Identification and Authentication Failures** | PASS | JWT with rotation. Refresh tokens are single-use (revoked after use). Account lockout after 5 failed attempts (15-min lockout). Password validation: Django validators **and** all REST schemas (`RegisterIn`, `ResetPasswordIn`, `ChangePasswordIn`) enforce a 12-character minimum with complexity. OTP-based email/phone verification. Google OAuth with audience validation. | — |
 | OWASP-08 | **A08: Software and Data Integrity Failures** | PASS | HMAC-signed QR codes. Webhook signature verification (`X-Payment-Signature`). Celery task serialization via JSON only. | — |
-| OWASP-09 | **A09: Security Logging and Monitoring Failures** | PASS | Structured JSON logging (`JsonFormatter`). Sentry integration (B-013). Immutable audit trail. Request ID tracing (B-011). Rate limit violation logging. | — |
+| OWASP-09 | **A09: Security Logging and Monitoring Failures** | PASS | Structured JSON logging (`JsonFormatter`). Immutable audit trail. Request ID tracing (B-011). Rate limit violation logging. Monitoring/alerting via Prometheus, Grafana, Loki, Alertmanager (see `LOYALLIA-DOC-09-LOGGING-MONITORING-POLICY.md`); optional Sentry error tracking when `SENTRY_DSN` is configured (B-013). | — |
 | OWASP-10 | **A10: Server-Side Request Forgery (SSRF)** | PASS | Google tokeninfo endpoint is hardcoded (`https://oauth2.googleapis.com/tokeninfo`). No user-controlled URLs used in server-side requests. MinIO endpoint from env config. | — |
 
 ## 4. Input Validation
@@ -167,11 +205,11 @@ If serving EU users (even one), GDPR applies.
 
 | # | Endpoint | Status | Evidence | Remediation |
 |---|----------|--------|----------|-------------|
-| V-01 | `POST /auth/register/` | PASS | `RegisterIn` — `EmailStr` validation, password min 8 chars (schema-level; Django validators enforce 12+ when invoked), business_name required, field stripping. | — |
+| V-01 | `POST /auth/register/` | PASS | `RegisterIn` — `EmailStr` validation, password min 12 chars (schema-level `AUTH_PASSWORD_MIN_LENGTH_12`, matching Django validators), business_name required, field stripping. | — |
 | V-02 | `POST /auth/login/` | PASS | `LoginIn` — `EmailStr` + password string. No injection vector. | — |
 | V-03 | `POST /auth/refresh/` | PASS | `RefreshIn` — refresh_token string. Hashed before DB lookup. | — |
 | V-04 | `POST /auth/password-reset/request/` | PASS | `PasswordResetRequestIn` — `EmailStr`. Rate limited (3/hour). | — |
-| V-05 | `POST /auth/password-reset/confirm/` | PASS | `PasswordResetConfirmIn` — `EmailStr`, otp string, new_password min 6 chars (schema-level; Django validators enforce 12+ when invoked). | — |
+| V-05 | `POST /auth/password-reset/confirm/` | PASS | `PasswordResetConfirmIn` — `EmailStr`, otp string, new_password min 12 chars (schema-level `AUTH_PASSWORD_MIN_LENGTH_12`, matching Django validators). | — |
 | V-06 | `POST /auth/verify-email/` | PASS | `VerifyEmailIn` — `EmailStr` + otp string. | — |
 | V-07 | `POST /auth/invite/` | PASS | `InviteIn` — `EmailStr`, role validated against allowed set (MANAGER, STAFF only). | — |
 | V-08 | `POST /auth/google/login/` | PASS | `GoogleTokenIn` — credential string. Audience validation against client_id. Email verified check. | — |
@@ -200,7 +238,7 @@ If serving EU users (even one), GDPR applies.
 | E-01 | **No stack traces in production** | PASS | `DEBUG=False` in production. `HttpError` for user-facing errors with localized messages. Generic "SERVER_ERROR" message for unexpected exceptions. | — |
 | E-02 | **Structured error responses** | PASS | All errors return `{"success": false, "message": "..."}` format via `HttpError`. Rate limit returns structured JSON with `retry_after`. | — |
 | E-03 | **Logging without PII** | PARTIAL | `JsonFormatter` includes `request_id`, `tenant_id`, `user_id` but not raw PII. However, audit log stores `actor_email` in plaintext, and some `logger.info()` calls include email addresses (e.g., `"Password reset requested for %s"`). | **Remediation:** Mask email addresses in application logs (show `u***@domain.com`). Audit log is exempt (compliance requirement), but application logs should not contain PII. |
-| E-04 | **Exception tracking** | PASS | Sentry integration configured with `send_default_pii=False`. DSN from env. | — |
+| E-04 | **Exception tracking** | PASS | Optional Sentry error tracking (enabled when `SENTRY_DSN` is set) configured with `send_default_pii=False`. Primary observability is Prometheus/Grafana/Loki/Alertmanager. | — |
 | E-05 | **Webhook error handling** | PASS | Payment webhook: signature verification, JSON parse error handling, 401/400 responses. | — |
 
 ## 6. Rate Limiting
@@ -212,7 +250,7 @@ If serving EU users (even one), GDPR applies.
 | R-03 | Phone verification (`/auth/phone/`) | PASS | 30 req/min per IP via middleware; additionally 5 starts per phone per 10 min and 5 check attempts per phone per 15 min (in-handler). | — |
 | R-04 | Password reset | PASS | 5 req/hour per IP (`FORGOT_PASSWORD_RATE_LIMIT_MAX=5`, window=3600 s); in-handler via cache. | — |
 | R-05 | General auth endpoints | PASS | 60 req/min per IP (catch-all `/api/v1/auth/`). | — |
-| R-06 | Wallet/PKPass endpoints | PASS | 30 req/min per IP (CPU protection). | — |
+| R-06 | Wallet/PKPass endpoints | PASS | 120 req/min per IP (`/api/v1/wallet/`); tighter per-user sub-limits on wallet-studio endpoints (templates 30, AI 10, generate 5). | — |
 | R-07 | Scanner endpoints | PASS | 120 req/min per user. | — |
 | R-08 | Analytics endpoints | PASS | 60 req/min per user. | — |
 | R-09 | Notification endpoints | PASS | 30 req/min per user. | — |
@@ -232,22 +270,33 @@ If serving EU users (even one), GDPR applies.
 | DR-05 | **OTP data retention** | PASS | OTPs stored in Redis with 15-minute TTL. Verified OTPs are consumed (one-time use). | — |
 | DR-06 | **Campaign/notification data** | FAIL | **No retention policy for sent notifications.** Marketing notifications accumulate indefinitely. | **Remediation:** Implement archival task for notifications older than 1 year. Keep aggregate stats, purge message bodies. |
 
-## Summary of Failures
+## Open Compliance Gaps
 
-| # | ID | Severity | Category | Issue | Priority |
-|---|----|----------|----------|-------|----------|
-| 1 | L-14 | HIGH | LOPDP | No breach notification mechanism | P0 |
-| 2 | G-01 | HIGH | GDPR | Cookie consent missing reject option | P1 |
-| 3 | G-02 | HIGH | GDPR | No cookie consent withdrawal mechanism | P1 |
-| 4 | G-04 | HIGH | GDPR | No breach notification (same as L-14) | P0 |
-| 5 | OWASP-06 | MED | OWASP | No dependency vulnerability scanning in CI | P2 |
-| 6 | DR-01 | MED | Retention | Audit log retention not enforced | P2 |
-| 7 | DR-03 | HIGH | Retention | No customer data retention policy | P1 |
-| 8 | DR-06 | MED | Retention | No notification data retention | P2 |
-| 9 | V-20 | LOW | Validation | No MIME type validation on uploads | P3 |
-| 10 | E-03 | LOW | Error Handling | PII in application logs | P2 |
+The following findings remain **open** as of 2026-12-08. Each is cross-referenced to the Statement of Applicability treatment plan (`LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY.md` §6) and the risk register (`LOYALLIA-DOC-02-RISK-ASSESSMENT.md`). These are the tracked compliance gaps; they are NOT resolved and must not be reported as complete.
+
+| # | ID | Type | Severity | Category | Issue | Priority | SoA / Risk Ref |
+|---|----|------|----------|----------|-------|----------|---------------|
+| 1 | L-14 | FAIL | HIGH | LOPDP | No automated breach-notification mechanism | P0 | SoA 5.26, 5.34 |
+| 2 | G-04 | FAIL | HIGH | GDPR | No breach notification (same as L-14) | P0 | SoA 5.26, 5.34 |
+| 3 | G-01 | FAIL | HIGH | GDPR | Cookie consent missing reject option | P1 | SoA 5.34 |
+| 4 | G-02 | FAIL | HIGH | GDPR | No cookie consent withdrawal mechanism | P1 | SoA 5.34 |
+| 5 | DR-03 | FAIL | HIGH | Retention | No customer data retention policy | P1 | SoA 8.10, 5.34; Risk R-13 |
+| 6 | DR-06 | FAIL | MED | Retention | No notification data retention | P2 | SoA 8.10; Risk R-15 |
+| 7 | L-11 | PARTIAL | MED | LOPDP | Audit log retention not enforced automatically | P2 | SoA 5.33, 8.10; Risk R-12 |
+| 8 | DR-01 | PARTIAL | MED | Retention | Audit log retention not enforced (same as L-11) | P2 | SoA 5.33, 8.10; Risk R-12 |
+| 9 | G-03 | PARTIAL | MED | GDPR | No formal Record of Processing Activities (ROPA) | P2 | SoA 5.34 |
+| 10 | G-07 | PARTIAL | MED | GDPR | Lawful basis per processing activity undocumented | P2 | SoA 5.34 |
+| 11 | G-09 | PARTIAL | MED | GDPR | Storage limitation not enforced for customer PII | P2 | SoA 8.10, 5.34 |
+| 12 | G-10 | PARTIAL | MED | GDPR | No international data-transfer assessment / SCCs | P2 | SoA 5.34 |
+| 13 | OWASP-06 | PARTIAL | MED | OWASP | No dependency vulnerability scanning in CI | P2 | SoA 8.8; Risk R-10 |
+| 14 | E-03 | PARTIAL | LOW | Error Handling | PII in application logs | P2 | SoA 8.11; Risk R-14 |
+| 15 | V-20 | PARTIAL | LOW | Validation | No MIME type validation on uploads | P3 | SoA 8.28 |
+
+> **Counts:** 6 FAIL + 9 PARTIAL = 15 open findings (of 78 checks). L-11/DR-01 are the same underlying issue (audit-log retention enforcement); L-14/G-04 are the same underlying issue (breach notification). The full evidence and remediation text for each finding is in the category sections above.
 
 ## Priority Remediation Roadmap
+
+> These items are **open** and tracked in the SoA treatment plan (`LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY.md` §6). Checkboxes remain unchecked until the control is verifiably implemented.
 
 ### P0 — Immediate (Before Launch)
 - [ ] Implement breach notification playbook and automated alerting
@@ -260,10 +309,11 @@ If serving EU users (even one), GDPR applies.
 
 ### P2 — Post-Launch (30 days)
 - [ ] Add `pip-audit` and `npm audit` to CI pipeline
-- [ ] Create Record of Processing Activities (ROPA)
-- [ ] Implement audit log archival strategy
+- [ ] Create Record of Processing Activities (ROPA) with lawful basis per activity
+- [ ] Document international data-transfer position (SCCs / adequacy) if serving EU users
+- [ ] Implement audit log archival strategy (7-year enforcement)
+- [ ] Implement configurable customer/notification data retention (storage limitation)
 - [ ] Mask PII in application logs
-- [ ] Implement notification data retention
 
 ### P3 — Nice to Have
 - [ ] Add MIME type validation for file uploads

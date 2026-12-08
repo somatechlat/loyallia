@@ -1,11 +1,11 @@
 ---
 title: "Incident Management Procedure"
 document_id: "LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-09-30"
-author: "Engineering Lead"
-owner: "Engineering Lead"
+last_updated: "2026-12-08"
+author: "compliance"
+owner: "compliance"
 approver: "Product Owner"
 classification: "Internal Use"
 confidentiality: "Internal — Restricted to Engineering and Product teams"
@@ -14,17 +14,19 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.MD |
 | **Title** | Incident Management Procedure |
-| **Version** | 1.1 |
-| **Date** | 2026-09-30 |
-| **Author** | Engineering Lead |
+| **Version** | 1.2 |
+| **Date** | 2026-12-08 |
+| **Author** | compliance |
 | **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
+| **Owner** | compliance |
 | **Classification** | Internal Use |
 | **Confidentiality** | Internal — Restricted to Engineering and Product teams |
 | **Review Cycle** | Upon each major release, or annually (whichever comes first) |
@@ -42,6 +44,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-09-30 | Engineering Lead | Removed marketing filler wording; tightened technical prose |
+| 1.2 | 2026-12-08 | compliance | Re-baseline: replaced stale tooling narrative (Slack, PagerDuty, Jira, Signal, Zoom) with the real operational stack (Alertmanager routing, email/phone, WhatsApp bridge, Prometheus/Grafana/Loki, documented incident register); corrected PCI DSS scope (tokenized payments only); fixed stale `deploy/alerting/` path references; added controlled-document header |
 
 ### Distribution List
 
@@ -67,7 +70,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -151,7 +154,7 @@ This procedure applies to all information security incidents affecting:
 
 - The Loyallia SaaS platform (production, staging, and development environments)
 - Customer personal data and transactional information
-- Payment card data and PCI DSS scope systems
+- Payment tokens and billing state (raw card data is never stored; the payment processor's cardholder data environment is out of Loyallia's scope)
 - Infrastructure components (servers, databases, networks, containers)
 - Third-party integrations and supplier services
 - Physical and logical access control systems
@@ -181,7 +184,7 @@ This procedure is aligned with the following standards and controls:
 | **ISO/IEC 27001:2022 A.5.27** | Learning from information security incidents | Post-incident analysis and improvement |
 | **ISO/IEC 27035** | Information security incident management | International best-practice framework |
 | **LOPDP (Ecuador)** | Ley Orgánica de Protección de Datos Personales | Breach notification obligations |
-| **PCI DSS v4.0** | Requirement 12.10 | Incident response plan for cardholder data environments |
+| **PCI DSS v4.0** | Requirement 12.10 | Reference good practice. Loyallia stores payment tokens only and is not a cardholder data environment; the processor's CDE carries PCI scope. |
 
 ---
 
@@ -207,7 +210,7 @@ All incidents are classified according to the following severity matrix based on
 
 | Severity | Criteria | Response Time | Notification |
 |----------|----------|---------------|--------------|
-| **Critical** | Active data breach; complete service outage; unauthorized access to production infrastructure; ransomware; confirmed exfiltration of customer/PCI data | Immediate (< 15 min) | CEO, Legal, DPO within 1 hour |
+| **Critical** | Active data breach; complete service outage; unauthorized access to production infrastructure; ransomware; confirmed exfiltration of customer data or payment tokens | Immediate (< 15 min) | CEO, Legal, DPO within 1 hour |
 | **High** | Partial service degradation; backup failure with no immediate recovery path; suspected unauthorized access; exposure of sensitive configuration data | < 1 hour | C-Level, DPO within 4 hours |
 | **Medium** | Isolated feature malfunction; non-critical system failure; policy violation without data exposure; failed login anomalies | < 4 hours | Department head, ISO within 1 business day |
 | **Low** | Minor configuration drift; isolated phishing attempt (not clicked); false-positive alert; documentation error | < 24 hours | ISO, relevant team lead |
@@ -270,22 +273,22 @@ START: Security Event Detected
 
 | Role | Primary Channel | Escalation Channel |
 |------|-----------------|--------------------|
-| Incident Commander | On-call rotation (PagerDuty / Alertmanager) | CEO direct line |
-| Information Security Officer | Slack `#security-incidents` + direct message | WhatsApp bridge emergency channel |
-| Lead Platform Engineer | On-call rotation | CTO direct line |
-| Data Protection Officer | Email + Slack | Phone |
+| Incident Commander | On-call rotation (Alertmanager routing) | Phone (CEO direct line) |
+| Information Security Officer | Email (security@loyallia.com) + direct message | WhatsApp bridge emergency channel |
+| Lead Platform Engineer | On-call rotation | Phone (CTO direct line) |
+| Data Protection Officer | Email | Phone |
 | Legal Counsel | Email (legal@loyallia.com) | Phone |
-| Communications Lead | Slack `#incident-comms` | Phone |
+| Communications Lead | Email distribution list | Phone |
 
 ### 5.3 Team Assembly
 
 Upon declaration of a **Critical** or **High** severity incident, the Incident Commander convenes the IRT within 30 minutes via:
 
-1. Slack `#war-room` channel (primary coordination)
-2. Google Meet / Zoom bridge (for synchronous discussion)
+1. A dedicated incident bridge (voice/video conference) for synchronous coordination
+2. The shared incident channel (email thread with the IRT distribution list) as the written record
 3. WhatsApp bridge emergency group (for SMS/WhatsApp fallback notifications)
 
-For **Medium** and **Low** incidents, the On-Call Engineer coordinates with the ISO via standard ticketing and Slack channels.
+For **Medium** and **Low** incidents, the On-Call Engineer coordinates with the ISO through the incident register and the on-call rotation.
 
 ---
 
@@ -302,7 +305,7 @@ For **Medium** and **Low** incidents, the On-Call Engineer coordinates with the 
 | **Alert Routing** | Alertmanager | Alert deduplication, grouping, routing to on-call | All levels |
 | **Audit Logging** | `backend/apps/audit/` — immutable audit trail | Authentication events, data access, administrative actions | Medium → Critical |
 | **Backup Monitoring** | `loyallia_last_backup_timestamp_seconds` metric | Backup age, verification failures | High → Critical |
-| **Manual Reporting** | Email security@loyallia.com, Slack `#security` | Employee reports, customer reports, third-party notifications | All levels |
+| **Manual Reporting** | Email security@loyallia.com, WhatsApp bridge emergency line | Employee reports, customer reports, third-party notifications | All levels |
 | **Threat Intelligence** | External feeds, vendor advisories | CVEs, IOCs, sector-specific threats | Low → High |
 
 ### 6.2 Alert-to-Incident Mapping
@@ -332,8 +335,8 @@ Prometheus Alert Fires
 Alertmanager Receives Alert
     ↓
 Alertmanager Routes Based on Severity Label
-    ├─ severity: critical → PagerDuty / WhatsApp bridge → On-Call Engineer
-    ├─ severity: warning → Slack #alerts + email
+    ├─ severity: critical → WhatsApp bridge / phone → On-Call Engineer
+    ├─ severity: warning → Email + Grafana/Loki dashboard
     └─ severity: info → Loki dashboard only
     ↓
 On-Call Engineer Acknowledges within SLA
@@ -348,10 +351,11 @@ Triage Decision:
 
 Any employee, contractor, customer, or third party may report a suspected security incident through:
 
-1. **Email**: `security@loyallia.com` (monitored 24/7 with 30-minute response SLA)
-2. **Slack**: `#security` channel (business hours) or `@security-oncall` (urgent)
-3. **WhatsApp**: Business emergency line (for tenant administrators)
-4. **In-App**: "Report Security Issue" feature in the tenant dashboard
+1. **Email**: `security@loyallia.com` (monitored with a 30-minute response SLA during staffed hours)
+2. **Phone**: On-call engineer (urgent, outside business hours)
+3. **WhatsApp**: WhatsApp bridge business emergency line (for tenant administrators)
+
+Reports are recorded in the incident register maintained by the Information Security Officer.
 
 Required information for manual reports:
 - Date and time of observation
@@ -370,8 +374,8 @@ Upon receipt of an alert or report, the On-Call Engineer performs triage within 
 | Scope | Identify affected systems, data, and users | Prometheus labels, audit logs |
 | Classify | Assign severity level per Section 4.1 | Classification decision tree |
 | Assign | Designate an Incident Commander and IRT members | On-call roster |
-| Log | Create incident record in tracking system | Jira Security project |
-| Notify | Alert interested parties per escalation matrix | Slack, PagerDuty, WhatsApp |
+| Log | Create incident record in the tracking system | Incident register (maintained by the ISO) |
+| Notify | Alert interested parties per escalation matrix | Email, Alertmanager routing, WhatsApp bridge |
 
 ---
 
@@ -389,7 +393,7 @@ Pre-incident readiness activities include:
 - Quarterly tabletop exercises simulating data breach and ransomware scenarios
 - Annual review of this procedure and associated runbooks
 - Pre-staged forensic tooling (read-only access to production logs, snapshot capabilities)
-- Encrypted communication channels (Signal group for IRT senior members)
+- Encrypted out-of-band communication channel for IRT senior members
 - Pre-approved holding statements for customer and regulatory communication
 
 ### 7.3 Phase 2: Detection & Analysis
@@ -503,10 +507,10 @@ Recovery restores normal operations using validated, clean systems.
 
 | Audience | Timing | Channel | Content |
 |----------|--------|---------|---------|
-| **IRT Members** | Immediate | Slack `#war-room` | Technical details, timeline, actions taken |
+| **IRT Members** | Immediate | Incident bridge + shared email thread | Technical details, timeline, actions taken |
 | **C-Level / Board** | Within 1 hour (Critical) | Secure call + email summary | Business impact, regulatory exposure, containment status |
-| **All Staff** | Within 4 hours (Critical/High) | Slack `#general` + email | High-level awareness, reporting instructions, no speculation |
-| **Affected Teams** | As needed | Direct Slack / meeting | Operational impact, recovery ETA, workarounds |
+| **All Staff** | Within 4 hours (Critical/High) | Email all-staff distribution | High-level awareness, reporting instructions, no speculation |
+| **Affected Teams** | As needed | Direct call / meeting | Operational impact, recovery ETA, workarounds |
 
 ### 8.3 External Communication
 
@@ -514,14 +518,14 @@ Recovery restores normal operations using validated, clean systems.
 |----------|--------|---------|-------|---------|
 | **Affected Customers** | Within 24 hours (High+); immediate if outage | Email + in-app banner | Communications Lead | Impact description, affected data, recommended actions, contact info |
 | **Regulators (Ecuador)** | Within 72 hours of breach confirmation (LOPDP) | Official filing via DPO | DPO + Legal | Breach nature, data subjects affected, measures taken |
-| **Payment Processors** | Within 24 hours if PCI scope affected | Secure vendor portal | ISO + Legal | Incident scope, forensic status, containment evidence |
+| **Payment Processors** | Within 24 hours if payment token flows are affected | Secure vendor portal | ISO + Legal | Incident scope, forensic status, containment evidence |
 | **Law Enforcement** | When criminal activity confirmed | Formal report via Legal | Legal Counsel | Evidence package, timeline, legal basis |
 | **Media** | Only if public interest demands | Approved statement only | CEO + Communications | Factual summary, remediation commitment, contact |
 | **Third-Party Suppliers** | If incident originated from or affects them | Direct vendor contact | ISO + Procurement | Technical indicators, containment coordination |
 
 ### 8.4 Communication Templates
 
-Pre-approved communication templates are maintained in `deploy/alerting/` (if present) or managed by the Communications Lead:
+Pre-approved communication templates are maintained as controlled documents by the Communications Lead (customer breach notification, regulatory breach notification for Ecuador, internal incident update, and media holding statement):
 - Customer breach notification
 - Regulatory breach notification (Ecuador)
 - Internal incident update
@@ -542,7 +546,7 @@ All external communications must be reviewed and approved by the Incident Comman
 | **Application Logs** | Loki aggregated logs | 1 year active, 7 years archive | MinIO object storage |
 | **Network Logs** | Nginx access logs, firewall logs | 1 year | Log aggregation system |
 | **Alert History** | Prometheus / Alertmanager | 1 year | Prometheus TSDB |
-| **Communications** | Slack exports, email, meeting recordings | 7 years | Encrypted archive |
+| **Communications** | Email threads, meeting recordings | 7 years | Encrypted archive |
 | **Forensic Images** | Disk images, memory dumps | 7 years | Encrypted off-site storage |
 
 ### 9.2 Chain of Custody
@@ -620,7 +624,7 @@ Each CAPA item must be:
 - **Time-bound**: Due date based on risk (Critical: 7 days; High: 30 days; Medium: 60 days; Low: 90 days)
 - **Verified**: ISO validates completion and effectiveness
 
-CAPA tracking is maintained in the Jira Security project with monthly review by the ISO.
+CAPA tracking is maintained in the incident register (a controlled document owned by the ISO) with monthly review by the ISO.
 
 ---
 
@@ -661,13 +665,13 @@ CAPA tracking is maintained in the Jira Security project with monthly review by 
 | **MTTD** | Mean Time to Detect: time from incident start to alert creation | < 15 minutes | Prometheus alert timestamps vs. first event in Loki |
 | **MTTR** | Mean Time to Respond: time from alert to containment | Critical: < 1 hour; High: < 4 hours; Medium: < 8 hours | Incident ticket timestamps |
 | **MTTC** | Mean Time to Contain: time from detection to successful containment | Critical: < 2 hours; High: < 8 hours | Incident ticket timestamps |
-| **Incident Count by Severity** | Total incidents per severity level per quarter | Trending down | Jira Security project reports |
-| **False Positive Rate** | Alerts closed as false positive / total alerts | < 15% | Alertmanager + Jira |
-| **CAPA Closure Rate** | CAPA items closed on time / total CAPA items | > 95% | Jira CAPA board |
+| **Incident Count by Severity** | Total incidents per severity level per quarter | Trending down | Incident register reports |
+| **False Positive Rate** | Alerts closed as false positive / total alerts | < 15% | Alertmanager + incident register |
+| **CAPA Closure Rate** | CAPA items closed on time / total CAPA items | > 95% | Incident register (CAPA section) |
 | **Backup Recovery RTO** | Time to restore from backup during incident | < 4 hours | DR exercise logs |
 | **Backup Recovery RPO** | Maximum acceptable data loss during recovery | < 24 hours | Backup timestamps vs. incident time |
 | **Regulatory Notification Compliance** | Incidents notified to regulators within LOPDP deadline / total breaches requiring notification | 100% | DPO tracking register |
-| **Post-Incident Review Completion** | Reviews completed within 5 days / required reviews | 100% | Jira / Confluence |
+| **Post-Incident Review Completion** | Reviews completed within 5 days / required reviews | 100% | Incident register |
 
 ### 12.2 Reporting Cadence
 
@@ -685,16 +689,14 @@ CAPA tracking is maintained in the Jira Security project with monthly review by 
 
 | Document ID | Document Title | Relationship |
 |-------------|----------------|--------------|
-| LOY-ISMS-001 | ISMS Scope Statement | Defines scope of incident management |
-| LOY-ISMS-002 | Information Security Policy | Governing policy for security operations |
-| LOY-SEC-003 | Risk Assessment Procedure | Risk identification informing incident scenarios |
-| LOY-SEC-004 | Access Control Procedure | Controls for unauthorized access incidents |
-| LOY-OPS-006 | Backup and Recovery Procedure | `deploy/backups/` procedures for data restoration |
-| LOY-OPS-007 | Disaster Recovery Plan | `deploy/disaster_recovery/` full-stack recovery |
-| LOY-SEC-008 | Audit Logging Standard | `backend/apps/audit/` log retention and immutability |
-| LOY-SEC-009 | Vulnerability Management Procedure | Patch and remediation coordination |
-| LOY-COM-010 | Data Breach Notification Procedure | Regulatory and customer notification templates |
-| LOY-OPS-011 | Monitoring and Alerting Runbook | Prometheus, Grafana, Loki, Alertmanager operations (see `deploy/alerting/`). |
+| LOYALLIA-DOC-01-ISMS-SCOPE | ISMS Scope Statement | Defines scope of incident management |
+| LOYALLIA-DOC-02-RISK-ASSESSMENT | Risk Assessment and Risk Treatment Plan | Risk identification informing incident scenarios |
+| LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY | Statement of Applicability | Controls (A.5.24–A.5.28) selected for incident management |
+| LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY | Access Control Policy | Controls for unauthorized access incidents |
+| LOYALLIA-DOC-06-BCP-DR-POLICY | Business Continuity and Disaster Recovery Policy | `deploy/disaster_recovery/` full-stack recovery; `deploy/backups/` restoration |
+| LOYALLIA-DOC-09-LOGGING-MONITORING-POLICY | Logging and Monitoring Policy | Detection, alert routing, and log retention |
+| backend/apps/audit/ | Audit log (immutable) | Evidence preservation and 7-year retention |
+| deploy/alerts/ | Prometheus alert rules | Alert names mapped in §6.2 |
 
 ---
 

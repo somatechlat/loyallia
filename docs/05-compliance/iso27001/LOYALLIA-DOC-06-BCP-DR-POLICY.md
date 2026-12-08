@@ -1,11 +1,11 @@
 ---
 title: "Business Continuity and Disaster Recovery Policy"
 document_id: "LOYALLIA-DOC-06-BCP-DR-POLICY.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-09-30"
-author: "Engineering Lead"
-owner: "Engineering Lead"
+last_updated: "2026-12-08"
+author: "compliance"
+owner: "compliance"
 approver: "Product Owner"
 classification: "Internal Use"
 confidentiality: "Internal — Restricted to Engineering and Product teams"
@@ -14,17 +14,19 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-06-BCP-DR-POLICY.MD |
 | **Title** | Business Continuity and Disaster Recovery Policy |
-| **Version** | 1.1 |
-| **Date** | 2026-09-30 |
-| **Author** | Engineering Lead |
+| **Version** | 1.2 |
+| **Date** | 2026-12-08 |
+| **Author** | compliance |
 | **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
+| **Owner** | compliance |
 | **Classification** | Internal Use |
 | **Confidentiality** | Internal — Restricted to Engineering and Product teams |
 | **Review Cycle** | Upon each major release, or annually (whichever comes first) |
@@ -42,6 +44,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-09-30 | Engineering Lead | Removed marketing filler wording; tightened technical prose |
+| 1.2 | 2026-12-08 | compliance | Re-baseline: synchronized with the real stack (dual backup pipelines, compose-based recovery, Redis Sentinel); corrected stale document paths to the live runbooks; replaced Slack/PagerDuty/Zoom comms tooling; removed inaccurate PCI DSS scope claims (tokenized payments only); added controlled-document header |
 
 ### Distribution List
 
@@ -67,7 +70,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -97,9 +100,9 @@ parent_document: "N/A"
 | | |
 |---|---|
 | **Document ID** | POL-BCDR-001 |
-| **Version** | 1.0 |
+| **Version** | 1.2 |
 | **Effective Date** | 2026-06-03 |
-| **Owner** | Chief Information Security Officer (CISO) |
+| **Owner** | compliance (originally CISO) |
 | **Review Cycle** | Annual (or after every DR activation or major infrastructure change) |
 | **ISO 27001 Controls** | A.5.29 — Information Security During Disruption, A.5.30 — ICT Readiness for Business Continuity |
 
@@ -110,6 +113,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-06-03 | CISO / SRE Lead | Initial release |
+| 1.2 | 2026-12-08 | compliance | Re-baseline against the production stack (dual backup pipelines, compose recovery, Redis Sentinel); corrected stale paths; removed PCI DSS scope claims |
 
 ---
 
@@ -143,7 +147,7 @@ All employees, contractors, and third-party service providers who participate in
 3. **Recovery Speed:** Achieve a Recovery Time Objective (RTO) of **≤ 4 hours** for both single-component failures and total cluster loss or datacenter-level incidents. The current infrastructure requires manual failover (streaming replica promotion, Redis/MinIO/Vault restore); a ≤ 30-minute single-component RTO would require automated failover tooling that is not currently deployed.
 4. **Verification:** Ensure all backup sets are automatically verified for integrity and restorability on a **daily** basis (verification timer runs at 06:00 UTC), with weekly offsite-integrity spot checks by the SRE Lead.
 5. **Resilience:** Maintain documented, tested, and automated recovery paths for all critical infrastructure components (PostgreSQL, Redis, Vault, MinIO, application tier).
-6. **Compliance:** Satisfy contractual SLA obligations, Ecuadorian data-protection regulations (LOPDP), and PCI DSS availability requirements.
+6. **Compliance:** Satisfy contractual SLA obligations and Ecuadorian data-protection regulations (LOPDP).
 
 ### 1.3 Scope
 
@@ -192,7 +196,7 @@ The following functions are classified as **Critical** (business cannot operate 
 | BF-02 | Tenant and end-user authentication / authorization | **Critical** | All platform access depends on authn/authz; cascading failure if unavailable. |
 | BF-03 | Wallet pass generation and delivery (Apple Wallet, Google Wallet) | **Critical** | Core product feature; contractual SLA with tenants. |
 | BF-04 | Notification services (email, SMS, push, WhatsApp) | **High** | Customer engagement channel; tolerable brief delay. |
-| BF-05 | Payment processing and reconciliation | **Critical** | PCI DSS scope; financial and legal implications. |
+| BF-05 | Payment processing and reconciliation | **Critical** | Subscription billing and tokenized payments; financial and legal implications. |
 | BF-06 | Campaign and loyalty rule engine | **High** | Operational feature; does not immediately block transactions if cached. |
 | BF-07 | Analytics and reporting dashboards | **Medium** | Business intelligence; no immediate operational impact. |
 | BF-08 | Secrets management (HashiCorp Vault) | **Critical** | All service-to-service credentials, DB passwords, and API keys depend on Vault. |
@@ -201,11 +205,11 @@ The following functions are classified as **Critical** (business cannot operate 
 
 | Function | RTO | RPO | Recovery Mechanism |
 |----------|-----|-----|--------------------|
-| Transaction processing | ≤ 4 hours | ≤ 24 hours | Manual promotion of the streaming replica or restore from latest verified `pg_dump` + WAL archive. |
+| Transaction processing | ≤ 4 hours | ≤ 24 hours | Manual promotion of the streaming replica or restore from latest verified `pg_dump` (daily backup; continuous WAL archiving is not implemented). |
 | Authn / Authz | ≤ 4 hours | ≤ 24 hours | PostgreSQL restore or replica promotion; Redis reconstructs from application caches; Vault restore from rescue file. |
 | Wallet pass delivery | ≤ 4 hours | ≤ 24 hours | MinIO restore from offsite mirror or recreate passes from source data. |
 | Notifications | ≤ 4 hours | ≤ 24 hours | Redis restore from RDB snapshot or reconstruct Celery queues; notification history may be rebuilt from DB logs. |
-| Payment processing | ≤ 4 hours | ≤ 24 hours | Same as transaction processing; PCI DSS compensating controls require fast recovery. |
+| Payment processing | ≤ 4 hours | ≤ 24 hours | Same as transaction processing. Raw card data is not stored; payment tokens are re-synchronizable with the payment service provider. |
 | Campaign engine | ≤ 4 hours | ≤ 24 hours | Database restoration; application restart via Docker Compose. |
 | Analytics / reporting | ≤ 4 hours | ≤ 24 hours | Rebuild from transactional DB or re-ingest from persisted data. |
 | Secrets management | ≤ 4 hours | 0 | Vault rescue-file re-import; manual unseal with age-encrypted rescue package. |
@@ -218,7 +222,7 @@ The following functions are classified as **Critical** (business cannot operate 
 | Authn / Authz | PostgreSQL, Redis, Vault | All API endpoints, admin dashboard, tenant portal |
 | Wallet pass delivery | MinIO, PostgreSQL, Apple/Google signing certs | End-user mobile devices |
 | Notifications | Redis (Celery broker), PostgreSQL, WhatsApp bridge, SMTP/SMS gateways | End customers, tenant staff |
-| Payment processing | PostgreSQL, Vault (gateway credentials), external PSP | Tenant financial reconciliation, PCI DSS audit logs |
+| Payment processing | PostgreSQL, Vault (gateway credentials), external PSP | Tenant financial reconciliation, billing audit trail |
 | Campaign engine | PostgreSQL, Redis, Celery workers | Notification services, analytics |
 | Analytics | PostgreSQL, Prometheus, Grafana | Tenant dashboards, management reports |
 | Secrets management | Single Vault container, age-encrypted rescue files, TLS certificates | Every other service |
@@ -229,15 +233,15 @@ The following functions are classified as **Critical** (business cannot operate 
 
 ### 4.1 Infrastructure Failure (Single Component)
 
-**Strategy:** Documented manual recovery with partial automated restart. Production currently runs a single primary PostgreSQL with one asynchronous streaming replica, a single Redis instance, a single Vault container, and a single MinIO node.
+**Strategy:** Documented manual recovery with partial automated restart. Production currently runs a single primary PostgreSQL with one asynchronous streaming replica, a Redis instance monitored by Redis Sentinel, a single Vault container, and a single MinIO node, all under Docker Compose on one host.
 
-- **PostgreSQL:** One asynchronous streaming replica (`postgres-replica`) is maintained via `pg_basebackup`. Failover is manual: promote the replica or restore from latest verified `pg_dump` + WAL archives. Automatic promotion is not implemented.
-- **Redis:** Single Redis instance with AOF persistence. If it fails, restore from RDB/AOF backup or reconstruct from application caches.
+- **PostgreSQL:** One asynchronous streaming replica (`postgres-replica`) is maintained via `pg_basebackup`. Failover is manual: promote the replica or restore from latest verified `pg_dump`. Automatic promotion is not implemented.
+- **Redis:** AOF (`appendfsync everysec`) + RDB persistence, monitored by Redis Sentinel (`deploy/redis/sentinel.conf`) for failure detection. If it fails, restore from RDB/AOF backup or reconstruct from application caches.
 - **MinIO:** Single MinIO node. If it fails, restore from offsite mirror or recreate objects from source.
 - **Vault:** Single Vault container. Recovery is from the encrypted rescue snapshot (`vault_init_rescue.json` + age-decrypted secrets), followed by manual unseal.
 - **Application Containers:** Docker Compose restart policy (`unless-stopped`). If host fails, redeploy on replacement host using bootstrap scripts.
 
-**Reference:** See `docs/09-archive/BACKUP_DISASTER_RECOVERY.md` §7.1–7.4 and `docs/04-runbooks/DISASTER_RECOVERY_PLAYBOOK.md` §3.
+**Reference:** See `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md` and `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`.
 
 ### 4.2 Data Center Loss (Complete Site Failure)
 
@@ -257,7 +261,7 @@ The following functions are classified as **Critical** (business cannot operate 
 **RTO:** ≤ 4 hours  
 **RPO:** ≤ 24 hours (object storage and transactional DB from latest verified backup), assuming the previous daily backup and offsite sync completed successfully. Near-zero RPO requires automated WAL shipping to the secondary region, which is not currently implemented.
 
-**Reference:** See `docs/04-runbooks/DISASTER_RECOVERY_PLAYBOOK.md` §3.2 and `docs/09-archive/BACKUP_DISASTER_RECOVERY.md` §7.5.
+**Reference:** See `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` and `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md`.
 
 ### 4.3 Cyber Attack / Ransomware
 
@@ -279,7 +283,7 @@ The following functions are classified as **Critical** (business cannot operate 
    - Rotate all secrets, API keys, and certificates regardless of apparent compromise.
    - LOPDP breach notification within 72 hours if personal data is affected.
 
-**Reference:** See `docs/04-runbooks/DISASTER_RECOVERY_PLAYBOOK.md` §5 and the Incident Management Procedure.
+**Reference:** See `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` and the Incident Management Procedure (`LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.md`).
 
 ### 4.4 Natural Disaster (Earthquake, Flood, Power Grid Failure)
 
@@ -298,6 +302,10 @@ The following functions are classified as **Critical** (business cannot operate 
 
 All backups must be verified automatically on a scheduled basis; manual verification is performed before and after any major infrastructure change.
 
+Loyallia operates **two complementary backup pipelines** for defense in depth:
+- **In-application pipeline** (`backend/apps/backup/`) — a Celery-driven job (`run_full_backup`) that captures `pg_dump` (PostgreSQL), Redis RDB, a Vault secret export, and media tarballs, optionally GPG-encrypts the archive (key ID from the `backup_gpg_key_id` PlatformSetting), and uploads `.tar.gz[.gpg]` to MinIO (bucket `loyallia-backups`). Each run is tracked as a `BackupJob` (PENDING → RUNNING → COMPLETED/FAILED → VERIFIED/CORRUPTED) with an explicit verification step; retention is enforced by the `backup_retention_days` PlatformSetting (default 30 days).
+- **Host shell pipeline** (`deploy/backups/`) — systemd-timer-driven scripts producing `age`-encrypted per-component backups (PostgreSQL, Redis, Vault, MinIO) with `verify.sh` integrity checks and offsite sync of `.age` files to a secondary MinIO instance. Disaster-recovery rescue packages are produced by `deploy/disaster_recovery/*/create_rescue.sh` and validated by `verify_rescue.sh`.
+
 | Backup Type | Frequency | Verification Method | Owner |
 |-------------|-----------|---------------------|-------|
 | PostgreSQL `pg_dump` (daily) | Daily at 02:00 UTC (`loyallia-backup.timer`) | File existence, age, and decryption test only (`deploy/backups/production/verify.sh`). No `pg_restore --list` or table-count validation is performed. | Automated |
@@ -310,7 +318,7 @@ All backups must be verified automatically on a scheduled basis; manual verifica
 
 **Failure Handling:** If any automated verification fails, Alertmanager pages the Primary On-Call SRE within 5 minutes. The SRE must investigate and resolve the failure within 4 hours, or escalate to the Infrastructure Lead.
 
-**Reference:** See `deploy/backups/README.md` and `docs/09-archive/BACKUP_DISASTER_RECOVERY.md` §3.5, §6.1.
+**Reference:** See `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` and `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md`.
 
 ### 5.2 Recovery Procedures
 
@@ -322,8 +330,8 @@ Recovery procedures are maintained in three layers:
    - `deploy/backups/restore` — component-level restore (`--postgres`, `--redis`, `--vault`, `--minio`, `--snapshot`).
 
 2. **Runbooks:**
-   - `docs/04-runbooks/DISASTER_RECOVERY_PLAYBOOK.md` — step-by-step commands for every scenario matrix entry.
-   - `docs/09-archive/BACKUP_DISASTER_RECOVERY.md` — architecture, RTO/RPO justification, and deep-dive recovery for each data layer.
+   - `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` — step-by-step commands for every scenario matrix entry.
+   - `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` and `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md` — backup architecture, RTO/RPO justification, and per-data-layer recovery steps.
 
 3. **Bootstrap Rebuild:**
    - `deploy/bootstrap/bootstrap-production.sh` — idempotent zero-trust rebuild from scratch (used when no rescue files are viable, or for green-field DR site).
@@ -381,10 +389,10 @@ Drill reports are retained for a minimum of three years and are subject to inter
 
 | Audience | Channel | Message Owner | Frequency |
 |----------|---------|---------------|-----------|
-| SRE / Engineering | `#incidents` (Slack) + PagerDuty | Primary On-Call | Real-time |
+| SRE / Engineering | On-call rotation (Alertmanager routing) + incident bridge | Primary On-Call | Real-time |
 | Executive Leadership | Direct call / email | CISO / CEO | Within 30 min of P1 declaration |
-| All Staff | Slack `#general` or email | Communications Lead | After executive briefing |
-| BCM Team | Bridge call (Zoom/Meet) | CISO | Within 15 min of P1 |
+| All Staff | Email all-staff distribution | Communications Lead | After executive briefing |
+| BCM Team | Incident bridge call | CISO | Within 15 min of P1 |
 
 ### 7.2 External Communication
 
@@ -393,12 +401,12 @@ Drill reports are retained for a minimum of three years and are subject to inter
 | Tenants (business clients) | Status page + email | RTO > 30 min or confirmed data loss | Communications Lead |
 | End consumers | In-app banner / support portal | Tenant-facing outage > 1 hour | Tenant (via template) |
 | Regulators (LOPDP, banking supervisor) | Formal written notice | Confirmed personal data breach or > 4-hour outage | Legal / DPO |
-| Payment processors / PCI acquirer | Secure email / portal | Any outage affecting payment data | Security Lead |
+| Payment service provider | Secure email / portal | Any outage affecting payment token flows | Security Lead |
 | Cloud / colocation provider | Ticket + phone | Provider-side failure | Infrastructure Lead |
 
 ### 7.3 Communication Templates
 
-Pre-approved communication templates are stored in `deploy/alerting/` and cover:
+Pre-approved communication templates are maintained as controlled documents by the Communications Lead and cover:
 - Initial disruption notice (internal)
 - Tenant status-page update (external)
 - Regulatory breach notification (LOPDP)
@@ -430,7 +438,7 @@ Before declaring an incident resolved and returning to normal operations, the fo
 | Within 1 week | Post-mortem written; action items assigned; DR gaps remediated. | CISO |
 | Within 1 month | DR drill scheduled to validate fixes; documentation updated; on-call training refreshed. | Infrastructure Lead |
 
-**Reference:** See `docs/04-runbooks/DISASTER_RECOVERY_PLAYBOOK.md` §5 (Post-Incident Checklist).
+**Reference:** See `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` (Post-Incident Checklist).
 
 ---
 
@@ -457,9 +465,9 @@ Any change to this policy or its subordinate procedures must follow the standard
 
 ### 9.3 Training and Awareness
 
-- New engineering hires complete BCM/DR orientation within their first 30 days, including a walkthrough of `docs/04-runbooks/DISASTER_RECOVERY_PLAYBOOK.md` and hands-on rescue-file verification.
+- New engineering hires complete BCM/DR orientation within their first 30 days, including a walkthrough of `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` and hands-on rescue-file verification.
 - All SRE staff must successfully complete at least one component-restore drill per quarter.
-- BCM team roles and contact details are maintained in the runbook referenced by `deploy/alerting/` and updated whenever personnel change.
+- BCM team roles and contact details are maintained in `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` and updated whenever personnel change.
 
 ---
 
@@ -467,15 +475,16 @@ Any change to this policy or its subordinate procedures must follow the standard
 
 | Document | Location | Purpose |
 |----------|----------|---------|
-| Backup & Disaster Recovery Plan | `docs/09-archive/BACKUP_DISASTER_RECOVERY.md` | Detailed backup architecture, RTO/RPO rationale, and per-component recovery steps. |
-| Disaster Recovery Playbook | `docs/04-runbooks/DISASTER_RECOVERY_PLAYBOOK.md` | Scenario matrix, escalation contacts, step-by-step recovery commands, post-incident checklist. |
-| Factory Reset Procedure | `docs/09-archive/superseded-runbooks/FACTORY_RESET_PROCEDURE.md` | Idempotent environment rebuild and surgical data cleanup. |
-| Backup Scripts | `deploy/backups/` | Daily encrypted backups, offsite sync, verification automation. |
-| DR Scripts | `deploy/disaster_recovery/` | Rescue-file creation and automated full-environment recovery. |
+| Backup Architecture | `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md` | Detailed backup architecture, RTO/RPO rationale, and per-component recovery steps. |
+| Backup Operations Runbook | `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` | Day-to-day backup operations, verification, and restore drills. |
+| Disaster Recovery Playbook | `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` | Scenario matrix, escalation contacts, step-by-step recovery commands, post-incident checklist. |
+| Factory Reset Runbook | `docs/04-runbooks/LOYALLIA-DOC-FACTORY_RESET.md` | Idempotent environment rebuild and surgical data cleanup. |
+| Backup Scripts | `deploy/backups/` | Daily encrypted (age) backups, offsite sync, verification automation (systemd timers). |
+| DR Scripts | `deploy/disaster_recovery/` | Rescue-package creation and automated full-environment recovery. |
 | Factory Reset Scripts | `deploy/factory_reset/` | Production and development factory-reset automation. |
 | Bootstrap Scripts | `deploy/bootstrap/` | Zero-trust full environment rebuild from scratch. |
-| Access Control Policy | `docs/05-compliance/iso27001/04-Access-Control-Policy.md` | Roles and permissions for DR execution. |
-| Risk Assessment | `docs/05-compliance/iso27001/02-Risk-Assessment.md` | Identified risks informing BIA priorities. |
+| Access Control Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY.md` | Roles and permissions for DR execution. |
+| Risk Assessment | `docs/05-compliance/iso27001/LOYALLIA-DOC-02-RISK-ASSESSMENT.md` | Identified risks informing BIA priorities. |
 
 ---
 

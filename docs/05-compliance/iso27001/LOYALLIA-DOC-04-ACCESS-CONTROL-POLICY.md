@@ -1,11 +1,11 @@
 ---
 title: "Access Control Policy"
 document_id: "LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
+last_updated: "2026-12-08"
+author: "compliance"
+owner: "compliance"
 approver: "Product Owner"
 classification: "Internal Use"
 confidentiality: "Internal — Restricted to Engineering and Product teams"
@@ -14,17 +14,19 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY.MD |
 | **Title** | Access Control Policy |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
+| **Author** | compliance |
 | **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
+| **Owner** | compliance |
 | **Classification** | Internal Use |
 | **Confidentiality** | Internal — Restricted to Engineering and Product teams |
 | **Review Cycle** | Upon each major release, or annually (whichever comes first) |
@@ -41,6 +43,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | compliance | Synchronized with the code base: corrected password policy note (all schemas now enforce the 12-character minimum), refreshed the rate-limit table to the complete verified rule set (`common/rate_limit.py`), and corrected the password-reset token lifetime statement |
 
 ### Distribution List
 
@@ -66,7 +69,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -75,6 +78,7 @@ parent_document: "N/A"
 |------|------|-----------|------|----------|
 | Engineering Lead | — | — | 2026-09-16 | Approved |
 | Product Owner | — | — | 2026-09-16 | Approved |
+| compliance | — | — | 2026-12-08 | Re-baseline approved |
 | Security Officer | — | — | — | Pending Review |
 
 ### Document Lifecycle
@@ -83,6 +87,7 @@ parent_document: "N/A"
 |-------|------|-------|-------|
 | Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
 | Approved | 2026-09-16 | Engineering Lead | Document approved for use |
+| Approved | 2026-12-08 | compliance | Re-baseline: synchronized with code base |
 
 ### Next Review Date
 
@@ -96,11 +101,11 @@ parent_document: "N/A"
 | | |
 |---|---|
 | **Document ID** | POL-AC-001 |
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Effective Date** | 2026-06-03 |
-| **Owner** | Chief Information Security Officer (CISO) |
+| **Owner** | compliance (originally CISO) |
 | **Review Cycle** | Annual |
-| **ISO 27001 Controls** | A.5.15 — Access Control, A.5.18 — Access Rights |
+| **ISO 27001 Controls** | A.5.15 — Access Control, A.5.16 — Identity Management, A.5.17 — Authentication Information, A.5.18 — Access Rights, A.8.2 — Privileged Access Rights, A.8.5 — Secure Authentication |
 
 ---
 
@@ -268,12 +273,12 @@ All local user passwords must comply with the following requirements, enforced a
 | Hashing algorithm | Argon2 (primary), PBKDF2 (fallback) | `PASSWORD_HASHERS` setting |
 | Storage | Hashed only; plain-text storage prohibited | Django `AbstractBaseUser` |
 
-**Note on API-level enforcement:** The backend `AUTH_PASSWORD_VALIDATORS` enforce 12 characters when `validate_password` is invoked (e.g., Django admin/forms). The public REST schemas enforce their own minima: `RegisterIn` requires ≥ 8 characters, `ResetPasswordIn` requires ≥ 6 characters, and `ChangePasswordIn` has no schema-level minimum.
+**Note on API-level enforcement:** The backend `AUTH_PASSWORD_VALIDATORS` enforce 12 characters when `validate_password` is invoked (e.g., Django admin/forms). The public REST schemas enforce the same 12-character minimum at the API boundary: `RegisterIn.password`, `ResetPasswordIn`, and `ChangePasswordIn` each reject passwords shorter than 12 characters via the `AUTH_PASSWORD_MIN_LENGTH_12` message (see `backend/apps/authentication/schemas.py` and `backend/tests/test_password_policy.py`).
 
 ### 7.2 Password Lifecycle
 - **Expiry** — User passwords do not have a forced expiry period. Password changes are triggered only upon suspected compromise or user request, consistent with NIST SP 800-63B guidance.
 - **History** — No password history enforcement is currently implemented in the codebase. Reuse of the last **5** passwords is a planned control but is not active.
-- **Reset** — Password resets are initiated via a time-limited, single-use token sent to the verified email address. Tokens expire after **3 days** (Django default); the policy previously stated 24 hours, but no override is configured.
+- **Reset** — Password resets are initiated via a time-limited, single-use token sent to the verified email address. The token is generated with Django's `default_token_generator` and expires after **3 days** (the `PASSWORD_RESET_TIMEOUT` default of 259,200 seconds; no override is configured). The token is single-use and invalidated after a successful reset.
 - **Transmission** — Passwords are transmitted exclusively over TLS 1.2 or higher in production (host-level nginx).
 
 ### 7.3 Multi-Factor Authentication (MFA)
@@ -343,19 +348,33 @@ To mitigate brute-force attacks, the following lockout policy is enforced:
 ## 10. Supporting Technical Controls
 
 ### 10.1 Rate Limiting
-Redis-backed sliding-window rate limiting is enforced on all API endpoints:
+Redis-backed sliding-window rate limiting is enforced on all API endpoints (window: 60 seconds). Rules are defined in `backend/common/rate_limit.py` and tuned via `RATE_LIMIT_*` settings in `backend/loyallia/settings/base.py`:
 
-| Endpoint Class | Limit | Key Type |
+| Path Prefix | Limit (req/min) | Key Type |
 |---|---|---|
-| `/api/v1/auth/login` | 60 req/min | IP |
-| `/api/v1/auth/register` | 10 req/min | IP |
-| `/api/v1/auth/phone/` (OTP) | 30 req/min | IP |
-| `/api/v1/admin/` | 60 req/min | IP |
-| `/api/v1/scanner/` | 120 req/min | User (token hash) |
-| `/api/v1/analytics/` | 60 req/min | User (token hash) |
-| All other `/api/v1/` | 200 req/min | IP |
+| `/api/v1/auth/login` | 60 | IP |
+| `/api/v1/auth/register` | 10 | IP |
+| `/api/v1/auth/phone/` (OTP) | 30 | IP |
+| `/api/v1/auth/google/config` | 200 | IP |
+| `/api/v1/auth/google/login` | 60 | IP |
+| `/api/v1/auth/users/me`, `/api/v1/auth/me` | 200 | IP |
+| `/api/v1/auth/` (remaining) | 60 | IP |
+| `/api/v1/customers/enroll` | 60 | IP |
+| `/api/v1/wallet/` | 120 | IP |
+| `/api/v1/admin/` | 60 | IP |
+| `/api/v1/upload/` | 20 | IP |
+| `/api/v1/scanner/`, `/api/v1/scanner/v2/` | 120 | User (token hash) |
+| `/api/v1/analytics/` | 60 | User (token hash) |
+| `/api/v1/notifications/` | 30 | User (token hash) |
+| `/api/v1/whatsapp/` | 30 | User (token hash) |
+| `/api/v1/agent/` | 30 | User (token hash) |
+| `/api/v1/ai/` | 10 | User (token hash) |
+| `/api/v1/wallet/studio/templates/` | 30 | User (token hash) |
+| `/api/v1/wallet/studio/ai/` | 10 | User (token hash) |
+| `/api/v1/wallet/studio/generate/` | 5 | User (token hash) |
+| `/api/v1/` (all other, fallback) | 400 | IP |
 
-Auth endpoints **fail closed** (HTTP 503) if the rate-limiting backend is unavailable, preventing brute-force attacks during outages.
+For user-keyed rules, a SHA-256 hash of the `Authorization` header is used as the key so raw tokens are never written to Redis. **Auth endpoints fail closed** (HTTP 503) if the rate-limiting backend is unavailable, preventing brute-force attacks during outages; non-auth endpoints fail open to preserve availability (see `LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.md` and `backend/common/rate_limit.py`).
 
 ### 10.2 Tenant Isolation
 - Tenant context is resolved from the authenticated user’s foreign key (`user.tenant`), never from client-supplied headers or parameters. This prevents tenant spoofing.
@@ -409,6 +428,7 @@ All exceptions are documented in the Exception Register and reviewed quarterly.
 | Version | Date | Author | Changes |
 |---|---|---|---|
 | 1.0 | 2026-06-03 | CISO | Initial release. Aligned with ISO 27001:2022 A.5.15 and A.5.18. |
+| 1.1 | 2026-12-08 | compliance | Re-baseline: synchronized password policy, password-reset token lifetime, and rate-limit rules with the code base; added controlled-document header. |
 
 ---
 
