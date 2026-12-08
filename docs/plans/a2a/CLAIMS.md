@@ -47,3 +47,7 @@
 - Claiming: whole repo (backend/, frontend/, scripts/, deploy/, docs/) for dead code/docs removal.
 - Evidence-based deletions only; tests must stay green. Vendored services/agent-zero/ and docs/plans/a2a/ untouched.
 - 2026-12-08 | agent: opencode-ses_a8a8fb2f | status: DONE | note: commit 1f9832b1 — dead SRS docs folded into FEATURE-REQUESTS, 2 dead modules + 11 unreachable Celery tasks + ~30 dead symbols + 20 dead settings + 7 dead fixtures removed, frontend 53 dead exports + 4 dead declarations + 6 dead deps purged; 1262 backend + 1176 frontend tests green, docs verifier ALL CLEAN.
+
+## task-secrets-purge (ACTIVE, 2026-12-08)
+- Claiming: whole repo (backend/, frontend/, scripts/, deploy/, docs/, root configs) for credential/secret removal from tracked files.
+- Rule: "no password on files" — every literal credential goes; behavior preserved via env/Vault. Never touch .env, .bootstrap_secrets*, .age_keys/, certs/, services/agent-zero/, migrations, docs/plans/a2a/.
