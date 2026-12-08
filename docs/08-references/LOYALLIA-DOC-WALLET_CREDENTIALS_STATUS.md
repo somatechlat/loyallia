@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -66,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,8 +95,10 @@ parent_document: "N/A"
 
 # Loyallia Wallet Credentials — Current Status
 
-> **Document Date:** 2026-06-11
-> **Policy:** Do not store credential values in Git. Verify locally against Vault or ignored certificate files.
+> **Review date:** 2026-12-08
+> **Policy:** Do not store credential values in Git. Credential material lives only in the
+> external, untracked `certs/` folder (gitignored) and in HashiCorp Vault. **NEVER commit
+> cert material.** Verify states locally against Vault or ignored certificate files.
 
 ---
 
@@ -110,7 +114,7 @@ parent_document: "N/A"
 
 **Service Account Details:** verify required fields locally without printing values: `private_key`, `client_email`, `token_uri`.
 
-**Diagnostics:** All green — `enabled=true`, `issuer_id_present=true`, `service_account_present=true`, `service_account_valid_json=true`, `service_account_has_required_fields=true`
+**Diagnostics (verify locally):** `enabled=true`, `issuer_id_present=true`, `service_account_present=true`, `service_account_valid_json=true`, `service_account_has_required_fields=true`
 
 ---
 
@@ -131,12 +135,12 @@ parent_document: "N/A"
 
 **Keypair Verification:**
 ```bash
-openssl x509 -in passNew.cer -inform DER -pubkey -noout | openssl rsa -pubin -modulus -noout
-openssl rsa -in apple_pass_new.key -pubout | openssl rsa -pubin -modulus -noout
+openssl x509 -in pass.cer -inform DER -pubkey -noout | openssl rsa -pubin -modulus -noout
+openssl rsa -in apple_pass.key -pubout | openssl rsa -pubin -modulus -noout
 # Result: MATCH — certificate and private key are cryptographically paired
 ```
 
-**Diagnostics:** All green — `enabled=true`, `pass_type_id_present=true`, `team_id_present=true`, `cert_pem_present=true`, `cert_key_pem_present=true`, `wwdr_cert_pem_present=true`, `certs_cryptographically_valid=true`
+**Diagnostics (verify locally):** `enabled=true`, `pass_type_id_present=true`, `team_id_present=true`, `cert_pem_present=true`, `cert_key_pem_present=true`, `wwdr_cert_pem_present=true`, `certs_cryptographically_valid=true`
 
 ---
 
@@ -156,27 +160,24 @@ openssl rsa -in apple_pass_new.key -pubout | openssl rsa -pubin -modulus -noout
 
 ---
 
-## ✅ ENV VALIDATION FIX
+## ENVIRONMENT VALIDATION BEHAVIOR
 
-**File Modified:** `backend/common/env_validation.py`
+**File:** `backend/common/env_validation.py`
 
-**Problem:** Mail provider credentials were unconditionally required in `PRODUCTION_REQUIRED_VAULT_KEYS`, causing the API to crash when email was not configured.
+Mail provider credentials are NOT unconditionally required in `PRODUCTION_REQUIRED_VAULT_KEYS`:
 
-**Fix:**
-- Removed Mailjet and Apple Wallet credentials from unconditional required list
-- Added `EMAIL_REQUIRED_VAULT_KEYS` list
-- Mailjet credentials are now only validated if `mailjet_api_key` is non-empty (meaning email is actively configured)
-- Apple Wallet fields are only validated if `apple_wallet_enabled` is truthy
+- `EMAIL_REQUIRED_VAULT_KEYS` is appended only when `mailjet_api_key` is non-empty (email actively configured)
+- Apple Wallet fields are validated only when `apple_wallet_enabled` is truthy
 
-This allows the system to boot with only the integrations that are actually configured.
+The API therefore boots with only the integrations that are actually configured.
 
 ---
 
-## ✅ UI SETTINGS PAGE
+## SUPERADMIN UI
 
-**File Modified:** `frontend/src/app/(dashboard)/superadmin/settings/page.tsx`
+**File:** `frontend/src/app/(dashboard)/superadmin/settings/page.tsx`
 
-All integration cards now support inline Vault editing:
+All integration cards support inline Vault editing:
 - Google Wallet: Enabled, Issuer ID, Service Account JSON, OAuth Client ID, OAuth Client Secret
 - Apple Wallet: Enabled, Pass Type ID, Team ID, Certificate PEM, Private Key PEM, WWDR PEM
 - Payment Gateway: Enabled, Provider, Login, Transaction Key, Webhook Secret
@@ -185,21 +186,23 @@ All integration cards now support inline Vault editing:
 
 ---
 
-## FILES IN `certs/` — CURRENT STATE
+## FILES IN `certs/` — EXTERNAL, UNTRACKED
 
-| File | Status | Notes |
-|------|--------|-------|
-| `vault.crt` | Local dev TLS certificate | Vault HTTPS dev certificate |
-| `vault.key` | Local dev TLS private key | Vault HTTPS dev key |
-| `README.md` | — | Documentation |
+`certs/` is an external, gitignored folder used to stage credential material before it
+is seeded into Vault (see `LOYALLIA-DOC-WALLET_CREDENTIALS_SETUP.md`):
 
-Wallet and OAuth credential files are **not stored in `certs/`** — they live in
-HashiCorp Vault. The following patterns are gitignored to prevent accidental
-commits:
-- `certs/*.pem`
-- `certs/*.key`
-- `certs/*.p12`
-- `certs/*.json`
+| File | Purpose |
+|------|---------|
+| `integration_credentials.json` | Manifest of staged credential files |
+| `vault.crt` | Local dev TLS certificate (Vault HTTPS) |
+| `vault.key` | Local dev TLS private key (Vault HTTPS) |
+| `README.md` | Documentation |
+
+Apple PEM/`.p12` files and the Google service account JSON are staged here only
+temporarily and seeded into Vault via `scripts/generate_bootstrap_env.py` +
+non-destructive `vault-init`. They live in Vault thereafter. Gitignored patterns:
+`certs/*.pem`, `certs/*.key`, `certs/*.p12`, `certs/*.json`, `certs/*.csr`,
+`certs/*.cer`, `certs/*.p8`, and `certs/` overall. **NEVER commit cert material.**
 
 ---
 

@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -41,6 +43,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | Documentation audit | Pruned superseded references (Google setup step-by-step removed — covered by `WALLET_CREDENTIALS_SETUP.md` and `docs/03-guides/LOYALLIA-DOC-AUTHENTICATION.md`); added `client-requests/` and the production snapshot notice. |
 
 ### Distribution List
 
@@ -66,7 +69,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,11 +96,11 @@ parent_document: "N/A"
 
 # References
 
-Quick-reference documents: port maps, credential setup guides, integration status, and step-by-step procedures.
+Quick-reference documents: port maps, credential setup guides, integration status, and the living client request record.
 
 ## Documents
 
-- [`PORT_AUTHORITY.md`](LOYALLIA-DOC-PORT_AUTHORITY.md) — Development and production port map.
-- [`WALLET_CREDENTIALS_SETUP.md`](LOYALLIA-DOC-WALLET_CREDENTIALS_SETUP.md) — Apple Wallet and Google Wallet credential setup.
+- [`PORT_AUTHORITY.md`](LOYALLIA-DOC-PORT_AUTHORITY.md) — Development and production port map (verified against `docker-compose.yml`).
+- [`WALLET_CREDENTIALS_SETUP.md`](LOYALLIA-DOC-WALLET_CREDENTIALS_SETUP.md) — Apple Wallet and Google Wallet credential setup (Vault-based, `certs/` staging).
 - [`WALLET_CREDENTIALS_STATUS.md`](LOYALLIA-DOC-WALLET_CREDENTIALS_STATUS.md) — Current credential and integration status.
-- [`GOOGLE_SETUP_STEP_BY_STEP.md`](LOYALLIA-DOC-GOOGLE_SETUP_STEP_BY_STEP.md) — Google OAuth and Google Wallet setup guide.
+- [`client-requests/`](client-requests/) — Living client record: `LOYALLIA-DOC-CLIENT-REQUESTS-001.md`, `LOYALLIA-DOC-GAP-ANALYSIS-001.md`, and client-supplied source documents. Never delete.

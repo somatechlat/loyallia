@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -57,7 +59,7 @@ parent_document: "N/A"
 |-------------|-------|-------------|
 | LOYALLIA-DOC-AGENT-V3-ARCH-001 | Agent V3 Architecture | Reference (subject of maintenance for the agent layer) |
 | LOYALLIA-DOC-AGENT-V3-TEST-001 | Agent Test & Verification Plan | Reference (verification gates detail) |
-| LOYALLIA-DOC-AGENT_ARCHITECTURE.MD | AI Agent Architecture, Plan Binding & Isolation Model | Reference (defect register exemplar D-01…D-16) |
+| LOYALLIA-DOC-AGENT-V3-ARCH-001 | Agent V3 Architecture (plan binding & isolation model; merged V1/V2 as-built) | Reference (defect register exemplar D-01…D-16, §12) |
 | LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
 | LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
 | LOYALLIA-DOC-DEPLOYMENT_GUIDE | Loyallia Production Deployment Guide | Reference (deploy stage) |
@@ -70,7 +72,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -179,7 +181,7 @@ Production E2E testing (where required by the change) follows `LOYALLIA-DOC-PROD
 | Vendored `services/agent-zero/` | Upstream SHA pin + local patch series | Pinned SHA is the version; see §6 |
 | API contract (`ai_proxy` ↔ Agent Zero) | Contract version = pinned SHA | Re-verification mandatory after every vendor-sync |
 
-Deprecation: superseded documents move to `docs/09-archive/` with a deprecation notice (never deleted). Deprecated API behaviour is documented for at least one MINOR release before removal.
+Deprecation: superseded documents are hard-deleted; git history is the audit trail (never deleted). Deprecated API behaviour is documented for at least one MINOR release before removal.
 
 ## 6. Vendor-Sync Procedure (Agent Zero Fork)
 
@@ -211,7 +213,7 @@ Policy: vendor-syncs are **adaptive** maintenance; skipping V4 is a process nonc
 
 ## 7. Defect Management (D-xx Register)
 
-Defects are recorded with **D-xx** identifiers in the defect register of the governing architecture document (exemplar: `LOYALLIA-DOC-AGENT_ARCHITECTURE.md` §8, D-01…D-16). New registers open with **D-01** in the document that owns the subsystem; cross-document references use the qualified form `DOC-ID D-xx`.
+Defects are recorded with **D-xx** identifiers in the defect register of the governing architecture document (exemplar: `LOYALLIA-DOC-AGENT-V3-ARCH-001.md` §12, D-01…D-16). New registers open with **D-01** in the document that owns the subsystem; cross-document references use the qualified form `DOC-ID D-xx`.
 
 ### 7.1 Register row schema
 
@@ -237,7 +239,7 @@ Defects are recorded with **D-xx** identifiers in the defect register of the gov
 1. **Detect & register** — assign next D-xx with evidence; never claim a cause without evidence.
 2. **Triage** — Engineering Lead assigns severity and type (usually corrective); Security Officer consulted on isolation/secrets defects.
 3. **Fix** — fix + regression test in the same change (test level per LOYALLIA-DOC-AGENT-V3-TEST-001).
-4. **Verify** — gates (§9) green; defect evidence replaced with verification evidence (as in `LOYALLIA-DOC-AGENT_ARCHITECTURE.md` §11).
+4. **Verify** — gates (§9) green; defect evidence replaced with verification evidence (as in `LOYALLIA-DOC-AGENT-V3-ARCH-001.md` §14).
 5. **Close** — status **Fixed** with verification reference. **Partial** and **Open** entries MUST state the blocking decision explicitly (e.g. D-13 deferred to Security Officer; D-14 pending Product Owner).
 
 Status honesty rule (AGENTS.md absolute rules): no defect may be marked **Fixed** without passing verification evidence.
@@ -293,7 +295,7 @@ Gate waiver: only the Engineering Lead + Product Owner may jointly waive a gate,
 |----|-----------|
 | LOYALLIA-DOC-AGENT-V3-ARCH-001 | Architecture maintained under this plan (agent layer) |
 | LOYALLIA-DOC-AGENT-V3-TEST-001 | Verification gates detail (T1–T5, k6 profiles) |
-| LOYALLIA-DOC-AGENT_ARCHITECTURE.MD | Defect register exemplar (D-01…D-16) and live gate evidence |
+| LOYALLIA-DOC-AGENT-V3-ARCH-001 | Defect register exemplar (D-01…D-16, §12) and live gate evidence (§14) |
 | LOYALLIA-DOC-DEPLOYMENT_GUIDE | Deploy stage procedure |
 | LOYALLIA-DOC-PRODUCTION_E2E_TESTING.md / LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md | Production E2E discipline (G8) |
 | LOYALLIA-DOC-ESCALATION.md | Incident → corrective maintenance path |

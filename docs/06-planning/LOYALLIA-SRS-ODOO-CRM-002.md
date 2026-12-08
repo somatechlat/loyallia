@@ -15,6 +15,8 @@ parent_document: "LOYALLIA-SRS-ODOO-CRM-001 v1.0"
 engine: "Loyallia"
 ---
 
+Owner: product · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 # SRS ADDENDUM — ODOO CRM INTEGRATION
 ## Functional Recommendations Based on Loyallia Platform Capabilities
 
@@ -91,7 +93,7 @@ engine: "Loyallia"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ---
@@ -716,7 +718,7 @@ The following modules do NOT require direct Odoo integration:
 | Approved | | | All signatures obtained |
 | Active | | | Implementation started |
 | Deprecated | | | Superseded by newer version |
-| Archived | | | Moved to `docs/09-archive/` |
+| Archived | | | Hard-deleted; git history is the audit trail |
 
 ### Next Review Date
 

@@ -11,8 +11,9 @@ classification: "Internal Use"
 confidentiality: "Loyallia engineering team only"
 review_cycle: "On completion of each phase"
 standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "LOYALLIA-SRS-MASTER-001"
 ---
+
+Owner: product · Version: 1.0 · Review: 2026-12-08 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -28,7 +29,7 @@ parent_document: "LOYALLIA-SRS-MASTER-001"
 | **Classification** | Internal Use |
 | **Status** | draft |
 | **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011|
-| **Parent Document** | LOYALLIA-SRS-MASTER-001 |
+| **Parent Document** | None — Master SRS removed in the 2026-12-08 documentation audit |
 | **Supersedes** | N/A |
 | **Language** | English |
 | **Format** | .md |
@@ -52,9 +53,7 @@ parent_document: "LOYALLIA-SRS-MASTER-001"
 
 | Document ID | Title | Relationship |
 |---|---|---|
-| LOYALLIA-SRS-MASTER-001 | Master SRS | Parent |
-| LOYALLIA-PLAN-HARDENING-001 | System Hardening Plan | Related |
-| LOYALLIA-PLAN-DESIGNER-FIX-002 | Wallet Designer Fix Plan | Related |
+| LOYALLIA-SRS-MASTER-001 (removed 2026-12-08) | Master SRS | Former parent — see git history |
 
 ### Change Control Process
 
@@ -63,7 +62,7 @@ parent_document: "LOYALLIA-SRS-MASTER-001"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -219,7 +218,7 @@ Boomerangme (boomerangme.com) is a direct competitor offering a digital loyalty 
 | # | Feature | Boomerangme Reference | Loyallia Status | Effort |
 |---|---|---|---|---|
 | G1 | Prepaid punch cards | `/solutions/prepaid-digital-punch-cards` | Missing card type | Medium — new CardType |
-| G2 | RFM analysis | `/customer-engagement/rfm-analysis` | Missing entirely | Large — new module |
+| G2 | RFM analysis | `/customer-engagement/rfm-analysis` | Partially implemented — RFM scoring exists (`backend/apps/analytics/rfm.py`); segments, dashboard, and automation triggers pending | Large — remaining module work |
 | G3 | Feedback collection (Google Reviews) | `/customer-engagement/feedback-collection` | Missing entirely | Medium — new API + UI |
 | G4 | POS integrations (Clover, Square, Toast) | `/integrations` | Missing entirely | Large — new integration layer |
 
@@ -260,6 +259,8 @@ Boomerangme (boomerangme.com) is a direct competitor offering a digital loyalty 
 ---
 
 ## 5. IMPLEMENTATION ROADMAP
+
+> **Progress (verified 2026-12-08):** Phase 1 — icon preview (SVG via `frontend/src/components/wallet/IconRenderer.tsx`), preview i18n strings, and transaction atomicity are implemented; the public ROI calculator page is still pending. Phase 2 — RFM scoring exists (`backend/apps/analytics/rfm.py`); RFM segments, dashboard, and automation triggers are pending. Phases 3–4 are unstarted.
 
 ### Phase 1: Quick Wins (1-2 weeks)
 

@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -42,6 +44,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): documented `seed_subscription_plans --check` catalog audit and `--archive-orphans` (archive only, never deletes). |
+| 1.2 | 2026-12-08 | Documentation audit | Verified port map against `docker-compose.yml`; added AI Agent service (34200 → 80). Vault remains 8200 internal (host 33908). |
 
 ### Distribution List
 
@@ -67,7 +70,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -114,6 +117,7 @@ Primary Loyallia services use the **33900** port range to avoid collisions with 
 | 33911 | PostgreSQL Replica| 5432          | 512 MB       | Hot standby read replica           |
 | 33912 | Loki              | 3100          | 256 MB       | Log aggregation                    |
 | 33914 | WhatsApp Bridge   | 3001          | 256 MB       | Multi-tenant WhatsApp messaging    |
+| 34200 | AI Agent          | 80            | —            | Agent V3 AI agent service          |
 | 9093  | Alertmanager      | 9093          | 128 MB       | Alert routing                      |
 | 26379 | Redis Sentinel    | 26379         | 128 MB       | Redis HA failover                  |
 | 80/443| Nginx (host-level)| 80/443        | —            | Reverse proxy (host systemd, not Docker) |

@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -41,6 +43,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | Documentation audit | Replaced the nonexistent `scripts/inject_wallet_credentials.py` with the real seeding pipeline (`certs/` → `scripts/generate_bootstrap_env.py` → non-destructive `vault-init`); documented the never-commit-cert-material rule. |
 
 ### Distribution List
 
@@ -66,7 +69,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -97,7 +100,7 @@ parent_document: "N/A"
 
 This document explains how to obtain and configure real API credentials for **Google Wallet** and **Apple Wallet** in Loyallia.
 
-> **Security Notice:** All wallet credentials are stored in HashiCorp Vault. The exact path depends on the environment: development uses `secret/data/loyallia/development` (default in `backend/common/vault.py` and `docker-compose.yml`), production uses `secret/data/loyallia/production`. Never commit real certificates or service account keys to Git.
+> **Security Notice:** All wallet credentials are stored in HashiCorp Vault. The exact path depends on the environment: development uses `secret/data/loyallia/development` (default in `backend/common/vault.py` and `docker-compose.yml`), production uses `secret/data/loyallia/production`. Certificate material is seeded from an **external, untracked `certs/` folder** (gitignored — see `certs/integration_credentials.json` + `scripts/generate_bootstrap_env.py`) and is never stored in Git. **NEVER commit cert material** (PEM files, private keys, `.p12`, service account JSON) — keep it only in `certs/` and in Vault.
 
 ---
 
@@ -155,7 +158,7 @@ This document explains how to obtain and configure real API credentials for **Go
 #### Option A: Via SuperAdmin UI (Recommended)
 
 1. Log in to Loyallia as SuperAdmin: `http://localhost:33906/login`
-2. Navigate to **Configuración Global** → **Integraciones** (`/superadmin/settings`)
+2. Navigate to **Global Settings → Integrations** (`/superadmin/settings`)
 3. Find the **Google Wallet** card
 4. Click **"Configurar credenciales en Vault"**
 5. Fill in:
@@ -194,31 +197,28 @@ curl -X POST \
   }"
 ```
 
-#### Option C: Via API Script
+#### Option C: Via the Bootstrap Seeding Pipeline
 
-Use the provided helper script (`scripts/inject_wallet_credentials.py`).
-Set `VAULT_SECRET_PATH` to match your environment (`secret/data/loyallia/development`
-for local dev, `secret/data/loyallia/production` for production). The script
-defaults to `http://localhost:33908`; local Vault uses HTTPS with a self-signed
-certificate, so run it from a context where the Vault CA is trusted or adjust
-`VAULT_ADDR` accordingly.
+The repository ships no ad-hoc injection script. Credential material is seeded through
+the tracked bootstrap pipeline instead:
+
+1. Place the downloaded service account JSON in the external, untracked `certs/` folder.
+2. Reference it from `certs/integration_credentials.json` (`google_wallet.service_account_json_file`).
+3. Regenerate the bootstrap secrets file:
 
 ```bash
-# Copy your service account JSON to the project root
-cp /path/to/loyallia-wallet-*.json ./google-service-account.json
-
-# Local development example (dev Vault uses HTTPS with a self-signed cert)
-export VAULT_ADDR=https://localhost:33908
-export VAULT_SKIP_VERIFY=true
-export VAULT_SECRET_PATH=secret/data/loyallia/development
-python3 scripts/inject_wallet_credentials.py \
-  --google-issuer-id "YOUR_ISSUER_ID" \
-  --google-sa-json ./google-service-account.json
+python3 scripts/generate_bootstrap_env.py   # writes .bootstrap_secrets.env (untracked)
 ```
+
+4. Recreate (or run) the `vault-init` container. It seeds Vault **non-destructively**:
+   keys already present in the secret document are never overwritten — operator values win.
+
+`VAULT_SECRET_PATH` follows the environment: `secret/data/loyallia/development` for
+local dev, `secret/data/loyallia/production` for production.
 
 ### Step 5: Verify Integration
 
-1. Go to SuperAdmin → Configuración → Integraciones
+1. Go to SuperAdmin → Global Settings → Integrations
 2. The Google Wallet card should show:
    - Status: **Verde** (Conectado)
    - Diagnostics: `issuer_id_present: true`, `service_account_present: true`, `service_account_has_required_fields: true`
@@ -291,7 +291,7 @@ openssl x509 -in pass.cer -inform DER -out apple_cert.pem -outform PEM
 #### Option A: Via SuperAdmin UI (Recommended)
 
 1. Log in to Loyallia as SuperAdmin at `http://localhost:33906/login`
-2. Navigate to **Configuración Global** → **Integraciones** (`/superadmin/settings`)
+2. Navigate to **Global Settings → Integrations** (`/superadmin/settings`)
 3. Find the **Apple Wallet** card
 4. Click **"Configurar credenciales en Vault"**
 5. Fill in each field:
@@ -337,24 +337,17 @@ curl -X POST \
   }"
 ```
 
-#### Option C: Via Helper Script
+#### Option C: Via the Bootstrap Seeding Pipeline
 
-```bash
-# Local development example (dev Vault uses HTTPS with a self-signed cert)
-export VAULT_ADDR=https://localhost:33908
-export VAULT_SKIP_VERIFY=true
-export VAULT_SECRET_PATH=secret/data/loyallia/development
-python3 scripts/inject_wallet_credentials.py \
-  --apple-pass-id "<vault:apple_pass_type_identifier>" \
-  --apple-team-id "<vault:apple_team_identifier>" \
-  --apple-cert ./apple_cert.pem \
-  --apple-key ./apple_cert_key.pem \
-  --apple-wwdr ./apple_wwdr.pem
-```
+Same pipeline as Google (see above): keep `apple_cert.pem`, `apple_cert_key.pem` and
+`apple_wwdr.pem` in the external, untracked `certs/` folder, reference them from
+`certs/integration_credentials.json` (`cert_pem_file`, `key_pem_file`, `wwdr_pem_file`),
+then run `python3 scripts/generate_bootstrap_env.py` and let `vault-init` seed Vault
+non-destructively. **NEVER commit cert material.**
 
 ### Step 8: Verify Integration
 
-1. Go to SuperAdmin → Configuración → Integraciones
+1. Go to SuperAdmin → Global Settings → Integrations
 2. The Apple Wallet card should show:
    - Status: **Verde** (Conectado)
    - Diagnostics: `certs_cryptographically_valid: true`
@@ -372,49 +365,22 @@ Add them alongside the other Apple Wallet fields when injecting credentials into
 
 ---
 
-## Helper Script
+## Bootstrap Seeding Pipeline (`certs/` → Vault)
 
-A convenience script is provided at `scripts/inject_wallet_credentials.py` to automate credential injection.
+Bulk provisioning uses the tracked bootstrap pipeline (no ad-hoc injection scripts exist):
 
-### Usage
+1. Put all credential material in the **external, untracked `certs/` folder** (gitignored):
+   Apple PEM files, Apple private key, Google service account JSON. **NEVER commit cert material.**
+2. Describe the files in `certs/integration_credentials.json`.
+3. Regenerate the bootstrap secrets file: `python3 scripts/generate_bootstrap_env.py`
+   (writes untracked `.bootstrap_secrets.env`, base64-encoding PEM/JSON values).
+4. Run `vault-init`; its `seed_secrets` step writes the keys to Vault **non-destructively**
+   (existing operator values always win over bootstrap defaults).
 
-Set `VAULT_SECRET_PATH` to match the target environment (`secret/data/loyallia/development`
-in local dev, `secret/data/loyallia/production` in production). Dev Vault uses HTTPS
-with a self-signed certificate, so also set `VAULT_ADDR` and `VAULT_SKIP_VERIFY`.
-
-```bash
-# Google Wallet only
-export VAULT_ADDR=https://localhost:33908
-export VAULT_SKIP_VERIFY=true
-export VAULT_SECRET_PATH=secret/data/loyallia/development
-python3 scripts/inject_wallet_credentials.py \
-  --google-issuer-id "<vault:google_wallet_issuer_id>" \
-  --google-sa-json ./google-service-account.json
-
-# Apple Wallet only
-export VAULT_ADDR=https://localhost:33908
-export VAULT_SKIP_VERIFY=true
-export VAULT_SECRET_PATH=secret/data/loyallia/development
-python3 scripts/inject_wallet_credentials.py \
-  --apple-pass-id "<vault:apple_pass_type_identifier>" \
-  --apple-team-id "<vault:apple_team_identifier>" \
-  --apple-cert ./apple_cert.pem \
-  --apple-key ./apple_cert_key.pem \
-  --apple-wwdr ./apple_wwdr.pem
-
-# Both
-export VAULT_ADDR=https://localhost:33908
-export VAULT_SKIP_VERIFY=true
-export VAULT_SECRET_PATH=secret/data/loyallia/development
-python3 scripts/inject_wallet_credentials.py \
-  --google-issuer-id "<vault:google_wallet_issuer_id>" \
-  --google-sa-json ./google-service-account.json \
-  --apple-pass-id "<vault:apple_pass_type_identifier>" \
-  --apple-team-id "<vault:apple_team_identifier>" \
-  --apple-cert ./apple_cert.pem \
-  --apple-key ./apple_cert_key.pem \
-  --apple-wwdr ./apple_wwdr.pem
-```
+For Google OAuth in production there is a dedicated operator script,
+`scripts/update_vault_google_oauth.sh`, which writes `google_oauth_client_id` /
+`google_oauth_client_secret` into Vault at runtime — values are provided by the
+operator and never stored in files.
 
 ---
 

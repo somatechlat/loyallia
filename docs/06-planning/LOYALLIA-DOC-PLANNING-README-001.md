@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
+Owner: product · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -66,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,16 +95,17 @@ parent_document: "N/A"
 
 # Planning Documents
 
-This folder contains specifications, roadmaps, implementation plans, and design documents for current and upcoming work.
+This folder holds planning documents for work that is genuinely still pending, plus
+standing process plans. Plans for completed or cancelled work were removed during the
+2026-12-08 documentation audit — git history is the audit trail.
+
+## Documents
+
+- [`LOYALLIA-SRS-BOOMERANG-001.md`](LOYALLIA-SRS-BOOMERANG-001.md) — Loyallia vs Boomerangme feature-parity SRS and roadmap (phases 3–4 and gap items G1, G3–G9 still pending).
+- [`LOYALLIA-SRS-ODOO-CRM-001.md`](LOYALLIA-SRS-ODOO-CRM-001.md) — Odoo CRM integration SRS (parent; module not yet implemented — only the SuperAdmin config card and Vault keys exist).
+- [`LOYALLIA-SRS-ODOO-CRM-002.md`](LOYALLIA-SRS-ODOO-CRM-002.md) — Addendum: module-by-module integration recommendations.
+- [`LOYALLIA-SRS-ODOO-CRM-003.md`](LOYALLIA-SRS-ODOO-CRM-003.md) — Requirements verified against the production codebase (hook points).
 
 ## Sub-folders
 
-- [`implementation/`](implementation/) — Platform-wide implementation plans (superadmin, billing, audit, etc.).
-- [`wallet-studio/`](wallet-studio/) — Wallet Pass Studio SRS and implementation guides.
-- [`campaigns-redesign/`](campaigns-redesign/) — Campaigns wizard redesign analysis, mocks, and decisions.
-
-## Key documents
-
-- [`SRS_Loyallia_COMPLETE.md`](../09-archive/superseded-planning/LOYALLIA-DOC-SRS_LOYALLIA_COMPLETE.md) — Full ISO/IEC 29148 software requirements specification.
-- [`TODO_CURRENT_PRODUCTION_READINESS.md`](../09-archive/superseded-planning/LOYALLIA-DOC-TODO_CURRENT_PRODUCTION_READINESS.md) — Active production-readiness task list.
-- [`WALLET_PUSH_NOTIFICATIONS_PLAN.md`](LOYALLIA-DOC-WALLET_PUSH_NOTIFICATIONS_PLAN.md) — Wallet push notification investigation and fix plan.
+- [`quality/`](quality/) — Standing QA and maintenance plans (`LOYALLIA-DOC-AGENT-V3-TEST-001.md`, `LOYALLIA-DOC-MAINT-PLAN-001.md`).

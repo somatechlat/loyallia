@@ -14,6 +14,8 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "LOYALLIA-DOC-AGENT-V3-ARCH-001"
 ---
 
+Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
 ## DOCUMENT CONTROL
 
 | Field | Details |
@@ -31,7 +33,7 @@ parent_document: "LOYALLIA-DOC-AGENT-V3-ARCH-001"
 | **Status** | draft |
 | **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
 | **Parent Document** | LOYALLIA-DOC-AGENT-V3-ARCH-001 |
-| **Supersedes** | N/A (extends the test sections of LOYALLIA-DOC-AGENT_ARCHITECTURE for the Agent V3 program) |
+| **Supersedes** | N/A (extends the test sections of LOYALLIA-DOC-AGENT-V3-ARCH-001, which absorbed the former LOYALLIA-DOC-AGENT_ARCHITECTURE, for the Agent V3 program) |
 | **Language** | English |
 | **Format** | Markdown (.md) |
 | **Location** | `docs/06-planning/quality/LOYALLIA-DOC-AGENT-V3-TEST-001.md` |
@@ -57,10 +59,9 @@ parent_document: "LOYALLIA-DOC-AGENT-V3-ARCH-001"
 |-------------|-------|-------------|
 | LOYALLIA-DOC-AGENT-V3-ARCH-001 | Agent V3 Architecture | Parent (system under test) |
 | LOYALLIA-DOC-MAINT-PLAN-001 | Software Maintenance Plan | Reference (verification gates G1–G10, defect workflow) |
-| LOYALLIA-DOC-AGENT_ARCHITECTURE.MD | AI Agent Architecture, Plan Binding & Isolation Model | Reference (as-built behaviour, acceptance criteria §10, defect register) |
+| LOYALLIA-DOC-AGENT-V3-ARCH-001 | Agent V3 Architecture (incl. merged plan binding & isolation model, defect register) | Reference (as-built behaviour, acceptance criteria §15, defect register §12) |
 | LOYALLIA-DOC-PRODUCTION_E2E_TESTING.md | Production E2E Testing Guide | Reference (production E2E discipline) |
 | LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md | E2E Testing Runbook | Reference (step-by-step execution) |
-| LOYALLIA-DOC-TESTING-QA-STRATEGY.md | Testing & QA Strategy | Reference (platform-wide strategy) |
 | LOYALLIA-RULES-001 / LOYALLIA-AGENTS-001 | Rules / Agent Instructions | Reference (test execution constraints) |
 
 ### Change Control Process
@@ -70,7 +71,7 @@ parent_document: "LOYALLIA-DOC-AGENT-V3-ARCH-001"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -121,7 +122,7 @@ This plan defines how the Agent V3 system (LOYALLIA-DOC-AGENT-V3-ARCH-001) is ve
 
 **System under test (SUT):** the agent layer — `backend/apps/tenants/services/ai_proxy.py`, `/api/v1/tenants/me/ai-chat/`, `AIChatSession`/`AIQueryLog`, `backend/apps/ai/` design endpoints, `backend/apps/agent_api/` data plane, and `services/agent-zero/` behind the contract of LOYALLIA-DOC-AGENT-V3-ARCH-001 §4.
 
-Out of scope: general platform regression (covered by the existing 55-file E2E suite and `LOYALLIA-DOC-TESTING-QA-STRATEGY.md`), and visual design quality of Wallet Studio prompts.
+Out of scope: general platform regression (covered by the Playwright E2E suite in `frontend/tests/e2e/` and `docs/03-guides/LOYALLIA-DOC-PRODUCTION_E2E_TESTING.md`), and visual design quality of Wallet Studio prompts.
 
 **Evidence rule (AGENTS.md):** no test level may be reported as passing without actual passing command output. Mocks are permitted only inside unit tests; integration and E2E MUST exercise real code paths.
 
@@ -249,9 +250,8 @@ Blocking rule: a failed exit gate stops the release train; waivers follow MAINT 
 |----|-----------|
 | LOYALLIA-DOC-AGENT-V3-ARCH-001 | SUT requirements (R-API-*, R-LC-*, R-BD-*, R-TI-*), capacity targets |
 | LOYALLIA-DOC-MAINT-PLAN-001 | Verification gates G1–G10; defect workflow D-xx |
-| LOYALLIA-DOC-AGENT_ARCHITECTURE.MD | As-built behaviour, live evidence 2026-10-15, defect register |
+| LOYALLIA-DOC-AGENT-V3-ARCH-001 | As-built behaviour, live evidence (§14), defect register §12 (D-01…D-16) |
 | LOYALLIA-DOC-PRODUCTION_E2E_TESTING.md / LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md | Production E2E execution discipline |
-| LOYALLIA-DOC-TESTING-QA-STRATEGY.md | Platform-wide testing strategy |
 | LOYALLIA-AGENTS-001 / LOYALLIA-RULES-001 | Test execution commands and constraints |
 
 **Code**
