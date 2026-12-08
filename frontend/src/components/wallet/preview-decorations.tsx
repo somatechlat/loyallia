@@ -39,7 +39,7 @@ export const SHAPE_PATHS: Record<string, string> = {
   flower: STAMP_SHAPE_PATHS.flower,
 };
 
-export { getShapeClass };
+;
 
 /* ── Stamp grid ───────────────────────────────────────────────────── */
 

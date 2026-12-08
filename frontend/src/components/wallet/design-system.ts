@@ -7,7 +7,7 @@
  *
  * Standards enforced by `__tests__/design-system.rules.test.ts`:
  * - Minimum 11px type anywhere on a card
- * - Minimum 72% effective contrast on text (MIN_TEXT_OPACITY)
+ * - Minimum 72% effective contrast on text
  * - One gradient + one accent per card type
  */
 
@@ -163,9 +163,6 @@ export const CARD_TYPE_SCALE = {
 
 /** Floor for any text on a card. Enforced by tests. */
 export const MIN_CARD_FONT_PX = 11;
-
-/** Floor for text opacity. Anything dimmer fails contrast on a gradient. */
-export const MIN_TEXT_OPACITY = 72;
 
 /** Layout rhythm — 4px base. */
 export const CARD_SPACE = {

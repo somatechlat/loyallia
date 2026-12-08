@@ -30,13 +30,6 @@ from common.messages import get_message
 
 logger = logging.getLogger(__name__)
 
-# Machine-readable skip codes (not user-facing copy).
-SKIP_CARD_NOT_FOUND = "card_not_found"
-SKIP_PASS_NO_EXPIRY = "no_expiry"
-SKIP_WINDOW = "outside_window"
-SKIP_ALREADY_SENT = "already_sent"
-SKIP_NOT_DUE = "not_due"
-
 
 @shared_task(
     max_retries=settings.CELERY_MAX_RETRIES_DEFAULT,

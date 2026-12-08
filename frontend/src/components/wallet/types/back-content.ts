@@ -29,7 +29,7 @@ export interface DetailImage {
   description?: string;
 }
 
-export interface AppLinkConfig {
+interface AppLinkConfig {
   iosAppId?: string;
   iosAppLink?: string;
   androidAppPackage?: string;

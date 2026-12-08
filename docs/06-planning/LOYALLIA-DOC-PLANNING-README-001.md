@@ -42,6 +42,7 @@ Owner: product · Version: 1.0 · Review: 2026-12-08 · Classification: internal
 
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
+| 1.1 | 2026-12-08 | Engineering Lead | Consolidated `LOYALLIA-SRS-ODOO-CRM-001/002/003` and `LOYALLIA-SRS-BOOMERANG-001` into `LOYALLIA-DOC-FEATURE-REQUESTS-001` and hard-deleted the SRS set (git history is the audit trail). |
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 
 ### Distribution List
@@ -101,10 +102,7 @@ standing process plans. Plans for completed or cancelled work were removed durin
 
 ## Documents
 
-- [`LOYALLIA-SRS-BOOMERANG-001.md`](LOYALLIA-SRS-BOOMERANG-001.md) — Loyallia vs Boomerangme feature-parity SRS and roadmap (phases 3–4 and gap items G1, G3–G9 still pending).
-- [`LOYALLIA-SRS-ODOO-CRM-001.md`](LOYALLIA-SRS-ODOO-CRM-001.md) — Odoo CRM integration SRS (parent; module not yet implemented — only the SuperAdmin config card and Vault keys exist).
-- [`LOYALLIA-SRS-ODOO-CRM-002.md`](LOYALLIA-SRS-ODOO-CRM-002.md) — Addendum: module-by-module integration recommendations.
-- [`LOYALLIA-SRS-ODOO-CRM-003.md`](LOYALLIA-SRS-ODOO-CRM-003.md) — Requirements verified against the production codebase (hook points).
+- [`LOYALLIA-DOC-FEATURE-REQUESTS-001.md`](LOYALLIA-DOC-FEATURE-REQUESTS-001.md) — Requested features that are deliberately not built yet (payment add-on, Odoo CRM integration, Boomerangme parity gaps). The detailed Odoo CRM and Boomerangme SRS specs were consolidated here and hard-deleted on 2026-12-08.
 
 ## Sub-folders
 

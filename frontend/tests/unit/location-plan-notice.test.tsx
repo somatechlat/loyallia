@@ -9,7 +9,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n';
-import { LocationPlanNotice } from '@/components/locations/LocationPlanNotice';
+import LocationPlanNotice from '@/components/locations/LocationPlanNotice';
 
 const planMock = vi.hoisted(() => vi.fn());
 

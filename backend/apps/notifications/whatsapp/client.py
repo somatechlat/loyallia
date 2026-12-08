@@ -62,18 +62,6 @@ def get_qr(session_id: str, tenant_id: str | None = None) -> dict:
         return resp.json()
 
 
-def get_status(session_id: str) -> dict:
-    """Get current connection status for a session.
-
-    Returns:
-        {"connected": bool, "qr": str|None, "phone": str}
-    """
-    with _get_client() as client:
-        resp = client.get(f"/status/{session_id}")
-        resp.raise_for_status()
-        return resp.json()
-
-
 def ensure_session_running(session_id: str, tenant_id: str) -> dict:
     """Ensure the bridge has a live socket for this session (reconnect from file auth)."""
     with _get_client() as client:
@@ -179,9 +167,3 @@ def check_whatsapp_cooldown(phone: str, cooldown_seconds: int = settings.WHATSAP
     return False  # Not on cooldown, proceed
 
 
-def clear_whatsapp_cooldown(phone: str) -> None:
-    """Manually clear cooldown for a phone number (e.g., for testing)."""
-    from django.core.cache import caches
-
-    cache = caches["default"]
-    cache.delete(f"whatsapp:cooldown:{phone}")

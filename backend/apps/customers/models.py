@@ -458,9 +458,6 @@ class CustomerPass(models.Model):
         """Helper to safely get pass data fields."""
         return self.pass_data.get(key, default)
 
-    def set_pass_field(self, key: str, value) -> None:
-        """Atomically set a single pass data field. Use update_pass_data for multiple fields."""
-        self.update_pass_data({key: value})
 
     def update_pass_data(self, updates: dict) -> None:
         """Atomically update multiple pass data fields in a single transaction.

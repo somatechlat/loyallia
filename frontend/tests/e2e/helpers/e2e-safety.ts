@@ -169,8 +169,8 @@ const ENTERPRISE_PLAN_LIMITS = {
 /** Pause between rapid API calls so production rate limits stay happy. */
 export const E2E_API_QUIET_MS = 800;
 export const E2E_WALLET_QUIET_MS = 400;
-export const E2E_LOGIN_MAX_ATTEMPTS = 5;
-export const E2E_LOGIN_RETRY_BASE_MS = 1500;
+const E2E_LOGIN_MAX_ATTEMPTS = 5;
+const E2E_LOGIN_RETRY_BASE_MS = 1500;
 
 let enterpriseAccessEnsured = false;
 

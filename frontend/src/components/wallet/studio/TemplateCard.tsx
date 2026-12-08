@@ -80,7 +80,7 @@ function stampProgress(template: WalletTemplate): { filled: number; total: numbe
 /**
  * Live mini pass preview — product-shot quality, design-system only.
  */
-export function TemplateMiniPreview({ template }: { template: WalletTemplate }) {
+function TemplateMiniPreview({ template }: { template: WalletTemplate }) {
   const palette = getCardPalette(template.paletteKey ?? template.cardType);
   const hero = pickHero(template.fields);
   const meta = pickMeta(template.fields);

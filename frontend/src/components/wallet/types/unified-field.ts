@@ -4,27 +4,27 @@
 
 export type FieldGroup = 'header' | 'primary' | 'secondary' | 'auxiliary' | 'back';
 
-export type TextAlignment =
+type TextAlignment =
   | 'PKTextAlignmentLeft'
   | 'PKTextAlignmentCenter'
   | 'PKTextAlignmentRight'
   | 'PKTextAlignmentNatural';
 
-export type DateStyle =
+type DateStyle =
   | 'PKDateStyleNone'
   | 'PKDateStyleShort'
   | 'PKDateStyleMedium'
   | 'PKDateStyleLong'
   | 'PKDateStyleFull';
 
-export type TimeStyle =
+type TimeStyle =
   | 'PKTimeStyleNone'
   | 'PKTimeStyleShort'
   | 'PKTimeStyleMedium'
   | 'PKTimeStyleLong'
   | 'PKTimeStyleFull';
 
-export type NumberStyle =
+type NumberStyle =
   | 'PKNumberStyleDecimal'
   | 'PKNumberStylePercent'
   | 'PKNumberStyleScientific'
@@ -34,7 +34,7 @@ export type LinkType = 'website' | 'email' | 'phone' | 'map' | 'social';
 
 export type FieldDataType = 'text' | 'date' | 'number' | 'currency' | 'url' | 'phone' | 'email';
 
-export interface AppleFieldOptions {
+interface AppleFieldOptions {
   textAlignment?: TextAlignment;
   dateStyle?: DateStyle;
   timeStyle?: TimeStyle;
@@ -43,13 +43,13 @@ export interface AppleFieldOptions {
   attributedValue?: string;
 }
 
-export interface GoogleFieldOptions {
+interface GoogleFieldOptions {
   isPredefined: boolean;
   predefinedPath?: string;
   textModulesId?: string;
 }
 
-export interface AppleChangeMessageConfig {
+interface AppleChangeMessageConfig {
   enabled: boolean;
   message: string;
 }
@@ -70,7 +70,7 @@ export interface FieldNotifications {
   googleMessage?: GoogleMessageConfig;
 }
 
-export interface FieldFormatting {
+interface FieldFormatting {
   isLink: boolean;
   linkUrl?: string;
   linkType?: LinkType;

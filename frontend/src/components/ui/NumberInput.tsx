@@ -138,4 +138,3 @@ export function NumberInput({
   );
 }
 
-export default NumberInput;

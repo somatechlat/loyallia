@@ -31,7 +31,7 @@
 // --------------------------------------------------------------------------- //
 
 /** CBK-02: whether points are permanent or expire after a duration. */
-export type PointsLifetimeMode = 'permanent' | 'limited';
+type PointsLifetimeMode = 'permanent' | 'limited';
 
 /** CBK-02: the unit `points_lifetime_value` is expressed in. */
 export type PointsLifetimeUnit = 'days' | 'months' | 'years';
@@ -101,10 +101,10 @@ export interface RewardsPayload {
 // Limits — mirrored from backend/apps/cards/rewards.py
 // --------------------------------------------------------------------------- //
 
-export const POINTS_LIFETIME_MODES: readonly PointsLifetimeMode[] = ['permanent', 'limited'];
-export const POINTS_LIFETIME_UNITS: readonly PointsLifetimeUnit[] = ['days', 'months', 'years'];
+const POINTS_LIFETIME_MODES: readonly PointsLifetimeMode[] = ['permanent', 'limited'];
+const POINTS_LIFETIME_UNITS: readonly PointsLifetimeUnit[] = ['days', 'months', 'years'];
 export const MAX_HAPPY_HOURS = 10;
-export const MAX_HAPPY_HOUR_LABEL = 60;
+const MAX_HAPPY_HOUR_LABEL = 60;
 export const MIN_TIERS = 4;
 export const MAX_TIERS = 5;
 export const MAX_TIER_NAME = 40;
@@ -125,11 +125,11 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-export function isPointsLifetimeMode(value: unknown): value is PointsLifetimeMode {
+function isPointsLifetimeMode(value: unknown): value is PointsLifetimeMode {
   return typeof value === 'string' && (POINTS_LIFETIME_MODES as readonly string[]).includes(value);
 }
 
-export function isPointsLifetimeUnit(value: unknown): value is PointsLifetimeUnit {
+function isPointsLifetimeUnit(value: unknown): value is PointsLifetimeUnit {
   return typeof value === 'string' && (POINTS_LIFETIME_UNITS as readonly string[]).includes(value);
 }
 

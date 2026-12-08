@@ -72,7 +72,7 @@ export function credentialsFor(role: E2ERole): Credentials {
 // ---------------------------------------------------------------------------
 
 /** Dismiss the cookie consent banner ("Aceptar Todo") when it overlays clicks. */
-export async function dismissCookieBanner(page: Page): Promise<void> {
+async function dismissCookieBanner(page: Page): Promise<void> {
   const accept = page.getByRole('button', { name: /aceptar todo/i });
   if (await accept.isVisible().catch(() => false)) {
     await accept.click().catch(() => undefined);
@@ -306,7 +306,7 @@ export function userBubbles(page: Page): Locator {
 // Network capture (real browser request stream)
 // ---------------------------------------------------------------------------
 
-export interface TrafficRecord {
+interface TrafficRecord {
   path: string;
   method: string;
   body: Record<string, unknown> | null;

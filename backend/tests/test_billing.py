@@ -1,6 +1,6 @@
 """
 Loyallia Billing Tests
-Tests for Invoice, PaymentMethod, BillingService, Subscription lifecycle,
+Tests for Invoice, PaymentMethod, Subscription lifecycle,
 plan limits, and trial period behavior.
 """
 
@@ -10,10 +10,11 @@ from decimal import Decimal
 from django.db import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
+from ninja.errors import HttpError
 
-from apps.billing.billing_service import BillingService
 from apps.billing.models import SubscriptionStatus
 from apps.billing.payment_models import Invoice, PaymentMethod, WebhookEvent
+from common.plan_enforcement import check_plan_limit
 from tests.factories import (
     make_card,
     make_customer,
@@ -227,113 +228,6 @@ class WebhookEventModelTest(TestCase):
         self.assertIn("subscription.created", str(event))
 
 
-# BillingService Tests
-
-
-class BillingServiceGetPlansTest(TestCase):
-    """Tests for BillingService.get_plans."""
-
-    def test_returns_active_plans(self):
-        starter_slug = "test-starter-plan"
-        pro_slug = "test-pro-plan"
-        make_plan(name="Starter", slug=starter_slug)
-        make_plan(name="Pro", slug=pro_slug)
-        plans = BillingService.get_plans()
-        slugs = [p["slug"] for p in plans]
-        self.assertIn(starter_slug, slugs)
-        self.assertIn(pro_slug, slugs)
-
-    def test_excludes_inactive_plans(self):
-        make_plan(name="Active", slug="active-plan")
-        make_plan(name="Inactive", slug="inactive-plan", is_active=False)
-        plans = BillingService.get_plans()
-        slugs = [p["slug"] for p in plans]
-        self.assertIn("active-plan", slugs)
-        self.assertNotIn("inactive-plan", slugs)
-
-    def test_plan_contains_limits(self):
-        plan = make_plan()
-        plans = BillingService.get_plans()
-        result = next(p for p in plans if p["slug"] == plan.slug)
-        self.assertIn("limits", result)
-        self.assertIn("max_customers", result["limits"])
-
-    def test_plan_contains_pricing(self):
-        plan = make_plan(price_monthly=Decimal("99.00"), price_annual=Decimal("990.00"))
-        plans = BillingService.get_plans()
-        result = next(p for p in plans if p["slug"] == plan.slug)
-        self.assertIn("price_monthly", result)
-        self.assertIn("price_annual", result)
-        self.assertIn("price_monthly_with_tax", result)
-
-    def test_plan_contains_trial_days(self):
-        plan = make_plan(trial_days=14)
-        plans = BillingService.get_plans()
-        result = next(p for p in plans if p["slug"] == plan.slug)
-        self.assertEqual(result["trial_days"], 14)
-
-
-class BillingServiceCheckUsageTest(TestCase):
-    """Tests for BillingService.check_usage."""
-
-    def setUp(self):
-        self.plan = make_plan(
-            max_customers=100,
-            max_programs=10,
-            max_users=5,
-            max_locations=20,
-            max_notifications_month=1000,
-            max_transactions_month=5000,
-        )
-        self.tenant = make_tenant()
-        self.subscription = make_subscription(self.tenant, plan=self.plan)
-
-    def test_zero_usage(self):
-        usage = BillingService.check_usage(self.tenant)
-        self.assertEqual(usage["customers"]["used"], 0)
-        self.assertEqual(usage["programs"]["used"], 0)
-
-    def test_customer_usage(self):
-        for i in range(5):
-            make_customer(self.tenant, email=f"u{i}@test.com")
-        usage = BillingService.check_usage(self.tenant)
-        self.assertEqual(usage["customers"]["used"], 5)
-        self.assertEqual(usage["customers"]["limit"], 100)
-
-    def test_program_usage(self):
-        for i in range(3):
-            make_card(self.tenant, name=f"Program {i}")
-        usage = BillingService.check_usage(self.tenant)
-        self.assertEqual(usage["programs"]["used"], 3)
-
-    def test_usage_percentage(self):
-        for i in range(50):
-            make_customer(self.tenant, email=f"p{i}@test.com")
-        usage = BillingService.check_usage(self.tenant)
-        self.assertEqual(usage["customers"]["percentage"], 50.0)
-
-    def test_is_over_limit(self):
-        plan = make_plan(max_customers=2)
-        make_subscription(self.tenant, plan=plan)
-        for i in range(3):
-            make_customer(self.tenant, email=f"o{i}@test.com")
-        usage = BillingService.check_usage(self.tenant)
-        self.assertTrue(usage["customers"]["is_over_limit"])
-
-    def test_all_resource_keys_present(self):
-        usage = BillingService.check_usage(self.tenant)
-        expected = [
-            "customers",
-            "programs",
-            "users",
-            "locations",
-            "transactions_month",
-            "notifications_month",
-        ]
-        for key in expected:
-            self.assertIn(key, usage)
-
-
 # Subscription Lifecycle Tests
 
 
@@ -407,8 +301,8 @@ class PlanLimitTest(TestCase):
         make_subscription(t, plan=plan)
         for i in range(5):
             make_customer(t, email=f"lim{i}@test.com")
-        usage = BillingService.check_usage(t)
-        self.assertTrue(usage["customers"]["is_over_limit"])
+        with self.assertRaises(HttpError):
+            check_plan_limit(t, "customers")
 
     def test_programs_limit(self):
         plan = make_plan(max_programs=2)
@@ -416,8 +310,8 @@ class PlanLimitTest(TestCase):
         make_subscription(t, plan=plan)
         make_card(t, name="Card 1")
         make_card(t, name="Card 2")
-        usage = BillingService.check_usage(t)
-        self.assertTrue(usage["programs"]["is_over_limit"])
+        with self.assertRaises(HttpError):
+            check_plan_limit(t, "programs")
 
     def test_users_limit(self):
         plan = make_plan(max_users=3)
@@ -425,8 +319,8 @@ class PlanLimitTest(TestCase):
         make_subscription(t, plan=plan)
         for _i in range(3):
             make_user(tenant=t, role="STAFF")
-        usage = BillingService.check_usage(t)
-        self.assertTrue(usage["users"]["is_over_limit"])
+        with self.assertRaises(HttpError):
+            check_plan_limit(t, "users")
 
 
 # Trial Period Tests

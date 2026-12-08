@@ -43,8 +43,8 @@ import {
 } from './apple-wallet-helpers';
 
 // Re-export for consumers that imported this symbol from AppleWalletPreview
-export { resolveLegacyTemplate } from './apple-wallet-helpers';
-export type { PreviewAppleField, PreviewWalletDesign } from './apple-wallet-helpers';
+;
+;
 
 /**
  * Preview design slice with the user's wallet_studio palette. Optional and

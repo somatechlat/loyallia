@@ -74,10 +74,6 @@ class PortalPassListOut(Schema):
     passes: list[PortalPassOut]
 
 
-class PortalDisenrollIn(Schema):
-    pass_id: str
-
-
 class PortalDisenrollOut(Schema):
     success: bool
     message: str

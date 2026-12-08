@@ -77,12 +77,6 @@ def _wallet_provider_mode(card) -> str:
     return mode
 
 
-def _is_wallet_provider_enabled(card, provider: str) -> bool:
-    """Return whether the requested wallet provider is enabled for this card."""
-    mode = _wallet_provider_mode(card)
-    return mode == "both" or mode == provider
-
-
 def _validate_pass_is_accessible(customer_pass):
     """Verify the pass belongs to an active customer and an active tenant.
 

@@ -36,7 +36,7 @@ Subscription management, plan/feature enforcement, invoicing, and payment proces
 
 ## Payment gateway (`payment_gateway.py`)
 
-Pluggable interface selected by Vault `payment_gateway_provider`: `manual` (ManualGateway — admin-verified payments) or `disabled`. Credentials (`payment_gateway_login`, `payment_gateway_tran_key`) come from Vault. `billing_service.py` (`BillingService`) orchestrates plans/subscription logic.
+Pluggable interface selected by Vault `payment_gateway_provider`: `manual` (ManualGateway — admin-verified payments) or `disabled`. Credentials (`payment_gateway_login`, `payment_gateway_tran_key`) come from Vault. Plan/subscription logic lives in `api.py` and `services.py` (single source of truth for the published catalog: `SubscriptionPlan.published_catalog()`).
 
 ## How it connects
 

@@ -287,10 +287,9 @@ All engine work is Celery on the **`pass_generation`** queue
 |------|------|
 | `generate_qr_for_pass` | HMAC QR token + MinIO image (post-enrollment) |
 | `trigger_pass_update` | Rebuild `.pkpass` / Google object and wake installed passes |
-| `update_loyalty_class_async` / `delete_wallet_class_async` | Google class lifecycle per `Card` |
+| `update_loyalty_class_async` | Google class lifecycle per `Card` |
 | `update_wallet_object_async` | Google wallet object sync |
 | `send_google_push_notification_async` | Google `addMessage` push |
-| `update_customer_analytics` | Analytics rollup side effect |
 
 Pass-update campaigns that mutate Apple state first write
 `pass_data["last_message"]` (`campaign_message.py`) and then push (§4.2).

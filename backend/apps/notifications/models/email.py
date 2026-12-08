@@ -89,7 +89,3 @@ class TenantEmailConfig(models.Model):
             return f"{self.tenant.name}  {self.sender_email}"
         return f"{self.tenant.name}  sin configurar"
 
-    @property
-    def is_configured(self) -> bool:
-        """Whether all required SMTP fields are set."""
-        return bool(self.sender_email and self.smtp_host and self.smtp_user and self.smtp_password)

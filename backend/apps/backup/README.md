@@ -30,7 +30,7 @@ Automated disaster recovery: PostgreSQL, Redis, Vault, and MinIO media backups w
 
 ## Celery tasks (`tasks.py`)
 
-`run_full_backup`, `run_selective_backup_task`, `backup_postgresql`, `backup_redis`, `backup_vault`, `backup_media`, `verify_backup`, `cleanup_old_backups`, `restore_from_backup_task`, `run_restore_task`, `list_restore_options_task` (all on the `default` queue).
+`run_full_backup`, `verify_backup`, `cleanup_old_backups`, `restore_from_backup_task`, `run_restore_task` (all on the `default` queue).
 
 ## How it connects
 

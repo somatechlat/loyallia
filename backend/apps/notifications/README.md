@@ -34,7 +34,6 @@ Mailjet delivery webhooks are accepted at `POST /api/v1/webhooks/mailjet/` (defi
 
 | Task | Queue | Trigger |
 |------|-------|---------|
-| `send_single_notification` | `push_delivery` | on demand |
 | `send_wallet_notification_campaign` | `default` | campaign launch |
 | `send_email_campaign` | `email` | campaign launch |
 | `send_sms_campaign` | `sms_delivery` | campaign launch |

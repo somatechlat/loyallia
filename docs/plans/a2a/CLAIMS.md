@@ -42,3 +42,7 @@
 | backend/tests/** + docs/** (security remediation: runtime-generated wallet signing keys, production IP genericization) | opencode-ses_a8a8fb2f | task-security-remediation | 2026-12-06T22:41:55Z | DONE |
 - 2026-12-08 | agent: opencode-ses_a8a8fb2f | scope: docker-compose.serve.yml + frontend/Dockerfile + prod process switch (SERVE-01) | status: DONE | note: gunicorn 4x4 gthread + standalone Next on 140.82.15.48, same loyallia_dev data and secret/data/loyallia/development Vault (wallet certs verified via issuance smoke), battery 285/8/0 re-proven on the new stack
 - 2026-12-08 | agent: opencode-ses_a8a8fb2f | scope: docs/** (full documentation audit + ISO 27001/9001 sync; root README/AGENTS/rules) | status: DONE | note: task-docs-iso-sync — code-truth audit, hard-delete stale docs, create API reference + data model + ISO 9001 set
+
+## task-dead-code-docs-purge (ACTIVE, 2026-12-08)
+- Claiming: whole repo (backend/, frontend/, scripts/, deploy/, docs/) for dead code/docs removal.
+- Evidence-based deletions only; tests must stay green. Vendored services/agent-zero/ and docs/plans/a2a/ untouched.

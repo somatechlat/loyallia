@@ -30,7 +30,6 @@ Rule-based automation engine: `WHEN <trigger> THEN <action>` rules evaluated per
 - `evaluate_scheduled_automations` — beat daily 08:00.
 - `evaluate_inactive_triggers` — beat daily 08:30 (`days_threshold=30`).
 - `evaluate_birthday_triggers` — beat daily 06:00.
-- `evaluate_points_threshold_triggers` — points milestone evaluation.
 
 ## Engine and services
 

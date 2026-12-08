@@ -17,11 +17,11 @@ type CredentialFile = {
 
 const CREDENTIAL_FILE = path.resolve(process.cwd(), '.auth/e2e-credentials.json');
 
-export function getE2ECredentialFilePath(): string {
+function getE2ECredentialFilePath(): string {
   return CREDENTIAL_FILE;
 }
 
-export function getE2ECredentials(): Record<E2ERole, { email: string; password: string }> {
+function getE2ECredentials(): Record<E2ERole, { email: string; password: string }> {
   if (!fs.existsSync(CREDENTIAL_FILE)) {
     throw new Error(
       `Missing local E2E credential file: ${CREDENTIAL_FILE}\n` +

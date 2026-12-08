@@ -15,7 +15,7 @@ import { expect } from '@playwright/test';
 
 /** Stable selectors for the overlay chrome and the reused studio inside it. */
 export const DESIGNER_OVERLAY = '[data-testid="wallet-designer-overlay"]';
-export const DESIGNER_OPEN_CTA = '[data-testid="open-wallet-designer"]';
+const DESIGNER_OPEN_CTA = '[data-testid="open-wallet-designer"]';
 export const STUDIO_TOOL_PANEL = '[data-testid="studio-tool-panel"]';
 export const STUDIO_TOOL = (id: string) => `[data-testid="studio-tool-${id}"]`;
 
@@ -78,7 +78,7 @@ export async function openWalletDesigner(page: Page): Promise<void> {
 }
 
 /** Close the overlay via the "Listo" button and confirm it unmounted. */
-export async function closeWalletDesigner(page: Page): Promise<void> {
+async function closeWalletDesigner(page: Page): Promise<void> {
   await page.locator('[data-testid="wallet-designer-done"]').click();
   await expect(page.locator(DESIGNER_OVERLAY)).toBeHidden({ timeout: 10000 });
 }

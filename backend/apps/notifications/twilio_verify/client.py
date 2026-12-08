@@ -363,65 +363,6 @@ class VerifyClient:
 
         return self._verification_to_dict(verification)
 
-    def cancel_verification(
-        self,
-        verification_sid: str,
-        service_sid: str | None = None,
-    ) -> dict[str, Any]:
-        """Cancel a pending verification.
-
-        REAL API CALL.
-
-        Args:
-            verification_sid: The VE... SID of the verification to cancel.
-            service_sid: Override default Verify Service SID.
-
-        Returns:
-            Dict with updated verification status (status="canceled").
-        """
-        client = self._get_twilio_client()
-        sid = service_sid or self._get_service_sid()
-
-        try:
-            verification = client.verify.v2.services(sid).verifications(verification_sid).update(status="canceled")
-        except Exception as exc:
-            logger.error("Twilio Verify cancel failed: %s", exc)
-            raise VerifyServiceError(
-                f"Failed to cancel verification: {exc}",
-                code=getattr(exc, "status", 500),
-            ) from exc
-
-        return self._verification_to_dict(verification)
-
-    def approve_verification(
-        self,
-        verification_sid: str,
-        service_sid: str | None = None,
-    ) -> dict[str, Any]:
-        """Manually approve a verification by SID.
-
-        REAL API CALL. Use with caution  bypasses code check.
-
-        Args:
-            verification_sid: The VE... SID to approve.
-            service_sid: Override default Verify Service SID.
-
-        Returns:
-            Dict with updated verification status (status="approved").
-        """
-        client = self._get_twilio_client()
-        sid = service_sid or self._get_service_sid()
-
-        try:
-            verification = client.verify.v2.services(sid).verifications(verification_sid).update(status="approved")
-        except Exception as exc:
-            logger.error("Twilio Verify approve failed: %s", exc)
-            raise VerifyServiceError(
-                f"Failed to approve verification: {exc}",
-                code=getattr(exc, "status", 500),
-            ) from exc
-
-        return self._verification_to_dict(verification)
 
     # Helpers
 

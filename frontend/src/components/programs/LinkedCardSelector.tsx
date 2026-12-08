@@ -36,7 +36,7 @@ function toLinkedCard(row: ProgramRow): LinkedCard {
   return { id: row.id, name: row.name, cardType: row.card_type };
 }
 
-export function LinkedCardSelector({ meta, setMeta }: ConfigProps) {
+function LinkedCardSelector({ meta, setMeta }: ConfigProps) {
   const { t } = useI18n();
   const [rows, setRows] = React.useState<ProgramRow[] | null>(null);
   const [failed, setFailed] = React.useState(false);

@@ -106,22 +106,5 @@ class CustomerJWTAuth(HttpBearer):
         return customer
 
 
-class OptionalCustomerJWTAuth(HttpBearer):
-    """Bearer auth that allows unauthenticated access.
-
-    Returns None (not 401) when token is missing or invalid.
-    """
-
-    def authenticate(self, request: HttpRequest, token: str) -> Any:
-        if not token:
-            return None
-        try:
-            return CustomerJWTAuth().authenticate(request, token)
-        except Exception as e:
-            logging.getLogger(__name__).debug("OptionalCustomerJWTAuth suppressed: %s", e)
-            return None
-
-
 # Singleton instances
 portal_auth = CustomerJWTAuth()
-optional_portal_auth = OptionalCustomerJWTAuth()

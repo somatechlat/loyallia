@@ -43,10 +43,6 @@ class RedemptionResult:
     idempotent_replay: bool = False
     field_keys: list[str] = field(default_factory=list)
 
-    @classmethod
-    def from_success(cls, **kwargs):
-        """Create a result representing a successful redemption."""
-        return cls(success=True, **kwargs)
 
     @classmethod
     def from_denial(cls, reasons: list[str], rules_evaluated: list[dict] | None = None):

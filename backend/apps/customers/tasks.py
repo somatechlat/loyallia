@@ -172,41 +172,6 @@ def trigger_pass_update(self, customer_pass_id: str, event: str = "") -> dict:
         raise self.retry(exc=exc)
 
 
-@shared_task(
-    bind=True,
-    max_retries=settings.CELERY_MAX_RETRIES_LOW,
-    default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_LONG,
-    queue="pass_generation",
-    name="apps.customers.tasks.update_customer_analytics",
-)
-def update_customer_analytics(self, customer_id: str) -> dict:
-    """Recalculate and store analytics for a single customer.
-
-    Called after each transaction to keep pre-computed analytics fresh.
-    PERF: update_metrics() uses SQL aggregates internally.
-    select_related("tenant") prevents extra query for tenant FK.
-    """
-    import uuid
-
-    from apps.analytics.models import CustomerAnalytics
-    from apps.customers.models import Customer
-
-    try:
-        customer = Customer.objects.select_related("tenant").get(id=uuid.UUID(customer_id))
-    except Customer.DoesNotExist:
-        logger.error("update_customer_analytics: customer %s not found", customer_id)
-        return {"success": False}
-
-    analytics, _ = CustomerAnalytics.objects.get_or_create(
-        customer=customer,
-        defaults={"tenant": customer.tenant},
-    )
-    analytics.update_metrics()
-
-    logger.debug("Analytics updated for customer %s", customer_id)
-    return {"success": True}
-
-
 # ---------------------------------------------------------------------------
 # GOOGLE WALLET ASYNC HTTP TASKS
 # Moved from request threads to Celery to avoid blocking WSGI workers.
@@ -312,31 +277,6 @@ def send_google_push_notification_async(
         raise self.retry(exc=exc)
 
 
-@shared_task(
-    bind=True,
-    max_retries=settings.CELERY_MAX_RETRIES_DEFAULT,
-    default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_SHORT,
-    queue="pass_generation",
-    name="apps.customers.tasks.delete_wallet_class_async",
-)
-def delete_wallet_class_async(self, card_id: str) -> dict:
-    """Delete a Google Wallet Class when a Card is permanently removed."""
-    from apps.cards.models import Card
-    from apps.customers.pass_engine.google_pass import delete_wallet_class
-
-    try:
-        card = Card.objects.get(id=card_id)
-    except Card.DoesNotExist:
-        logger.error("delete_wallet_class_async: card %s not found", card_id)
-        return {"success": False, "error": "Card not found"}
-
-    try:
-        return delete_wallet_class(card)
-    except Exception as exc:
-        logger.error("delete_wallet_class_async failed for %s: %s", card_id, exc)
-        raise self.retry(exc=exc)
-
-
 # ---------------------------------------------------------------------------
 # WALLET NOTIFICATION TASKS
 # Re-exported from tasks_notify to keep this module under the line limit.
@@ -353,11 +293,9 @@ from apps.customers.tasks_notify import (  # noqa: E402
 __all__ = [
     "generate_qr_for_pass",
     "trigger_pass_update",
-    "update_customer_analytics",
     "update_loyalty_class_async",
     "update_wallet_object_async",
     "send_google_push_notification_async",
-    "delete_wallet_class_async",
     "redistribute_card_design",
     "notify_card_google_fanout",
     "dispatch_scheduled_field_notifications",

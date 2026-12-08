@@ -1,6 +1,6 @@
 """
 Loyallia Service Layer Tests
-Tests for TransactionService, BillingService, AutomationService, CustomerService.
+Tests for TransactionService, AutomationService, CustomerService.
 """
 
 from decimal import Decimal
@@ -143,76 +143,6 @@ class TransactionServiceListTest(TestCase):
             TransactionService.scan_qr(t, cp.qr_code, amount=10.00, quantity=1)
         result = TransactionService.list_transactions(t, limit=3)
         self.assertLessEqual(len(result), 3)
-
-
-# BillingService Tests
-
-
-class BillingServicePlansTest(TestCase):
-    """Tests for BillingService.get_plans"""
-
-    def test_get_plans_returns_active_plans(self):
-        make_plan()
-        from apps.billing.billing_service import BillingService
-
-        plans = BillingService.get_plans()
-        self.assertGreater(len(plans), 0)
-
-    def test_get_plans_includes_limits(self):
-        make_plan()
-        from apps.billing.billing_service import BillingService
-
-        plans = BillingService.get_plans()
-        if plans:
-            self.assertIn("limits", plans[0])
-            self.assertIn("max_customers", plans[0]["limits"])
-
-
-class BillingServiceCheckUsageTest(TestCase):
-    """Tests for BillingService.check_usage"""
-
-    def test_check_usage_returns_all_resources(self):
-        t = make_tenant()
-        make_subscription(t)
-        from apps.billing.billing_service import BillingService
-
-        usage = BillingService.check_usage(t)
-        self.assertIn("customers", usage)
-        self.assertIn("programs", usage)
-        self.assertIn("users", usage)
-        self.assertIn("locations", usage)
-        self.assertIn("transactions_month", usage)
-        self.assertIn("notifications_month", usage)
-
-    def test_check_usage_zero_for_empty_tenant(self):
-        t = make_tenant()
-        make_subscription(t)
-        from apps.billing.billing_service import BillingService
-
-        usage = BillingService.check_usage(t)
-        self.assertEqual(usage["customers"]["used"], 0)
-        self.assertEqual(usage["programs"]["used"], 0)
-
-    def test_check_usage_counts_customers(self):
-        t = make_tenant()
-        make_subscription(t)
-        make_customer(t, email="a@test.com")
-        make_customer(t, email="b@test.com")
-        from apps.billing.billing_service import BillingService
-
-        usage = BillingService.check_usage(t)
-        self.assertEqual(usage["customers"]["used"], 2)
-
-    def test_check_usage_percentage_calculation(self):
-        plan = make_plan(max_customers=10)
-        t = make_tenant()
-        make_subscription(t, plan=plan)
-        for i in range(5):
-            make_customer(t, email=f"c{i}@test.com")
-        from apps.billing.billing_service import BillingService
-
-        usage = BillingService.check_usage(t)
-        self.assertEqual(usage["customers"]["percentage"], 50.0)
 
 
 # AutomationService Tests

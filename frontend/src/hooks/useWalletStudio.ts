@@ -33,7 +33,7 @@ import { CARD_TYPE_METADATA, DEFAULT_COLORS, DEFAULT_BARCODE } from '@/component
 import { getDefaultBackContent, isBackContentEmptyOrDefault } from '@/components/wallet/utils/back-content-defaults';
 
 /** Durable design — everything except ephemeral view chrome. */
-export type DurableDesign = Omit<WalletPassStudioState, 'ui'>;
+type DurableDesign = Omit<WalletPassStudioState, 'ui'>;
 type UIState = WalletPassStudioState['ui'];
 
 const MAX_HISTORY = 50;

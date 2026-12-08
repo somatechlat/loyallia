@@ -218,6 +218,3 @@ def post_redemption_side_effects(
     }
 
 
-def side_effect_template_extra(result: RedemptionResult) -> dict[str, Any]:
-    """Public accessor for the template extras derived from a result."""
-    return _resolve_template_extra(result)

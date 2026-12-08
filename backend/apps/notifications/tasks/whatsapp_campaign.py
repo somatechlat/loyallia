@@ -64,26 +64,6 @@ def _resolve_send_sessions(tenant, whatsapp_session_id: str | None, whatsapp_fan
     return [session] if session else []
 
 
-def _tenant_whatsapp_pool(tenant) -> int:
-    """Tenant-wide daily WhatsApp pool (SubscriptionPlan.max_whatsapp_day)."""
-    from apps.billing.models import Subscription
-
-    subscription = Subscription.objects.filter(tenant=tenant).first()
-    if not subscription:
-        return 0
-    return subscription.get_limit("whatsapp_day")
-
-
-def _tenant_pool_used(tenant) -> int:
-    """Sum of messages_sent_today across ALL linked sessions."""
-    from django.db.models import Sum
-
-    from apps.notifications.models import WhatsAppSession
-
-    total = WhatsAppSession.objects.filter(tenant=tenant).aggregate(total=Sum("messages_sent_today"))["total"]
-    return int(total or 0)
-
-
 @shared_task(
     max_retries=settings.CELERY_MAX_RETRIES_MINIMAL,
     default_retry_delay=settings.CELERY_DEFAULT_RETRY_DELAY_EXTRA_LONG,

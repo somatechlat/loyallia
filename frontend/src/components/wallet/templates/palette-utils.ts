@@ -26,7 +26,7 @@ import {
 } from '@/components/wallet/design-system';
 
 /** Solid pass colours derived from a design-system palette. */
-export function colorsFromPalette(palette: CardPalette): WalletColors {
+function colorsFromPalette(palette: CardPalette): WalletColors {
   return {
     background: palette.base,
     foreground: palette.text,

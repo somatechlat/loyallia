@@ -37,7 +37,7 @@ Public pass surfaces (mounted at `/api/v1/` by `apps/customers/wallet_api.py`): 
 
 ## Celery tasks
 
-`pass_generation` queue: `generate_qr_for_pass`, `trigger_pass_update`, `update_customer_analytics`, `update_loyalty_class_async`, `update_wallet_object_async`, `send_google_push_notification_async`, `delete_wallet_class_async`.
+`pass_generation` queue: `generate_qr_for_pass`, `trigger_pass_update`, `update_loyalty_class_async`, `update_wallet_object_async`, `send_google_push_notification_async`.
 `tasks_notify.py` (mostly `pass_generation`): `redistribute_card_design`, `notify_card_google_fanout`, `dispatch_scheduled_field_notifications` (beat every 15 min), `dispatch_expiry_warning_notifications` (beat daily 09:00), `dispatch_redeem_wallet_message`.
 
 ## How it connects

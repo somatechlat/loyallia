@@ -12,9 +12,9 @@ import { useI18n } from '@/lib/i18n';
 import { CARD_SHADOW, CARD_TYPE_SCALE } from './design-system';
 
 /** Maximum card stage width in the studio. */
-export const DEVICE_STAGE_MAX = 380;
+const DEVICE_STAGE_MAX = 380;
 /** Minimum practical stage width before type gets cramped. */
-export const DEVICE_STAGE_MIN = 260;
+const DEVICE_STAGE_MIN = 260;
 
 /** Shared frame shell props. */
 export interface DeviceFrameProps {
@@ -155,7 +155,7 @@ export function IPhone15ProFrame({ children, chrome = true, width }: DeviceFrame
  * @param {DeviceFrameProps} props - Frame props
  * @returns JSX.Element
  */
-export function AndroidFrame({ children, chrome = true, width }: DeviceFrameProps) {
+function AndroidFrame({ children, chrome = true, width }: DeviceFrameProps) {
   const { t } = useI18n();
 
   if (!chrome) {

@@ -20,7 +20,7 @@ export interface PreviewAppleField {
 }
 
 /** Non-destructive crops keyed by image role, paired with the *Url fields. */
-export interface PreviewImageCrops {
+interface PreviewImageCrops {
   logo?: ImageCrop;
   strip?: ImageCrop;
   thumbnail?: ImageCrop;

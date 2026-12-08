@@ -9,7 +9,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n';
-import { LinkedCardSelector } from '@/components/programs/LinkedCardSelector';
+import LinkedCardSelector from '@/components/programs/LinkedCardSelector';
 
 const listMock = vi.hoisted(() => vi.fn());
 

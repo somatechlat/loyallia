@@ -327,12 +327,6 @@ def set_test_override(key: str, value: str) -> None:
     _test_overrides[key] = value
 
 
-def clear_test_override(key: str) -> None:
-    """Clear a single test override."""
-    global _test_overrides
-    _test_overrides.pop(key, None)
-
-
 def clear_test_overrides() -> None:
     """Clear all test overrides. Call this in test tearDown."""
     global _test_overrides

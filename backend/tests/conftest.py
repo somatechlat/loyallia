@@ -24,39 +24,9 @@ from tests.factories import (
 
 
 @pytest.fixture
-def request_factory():
-    """Django RequestFactory for unit-testing views/middleware."""
-    return RequestFactory()
-
-
-@pytest.fixture
 def tenant(db):
     """Create a tenant."""
     return make_tenant()
-
-
-@pytest.fixture
-def owner_user(tenant, db):
-    """Create an OWNER user for the tenant."""
-    return make_owner(tenant=tenant)
-
-
-@pytest.fixture
-def manager_user(tenant, db):
-    """Create a MANAGER user for the tenant."""
-    return make_manager(tenant=tenant)
-
-
-@pytest.fixture
-def staff_user(tenant, db):
-    """Create a STAFF user for the tenant."""
-    return make_staff(tenant=tenant)
-
-
-@pytest.fixture
-def superadmin_user(db):
-    """Create a SUPER_ADMIN user (platform-level, no tenant affiliation)."""
-    return make_superadmin()
 
 
 @pytest.fixture
@@ -72,12 +42,6 @@ def subscription(tenant, plan, db):
 
 
 @pytest.fixture
-def stamp_card(tenant, db):
-    """Create a stamp card."""
-    return make_card(tenant, card_type=CardType.STAMP)
-
-
-@pytest.fixture
 def customer(tenant, db):
     """Create a customer."""
     return make_customer(tenant)
@@ -89,7 +53,3 @@ def customer_pass(customer, stamp_card, db):
     return make_customer_pass(customer, stamp_card)
 
 
-@pytest.fixture
-def full_stack(db):
-    """Create a complete test stack: tenant, user, subscription, card, customer, pass."""
-    return make_full_stack()

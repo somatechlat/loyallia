@@ -23,7 +23,7 @@ export interface CardTypeTheme {
   sheen: string;
 }
 
-export const CARD_TYPE_THEMES: Record<string, CardTypeTheme> = {
+const CARD_TYPE_THEMES: Record<string, CardTypeTheme> = {
   stamp:              { accent: '#fbbf24', accentSoft: 'rgba(251,191,36,0.18)',  bgFrom: '#211608', bgVia: '#3a270c', bgTo: '#160f05', glow: 'rgba(251,191,36,0.28)',  sheen: 'rgba(253,230,138,0.55)' },
   cashback:           { accent: '#34d399', accentSoft: 'rgba(52,211,153,0.18)',  bgFrom: '#062018', bgVia: '#0d3526', bgTo: '#041610', glow: 'rgba(52,211,153,0.28)',  sheen: 'rgba(167,243,208,0.5)'  },
   coupon:             { accent: '#fb7185', accentSoft: 'rgba(251,113,133,0.18)', bgFrom: '#280a14', bgVia: '#451222', bgTo: '#1c060e', glow: 'rgba(251,113,133,0.28)', sheen: 'rgba(254,205,211,0.5)'  },
@@ -36,7 +36,7 @@ export const CARD_TYPE_THEMES: Record<string, CardTypeTheme> = {
   multipass:          { accent: '#22d3ee', accentSoft: 'rgba(34,211,238,0.18)',  bgFrom: '#062028', bgVia: '#0c3542', bgTo: '#04141a', glow: 'rgba(34,211,238,0.28)',  sheen: 'rgba(165,243,252,0.5)'  },
 };
 
-export const DEFAULT_CARD_THEME: CardTypeTheme = CARD_TYPE_THEMES.stamp ?? {
+const DEFAULT_CARD_THEME: CardTypeTheme = CARD_TYPE_THEMES.stamp ?? {
   accent: '#fbbf24', accentSoft: 'rgba(251,191,36,0.18)', bgFrom: '#211608', bgVia: '#3a270c', bgTo: '#160f05', glow: 'rgba(251,191,36,0.28)', sheen: 'rgba(253,230,138,0.55)',
 };
 
@@ -55,7 +55,7 @@ export function passBackground(theme: CardTypeTheme): React.CSSProperties {
 
 /* ── QR barcode (BarcodeRenderer) ─────────────────────────────────────── */
 
-export function MiniQr({ size = 28, className = '' }: { size?: number; className?: string }) {
+function MiniQr({ size = 28, className = '' }: { size?: number; className?: string }) {
   return (
     <div
       className={`bg-white rounded-[4px] shadow-[0_2px_8px_rgba(0,0,0,0.28)] ring-1 ring-black/5 ${className}`}
@@ -87,7 +87,7 @@ const TYPE_ORNAMENT: Record<string, string> = {
   corporate_discount: 'building', referral_pass: 'users', multipass: 'refresh',
 };
 
-export function Ornament({ name, className = 'w-3.5 h-3.5', color, filled = false }: {
+function Ornament({ name, className = 'w-3.5 h-3.5', color, filled = false }: {
   name: string; className?: string; color?: string; filled?: boolean;
 }) {
   return (
@@ -324,12 +324,12 @@ function FieldPair({ leftLabel, leftValue, rightLabel, rightValue, theme, compac
 
 /* ── Type copy (i18n) ─────────────────────────────────────────────────── */
 
-export interface TypeCopy {
+interface TypeCopy {
   title: string; headerLabel: string; headerValue: string; detail: string;
   leftLabel: string; leftValue: string; rightLabel: string; rightValue: string;
 }
 
-export function useTypeCopy(type: string): TypeCopy {
+function useTypeCopy(type: string): TypeCopy {
   const { t } = useI18n();
   const P = 'programs.walletPreview.';
   const base = (over: Partial<TypeCopy>): TypeCopy => ({
@@ -421,14 +421,14 @@ export function TypePersonality({ type, theme, scale = 'md' }: { type: string; t
 
 /* ── Mini pass (tile preview) ─────────────────────────────────────────── */
 
-export interface CardTypeMiniPreviewProps {
+interface CardTypeMiniPreviewProps {
   /** Card type key (stamp, cashback, coupon, …) */
   type: string;
   /** Whether this tile is the selected card type */
   selected?: boolean;
 }
 
-export function CardTypeMiniPreview({ type, selected = false }: CardTypeMiniPreviewProps) {
+function CardTypeMiniPreview({ type, selected = false }: CardTypeMiniPreviewProps) {
   const { t } = useI18n();
   const theme = resolveCardTheme(type);
   const copy = useTypeCopy(type);

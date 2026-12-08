@@ -25,9 +25,3 @@ class UserOut(Schema):
     is_active: bool
 
 
-class PaginatedResponse(Schema):
-    """Standard paginated list response wrapper."""
-
-    total: int
-    limit: int
-    offset: int

@@ -16,18 +16,6 @@ from django.utils import timezone
 from apps.customers.models import Customer
 
 
-@dataclass(frozen=True)
-class RFMScore:
-    recency_score: int  # 1-5 (5 = most recent)
-    frequency_score: int  # 1-5 (5 = most frequent)
-    monetary_score: int  # 1-5 (5 = highest spend)
-    segment: str
-
-    @property
-    def total(self) -> int:
-        return self.recency_score + self.frequency_score + self.monetary_score
-
-
 SEGMENTS = {
     "champions": {
         "label": "Campeones",

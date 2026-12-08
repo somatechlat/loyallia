@@ -149,7 +149,7 @@ export interface AppleSpecificConfig {
  * designer toggles that feed the Apple back fields); these options only
  * control how Google renders those label/value rows.
  */
-export interface GoogleInfoModuleConfig {
+interface GoogleInfoModuleConfig {
   /** Emit the card-info fields as infoModuleData rows on the Google pass. */
   enabled: boolean;
   /** Show the pass' last update timestamp under the rows (showLastUpdateTime). */

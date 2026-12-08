@@ -62,7 +62,7 @@ interface PreviewGoogleIdentity {
 }
 
 /** Wallet design slice consumed by the Google preview. */
-export interface PreviewWalletDesign {
+interface PreviewWalletDesign {
   googleProgramLogoUrl?: string;
   googleHeroImageUrl?: string;
   googleWideLogoUrl?: string;

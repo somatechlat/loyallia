@@ -55,15 +55,3 @@ def get_health() -> dict:
     return {"status": "ok", "provider": "mailjet"}
 
 
-def is_mailjet_available() -> bool:
-    """Check if Mailjet SMTP is configured and reachable."""
-    try:
-        if get_health().get("status") != "ok":
-            return False
-        connection = get_connection(fail_silently=False)
-        connection.open()
-        connection.close()
-        return True
-    except Exception as exc:
-        logger.warning("Mailjet SMTP not available: %s", exc)
-        return False

@@ -23,7 +23,7 @@ const BASE_API = getE2EBaseURL();
  */
 let cachedToken: string | null = null;
 
-export function ownerCredentials(): { email: string; password: string } {
+function ownerCredentials(): { email: string; password: string } {
   const email = process.env.E2E_OWNER_EMAIL;
   const password = process.env.E2E_OWNER_PASSWORD;
   if (email && password) {

@@ -43,6 +43,7 @@ parent_document: "N/A"
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): consumer plan catalog = published + active only (ordered by `sort_order`), single published trial-like plan enforced by `SubscriptionPlan.clean()`, `seed_subscription_plans --check` / `--archive-orphans` documented. |
 | 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: reference table corrected (`BillingService` lives in `billing_service.py`; `TRIAL_LIMITS` in `constants.py`), trial limits table matches code exactly (adds `whatsapp_accounts`, drops nonexistent `wallet_ai_designs_month`), Docker-only test commands. |
+| 1.3 | 2026-12-08 | Engineering Lead | Dead-code purge: the `billing_service.py` (`BillingService`) module was hard-deleted (zero production importers — a duplicate of `api.py`/`services.py`/`SubscriptionPlan.published_catalog()`); its reference-table row was removed and the plans note updated. |
 
 ### Distribution List
 
@@ -190,7 +191,7 @@ DB-driven SaaS plan managed by SUPER_ADMIN.
 **Table:** `loyallia_subscription_plans`
 
 **Plan catalog rules (consumer-facing):**
-- `GET /api/v1/billing/plans/` and `BillingService.get_plans()` return only `status='published'` **and** `is_active=True` plans, ordered by `sort_order` (single source of truth: `SubscriptionPlan.published_catalog()`). Draft/archived plans are SuperAdmin-only.
+- `GET /api/v1/billing/plans/` returns only `status='published'` **and** `is_active=True` plans, ordered by `sort_order` (single source of truth: `SubscriptionPlan.published_catalog()`). Draft/archived plans are SuperAdmin-only.
 - `SubscriptionPlan.clean()` enforces at most one published, active trial-like plan (`slug='trial'` or `price_monthly=0`); violations raise a `ValidationError` (Spanish message) under `full_clean()`/admin.
 - `seed_subscription_plans` seeds the canonical fixture. `--check` is a report-only catalog audit (orphan DB slugs, duplicate slugs, duplicate published trial-like plans — never modifies the database); `--archive-orphans` (opt-in, ignored with `--check`) sets `status='archived'` on non-fixture plans and **never deletes** rows.
 
@@ -429,5 +430,4 @@ class InvoiceModelTest(TestCase):
 | `apps/billing/payment_models.py` | `Invoice`, `PaymentMethod`, `WebhookEvent`, `InvoiceCounter` |
 | `apps/billing/api.py` | Billing API router |
 | `apps/billing/payment_gateway.py` | `BasePaymentGateway`, `ManualGateway`, `DisabledGateway`, factory |
-| `apps/billing/billing_service.py` | `BillingService` helper logic |
 | `common/plan_enforcement.py` | `check_plan_limit()`, `resolve_limit()`, `usage_pct()`, `get_current_usage()` |

@@ -136,6 +136,3 @@ def send_transactional_email(
     return bool(sent)
 
 
-def is_transactional_email_ready() -> bool:
-    cfg = _txn_settings()
-    return bool(cfg["host"] and cfg["user"] and cfg["password"])

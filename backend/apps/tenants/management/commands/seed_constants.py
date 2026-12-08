@@ -132,15 +132,5 @@ EC_LASTNAMES = [
     "Intriago",
 ]
 
-EC_CITIES = [
-    "Quito",
-    "Guayaquil",
-    "Cuenca",
-    "Ambato",
-    "Manta",
-    "Riobamba",
-    "Loja",
-    "Ibarra",
-]
 
 EC_PHONE_PREFIXES = ["+59398", "+59399", "+59396", "+59397"]

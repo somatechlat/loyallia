@@ -7,7 +7,7 @@
  * backend puts on the issued pass.
  */
 
-export interface InfoModuleColumn {
+interface InfoModuleColumn {
   label: string;
   value: string;
 }

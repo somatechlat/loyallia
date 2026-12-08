@@ -394,14 +394,6 @@ TWILIO_MAX_PER_DAY = config("TWILIO_MAX_PER_DAY", default=200, cast=int)
 
 # TWILIO VERIFY v2 ()
 
-TWILIO_VERIFY_SERVICE_SID = get_secret("twilio_verify_service_sid", default="")
-TWILIO_VERIFY_ENABLED = get_secret("twilio_verify_enabled", default="false").lower() == "true"
-TWILIO_VERIFY_DEFAULT_CHANNEL = get_secret(
-    "twilio_verify_default_channel",
-    default="sms",
-)
-TWILIO_API_KEY_SID = get_secret("twilio_api_key_sid", default="")
-TWILIO_API_KEY_SECRET = get_secret("twilio_api_key_secret", default="")
 TWILIO_TEST_ACCOUNT_SID = get_secret("twilio_test_account_sid", default="")
 TWILIO_TEST_AUTH_TOKEN = get_secret("twilio_test_auth_token", default="")
 
@@ -423,15 +415,6 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
-# Content-Security-Policy set via custom middleware or Nginx in production
-# Default CSP header (can be overridden in production settings)
-# CSP is set via CSPNonceMiddleware with per-request nonces.
-# These settings are kept as documentation; the middleware generates the actual header.
-CSP_DEFAULT_SRC = "'self'"
-CSP_IMG_SRC = "'self' data: https:"
-CSP_FONT_SRC = "'self' https://fonts.gstatic.com"
-CSP_CONNECT_SRC = "'self' https://oauth2.googleapis.com"
-CSP_FRAME_SRC = "'self' https://accounts.google.com"
 
 #
 SESSION_COOKIE_HTTPONLY = True
@@ -483,7 +466,6 @@ AI_MAX_TOKENS = int(_ai_max_tokens) if _ai_max_tokens else 4096
 AI_TEMPERATURE = config("AI_TEMPERATURE", default=0.7, cast=float)
 _ai_timeout = get_secret("AI_TIMEOUT_SECONDS", default="30")
 AI_TIMEOUT_SECONDS = int(_ai_timeout) if _ai_timeout else 30
-AI_ENABLED = bool(AI_API_KEY)
 _ai_cost = get_secret("ai_cost_per_1k_tokens", default="0.003")
 AI_COST_PER_1K_TOKENS = decimal.Decimal(_ai_cost) if _ai_cost else decimal.Decimal("0.003")
 

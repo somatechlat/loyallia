@@ -5,8 +5,8 @@ Business intelligence endpoints: dashboard overview, customer analytics,
 program analytics, time-series trends, and customer segmentation.
 
 Architecture:
-    Analytics data is pre-computed by Celery background tasks (update_tenant_analytics,
-    update_customer_analytics) triggered after each transaction. Endpoints here read
+    Analytics data is pre-computed by a Celery background task (update_tenant_analytics)
+    triggered after each transaction. Endpoints here read
     from materialized analytics tables, not from raw transaction scans.
 
     The advanced analytics sub-router (revenue, visits, demographics, program-type)
@@ -45,38 +45,6 @@ from common.plan_enforcement import require_feature
 router = Router()
 
 logger = logging.getLogger(__name__)
-
-
-# Pydantic Schemas
-class CustomerAnalyticsSchema(BaseModel):
-    """Serialized customer analytics metrics."""
-
-    customer_id: str
-    customer_name: str
-    total_visits: int
-    total_spent: float
-    average_transaction: float
-    total_rewards_earned: int
-    total_rewards_redeemed: int
-    segment: str
-    last_visit: str | None = None
-
-
-class ProgramAnalyticsSchema(BaseModel):
-    """Serialized program (loyalty card) analytics metrics."""
-
-    program_id: str
-    program_name: str
-    total_enrollments: int
-    active_members: int
-    total_transactions: int
-    total_revenue: float
-    average_order_value: float
-    total_rewards_issued: int
-    total_rewards_redeemed: int
-    redemption_rate: float
-    engagement_rate: float
-    repeat_purchase_rate: float
 
 
 # Dashboard Overview
@@ -152,7 +120,7 @@ def get_customer_analytics(request, segment: str | None = None, limit: int = 50,
         raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
     tenant = request.tenant
 
-    # Analytics metrics are updated asynchronously via Celery tasks (update_customer_analytics)
+    # Analytics metrics are updated asynchronously via Celery task (update_tenant_analytics)
     # when transactions occur. The synchronous O(N) update loop has been removed for production scale.
 
     # Query with filters

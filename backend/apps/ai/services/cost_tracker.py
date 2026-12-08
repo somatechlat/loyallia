@@ -18,12 +18,6 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
-class CostTrackerError(Exception):
-    """Raised when cost tracking cannot be recorded."""
-
-    pass
-
-
 class CostTracker:
     """Tracks AI API usage costs per tenant in PostgreSQL.
 

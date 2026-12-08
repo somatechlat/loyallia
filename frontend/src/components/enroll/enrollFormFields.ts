@@ -32,18 +32,6 @@ export interface EnrollFormField {
 /** Minimal translate function (`t` from useI18n). */
 export type TranslateFn = (key: string) => string;
 
-/** Ids accepted additively from legacy form_fields configurations. */
-export const LEGACY_ENROLL_FIELD_IDS = [
-  'first_name',
-  'last_name',
-  'email',
-  'phone',
-  'date_of_birth',
-  'gender',
-  'notes',
-  'cedula',
-] as const;
-
 /** Known business/tenant data that can prefill enrollment fields (R11). */
 export interface KnownEnrollData {
   name?: string;
@@ -192,7 +180,7 @@ export function memberDisplayName(values: Record<string, string>): string {
  * @param id - Field id.
  * @returns The known-data key, or null for dynamic/custom ids.
  */
-export function knownKeyForFieldId(id: string): keyof KnownEnrollData | null {
+function knownKeyForFieldId(id: string): keyof KnownEnrollData | null {
   const norm = id.trim().toLowerCase();
   if (norm === 'name' || norm === 'nombre') return 'name';
   if (norm === 'first_name' || norm === 'firstname') return 'name';

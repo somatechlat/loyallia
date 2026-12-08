@@ -231,13 +231,6 @@ class ExtendTrialIn(BaseModel):
     days: int
 
 
-class BroadcastIn(BaseModel):
-    """Payload for sending a broadcast message to all tenant owners."""
-
-    subject: str
-    message: str
-
-
 class ImpersonateIn(BaseModel):
     """Payload for SuperAdmin impersonation of a tenant owner."""
 
@@ -462,13 +455,6 @@ class PlatformSettingUpdateIn(BaseModel):
     """Update a platform setting value. Only SUPER_ADMIN can use this."""
 
     value: str
-
-
-class PlatformSettingsSummaryOut(BaseModel):
-    """Grouped platform settings by category."""
-
-    category: str
-    settings: list[PlatformSettingOut]
 
 
 class PlatformSettingsBulkUpdateItem(BaseModel):

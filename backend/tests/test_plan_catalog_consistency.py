@@ -26,7 +26,6 @@ from django.test import TestCase
 from django.test.client import Client
 
 from apps.authentication.models import UserRole
-from apps.billing.billing_service import BillingService
 from apps.billing.management.commands.seed_subscription_plans import (
     fixture_slugs,
     load_fixture,
@@ -85,17 +84,6 @@ class ConsumerPlanCatalogFilteringTest(TestCase):
             [s for s in slugs if s.startswith("catalog-")],
         )
 
-    def test_billing_service_get_plans_excludes_draft_archived(self):
-        make_plan(slug="service-published", status=SubscriptionPlan.Status.PUBLISHED)
-        make_plan(slug="service-draft", status=SubscriptionPlan.Status.DRAFT)
-        make_plan(slug="service-archived", status=SubscriptionPlan.Status.ARCHIVED)
-        make_plan(slug="service-inactive", is_active=False)
-
-        slugs = [p["slug"] for p in BillingService.get_plans()]
-        self.assertIn("service-published", slugs)
-        self.assertNotIn("service-draft", slugs)
-        self.assertNotIn("service-archived", slugs)
-        self.assertNotIn("service-inactive", slugs)
 
     def test_published_catalog_orders_by_sort_order(self):
         make_plan(slug="qs-c", sort_order=30)

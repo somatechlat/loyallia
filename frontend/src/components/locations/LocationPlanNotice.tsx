@@ -17,7 +17,7 @@ import { usePlan } from '@/hooks/usePlan';
 import { useI18n } from '@/lib/i18n';
 import { locationPlanState } from '@/lib/location-plan';
 
-export interface LocationPlanNoticeProps {
+interface LocationPlanNoticeProps {
   /**
    * Live location count. Surfaces that already load the location list pass
    * their own length so the prompt updates without a plan refetch; others
@@ -26,7 +26,7 @@ export interface LocationPlanNoticeProps {
   used?: number;
 }
 
-export function LocationPlanNotice({ used }: LocationPlanNoticeProps) {
+function LocationPlanNotice({ used }: LocationPlanNoticeProps) {
   const { t } = useI18n();
   const { limits, usage, isLoading, error } = usePlan();
 

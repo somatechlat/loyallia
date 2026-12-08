@@ -69,31 +69,6 @@ class AutomationService:
         )
         return executed
 
-    @staticmethod
-    def evaluate_rules(tenant, trigger_type, customer):
-        """
-        Evaluate which automation rules match for a trigger + customer.
-
-        Args:
-            tenant: Tenant instance
-            trigger_type: AutomationTrigger value
-            customer: Customer instance
-
-        Returns:
-            list of Automation instances that can execute for this customer
-        """
-        matching = Automation.objects.filter(
-            tenant=tenant,
-            trigger=trigger_type,
-            is_active=True,
-        ).prefetch_related("target_programs")
-
-        eligible = []
-        for automation in matching:
-            if automation.can_execute_for_customer(customer):
-                eligible.append(automation)
-
-        return eligible
 
     @staticmethod
     def create_automation(tenant, data):
@@ -182,31 +157,6 @@ class AutomationService:
 
         return automation
 
-    @staticmethod
-    def execute_manually(automation, customer, context=None):
-        """
-        Manually execute an automation for a specific customer.
-
-        Args:
-            automation: Automation instance
-            customer: Customer instance
-            context: Optional execution context
-
-        Returns:
-            dict with success status
-        """
-        ctx = context or {"manual": True}
-        success = automation.execute(customer, ctx)
-
-        AutomationExecution.objects.create(
-            automation=automation,
-            customer=customer,
-            trigger_event="manual_execution",
-            execution_context=ctx,
-            success=success,
-        )
-
-        return {"success": success}
 
     @staticmethod
     def get_stats(tenant):

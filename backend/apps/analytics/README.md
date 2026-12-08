@@ -40,7 +40,7 @@ Advanced analytics (`advanced_api.py`, sub-mounted in `api.py`; plan feature `ad
 ## How it connects
 
 - Reads `apps.customers` (Customer, CustomerPass), `apps.transactions` (Transaction, Enrollment), `apps.cards` (Card), `apps.tenants` (Tenant).
-- Consumed by the dashboard analytics page; per-customer updates are also triggered from `apps.customers.tasks.update_customer_analytics`.
+- Consumed by the dashboard analytics page; rollups are computed by `apps.analytics.tasks.update_tenant_analytics` after each transaction.
 
 ## Change control
 

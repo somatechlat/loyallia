@@ -1,12 +1,3 @@
-/** Build a QR code image URL via a configurable service (no hardcoded fallback) */
-export function getQrUrl(text: string, size: number = APP_CONFIG.QR_CODE_SIZE): string {
-  const base = process.env.NEXT_PUBLIC_QR_SERVICE_URL || '';
-  if (!base) {
-    return `https://api.qrserver.com/v1/create-qr-code/?text=${encodeURIComponent(text)}&size=${size}x${size}&margin=2&color=1a1a2e&bgcolor=ffffff&ecc=M`;
-  }
-  return `${base}/qr?text=${encodeURIComponent(text)}&size=${size}&margin=2&dark=1a1a2e&light=ffffff&ecLevel=M&format=png`;
-}
-
 /** Build a WhatsApp share link via a configurable base URL (no hardcoded fallback) */
 export function getWhatsAppShareUrl(text: string): string {
   const base = process.env.NEXT_PUBLIC_WHATSAPP_SHARE_URL || '';
@@ -45,9 +36,6 @@ export function getMapsConfigError(env: Record<string, string | undefined> = pro
   if (missing.length === 0) return null;
   return `Configuración de mapas incompleta. Falta definir: ${missing.join(', ')}. El mapa no estará disponible hasta configurar estas variables de entorno.`;
 }
-
-/** Validated at module load so misconfiguration is visible immediately. */
-export const MAPS_CONFIG_ERROR = getMapsConfigError();
 
 /**
  * @description Build the Nominatim forward-geocoding (search) URL.

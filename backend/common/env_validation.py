@@ -53,56 +53,6 @@ REQUIRED_VARS = [
     ),
 ]
 
-PRODUCTION_EXTRA_VARS = [
-    EnvVar(
-        name="MINIO_ROOT_USER",
-        description="MinIO root access key",
-        min_length=3,
-        sensitive=True,
-    ),
-    EnvVar(
-        name="MINIO_ROOT_PASSWORD",
-        description="MinIO root secret key",
-        min_length=8,
-        sensitive=True,
-    ),
-    EnvVar(
-        name="ALLOWED_HOSTS",
-        description="Comma-separated list of allowed hostnames",
-    ),
-    EnvVar(
-        name="JWT_SECRET_KEY",
-        description="Secret key for JWT token signing",
-        min_length=16,
-        sensitive=True,
-    ),
-]
-
-OPTIONAL_VARS = [
-    EnvVar(
-        name="SENTRY_DSN",
-        required=False,
-        description="Sentry error tracking DSN",
-    ),
-    EnvVar(
-        name="VAULT_ADDR",
-        required=False,
-        default="http://vault:8200",
-        description="HashiCorp Vault address",
-    ),
-    EnvVar(
-        name="VAULT_TOKEN",
-        required=False,
-        description="Vault authentication token",
-        sensitive=True,
-    ),
-    EnvVar(
-        name="EMAIL_HOST",
-        required=False,
-        default="in-v3.mailjet.com",
-        description="SMTP server hostname",
-    ),
-]
 
 PRODUCTION_REQUIRED_VAULT_KEYS = [
     "secret_key",

@@ -6,7 +6,7 @@
  * stack is empty does Escape fall through to the designer shell.
  */
 
-export const STUDIO_MODAL_ESCAPE_ORDER = [
+const STUDIO_MODAL_ESCAPE_ORDER = [
   'ide-export-modal',
   'ide-image-editor',
   'design-score',

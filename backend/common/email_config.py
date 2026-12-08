@@ -47,13 +47,3 @@ def get_default_sender_name(fallback: str = "Loyallia") -> str:
     return fallback
 
 
-def get_default_from(fallback_email: str = "noreply@loyallia.com", fallback_name: str = "Loyallia") -> str:
-    """Return a fully formatted From header value.
-
-    Example: 'Loyallia <noreply@loyallia.com>'
-    """
-    email = get_default_from_email(fallback_email)
-    name = get_default_sender_name(fallback_name)
-    if name:
-        return f"{name} <{email}>"
-    return email
