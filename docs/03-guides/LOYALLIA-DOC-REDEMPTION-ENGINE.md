@@ -1,9 +1,9 @@
 ---
 title: "Redemption Engine Subsystem Guide"
 document_id: "LOYALLIA-DOC-REDEMPTION-ENGINE.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-REDEMPTION-ENGINE.MD |
 | **Title** | Redemption Engine Subsystem Guide |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | Engineering Lead | Audit alignment: reward-notification wiring corrected (`_dispatch_unlock_events` in `strategies/base.py` dispatches `send_reward_notification` / `send_reward_ready_notification` post-commit); Docker-only test commands. |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -253,7 +254,7 @@ Mounted under `/api/v1/scanner/v2/` via `apps.redemption.api`.
 | `transactions` | `Transaction` rows created for every redemption (success or denied) | `TransactionType` enum: `STAMP_EARNED`, `STAMP_REDEEMED`, `DENIED`, etc. |
 | `tenants` | Tenant scoping on every lookup and transaction | `CustomerPass.objects.get(qr_code=..., card__tenant=tenant)` |
 | `authentication` | `staff_id` from `request.user.id`; `STAFF+` required | `is_staff_or_above()` guard |
-| `notifications` | `NotificationService.send_reward_notification()` exists but is not currently called by redemption strategies | Reward push notifications are not yet wired end-to-end |
+| `notifications` | `NotificationService.send_reward_notification()` / `send_reward_ready_notification()` are dispatched by the strategies via `_dispatch_unlock_events()` in `strategies/base.py` (post-commit) | Reward-unlock and tier-upgrade notifications ARE wired end-to-end; wallet pass updates go through `side_effects.post_redemption_side_effects` |
 | `audit` | Denied transactions create `TransactionType.DENIED` rows with `denial_reason` and `rules_evaluated` | |
 
 ---
@@ -320,10 +321,9 @@ Metadata lives in `Card.metadata` JSONField and drives strategy behavior:
 ### Running Redemption Tests
 
 ```bash
-cd backend
-pytest apps/redemption/tests/ -v
-pytest tests/test_scanner.py -v
-pytest tests/test_concurrency.py -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q apps/redemption/tests/ -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_scanner.py -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_concurrency.py -v
 ```
 
 ### Key Test Patterns

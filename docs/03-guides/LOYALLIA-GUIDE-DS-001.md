@@ -1,9 +1,9 @@
 ---
 title: "Wallet Card Design System Guide"
 document_id: "LOYALLIA-GUIDE-DS-001"
-version: "1.1"
+version: "1.2"
 status: "draft"
-last_updated: "2026-10-24"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -38,8 +38,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-GUIDE-DS-001 |
 | **Title** | Wallet Card Design System Guide |
-| **Version** | 1.1 |
-| **Date** | 2026-10-24 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -60,6 +60,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-30 | Engineering Lead | Initial release. Documents `frontend/src/components/wallet/design-system.ts`, card palettes, type scale, opacity floor, chrome tokens, `progressSlots()`, and the brand-mark exception. |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): documented dynamic studio-color application with readable-contrast derivation (`utils/colors.ts`) in Apple/Google previews and the back-of-card preview (`AppleWalletBackCard` / `GoogleWalletBackCard`). |
+| 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: `design-system.ts` line count corrected to 245. |
 
 ### Distribution List
 
@@ -88,14 +89,14 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ---
 
 ## 1. Purpose
 
-`frontend/src/components/wallet/design-system.ts` is the single source of truth for how a loyalty card looks on Apple Wallet and Google Wallet. The file is 251 lines. Every preview component must import from it. Raw hex literals in preview source on a card, sub-11px type, and low-opacity text are banned. Tenant-chosen studio colors are runtime data, not literals — they are applied through `utils/colors.ts` (see §11).
+`frontend/src/components/wallet/design-system.ts` is the single source of truth for how a loyalty card looks on Apple Wallet and Google Wallet. The file is 245 lines. Every preview component must import from it. Raw hex literals in preview source on a card, sub-11px type, and low-opacity text are banned. Tenant-chosen studio colors are runtime data, not literals — they are applied through `utils/colors.ts` (see §11).
 
 The file exists because earlier previews used ad-hoc hex, `text-[8px]`, `opacity-30`, and `max-w-[52px]`. Those choices made cards unreadable at the rendered card width. The design system turns the style rules into named tokens so a test can enforce them.
 

@@ -1,9 +1,9 @@
 ---
 title: "Authentication Subsystem Guide"
 document_id: "LOYALLIA-DOC-AUTHENTICATION.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-10-24"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-AUTHENTICATION.MD |
 | **Title** | Authentication Subsystem Guide |
-| **Version** | 1.1 |
-| **Date** | 2026-10-24 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -42,6 +42,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): team welcome email is best-effort via `common/transactional_email.py` (dedicated SMTP or `EMAIL_BACKEND` fallback) and never raises; `add_team_member` response includes `email_sent`. |
+| 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: refresh flow documented as single-use (`POST /auth/refresh/` returns a new `access_token` only, no refresh rotation); Docker-only test commands. |
 
 ### Distribution List
 
@@ -67,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -311,9 +312,8 @@ All endpoints are mounted under `/api/v1/auth/` via `apps.authentication.api` an
 ### Running Auth Tests
 
 ```bash
-cd backend
-pytest tests/test_api.py -k Auth -v
-pytest tests/test_security.py -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_api.py -k Auth -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_security.py -v
 ```
 
 ### Key Test Patterns
@@ -341,7 +341,7 @@ class AuthLoginAPITest(TestCase):
 |------|------------|
 | Registration | Duplicate email returns success (privacy), slug race-condition retry |
 | Login | Wrong password increments counter, 5th failure locks account (423) |
-| Refresh | Old token revoked, new pair issued; reused token returns 401 |
+| Refresh | Old token revoked, new `access_token` issued (no refresh rotation); reused refresh token returns 401 |
 | Password Reset | Token expires after 24h, reset revokes all refresh tokens |
 | Google OAuth | Audience mismatch rejected, unverified email rejected |
 | RBAC | OWNER endpoints return 403 for MANAGER/STAFF |

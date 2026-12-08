@@ -1,9 +1,9 @@
 ---
 title: "Wallet Icon System Guide"
 document_id: "LOYALLIA-GUIDE-ICONS-001"
-version: "1.0"
+version: "1.1"
 status: "draft"
-last_updated: "2026-09-30"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -38,8 +38,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-GUIDE-ICONS-001 |
 | **Title** | Wallet Icon System Guide |
-| **Version** | 1.0 |
-| **Date** | 2026-09-30 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -59,6 +59,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-30 | Engineering Lead | Initial release. Documents motif and shape inventories, `IconRenderer` resolution, `StampGridDecoration` layouts and palette roles, and `IconPicker` structure. |
+| 1.1 | 2026-12-08 | Engineering Lead | Audit alignment: source file line counts corrected (motifs 520, shapes 82, icon-library 444, preview-decorations 633). |
 
 ### Distribution List
 
@@ -87,7 +88,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ---
@@ -98,12 +99,12 @@ Code roots:
 
 | Path | Role |
 |------|------|
-| `frontend/src/components/wallet/icons/motifs.ts` | Stamp motif artwork (595 lines) |
-| `frontend/src/components/wallet/icons/shapes.ts` | Stamp slot silhouettes (86 lines) |
-| `frontend/src/components/wallet/icon-library.ts` | Icon registry and lookup (459 lines) |
+| `frontend/src/components/wallet/icons/motifs.ts` | Stamp motif artwork (520 lines) |
+| `frontend/src/components/wallet/icons/shapes.ts` | Stamp slot silhouettes (82 lines) |
+| `frontend/src/components/wallet/icon-library.ts` | Icon registry and lookup (444 lines) |
 | `frontend/src/components/wallet/IconRenderer.tsx` | ID-to-SVG renderer (135 lines) |
 | `frontend/src/components/wallet/studio/IconPicker.tsx` | Studio picker modal (602 lines) |
-| `frontend/src/components/wallet/preview-decorations.tsx` | `StampGridDecoration` and card decorations (635 lines) |
+| `frontend/src/components/wallet/preview-decorations.tsx` | `StampGridDecoration` and card decorations (633 lines) |
 
 ## 2. Motif set
 

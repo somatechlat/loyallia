@@ -1,97 +1,6 @@
----
-title: "Loyallia Agent Instructions"
-document_id: "LOYALLIA-AGENTS-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
-
-## DOCUMENT CONTROL
-
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-AGENTS-001 |
-| **Title** | Loyallia Agent Instructions |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `AGENTS.md` |
-
-### Revision History
-
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-
-### Distribution List
-
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
-
-### Related Documents
-
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
-
-### Change Control Process
-
-1. All changes to this document MUST be recorded in the Revision History table above.
-2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
-3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
 # Loyallia Agent Instructions
+
+> Owner: Engineering Lead · Version: 1.0 · Review: 2026-12-08 · Classification: internal
 
 > **MANDATORY READ before any code change.** These rules override defaults.
 > Source: `rules.md` and `docs/01-start-here/LOYALLIA-DOC-AGENT_ONBOARDING.md`. Keep in sync when either changes.
@@ -102,15 +11,15 @@ parent_document: "N/A"
 - **Product:** Digital loyalty, wallet passes, campaigns, analytics, billing, scanner PWA, SaaS administration
 - **Backend:** Django 5, Django Ninja, Django ORM, PostgreSQL 17.4, Celery 5, Python 3.13
 - **Frontend:** Next.js 14, React 18, TypeScript, Tailwind, Node 22
-- **Runtime:** Docker Compose (21 services), PgBouncer, MinIO, Redis 7.4 + Sentinel, HashiCorp Vault 1.19
+- **Runtime:** Docker Compose (22 services), PgBouncer, MinIO, Redis 7.4 + Sentinel, HashiCorp Vault 1.19
 - **Proxy:** Nginx 1.24 (host-level, not in Docker)
 - **Monitoring:** Prometheus 3.3, Grafana 12, Loki 3.5, Alertmanager 0.28
-- **Messaging:** WhatsApp bridge (Baileys), Celery workers (4 queues), Flower
+- **Messaging:** WhatsApp bridge (Baileys), Celery workers on 7 queues (`default`, `email`, `billing`, `whatsapp_delivery`, `sms_delivery`, `pass_generation`, `push_delivery`), Flower
 - **Database:** PostgreSQL 17.4 primary + replica, PgBouncer (transaction mode)
 - **Secrets:** HashiCorp Vault KV v2 (NEVER env files, NEVER code, NEVER Git). Runtime file injection, 5-min cache TTL.
 - **Storage:** MinIO (S3-compatible) for wallet passes and assets
-- **Tests:** pytest (Docker only), Vitest, Playwright (55 E2E spec files)
-- **Locale:** Spanish (`es`) is default and mandatory for user-facing strings
+- **Tests:** pytest (Docker only), Vitest, Playwright (54 E2E spec files)
+- **Locale:** Spanish (`es`) is the default/fallback locale for user-facing UI strings; English (`en`) is supported. Documentation is written in English; Spanish appears only as UI string examples.
 - **Production domain:** rewards.loyallia.com
 - **Compliance:** LOPDP/GDPR, ISO 27001, ISO 9001, ISO 42010, ISO 8601. See `rules.md` for full ISO compliance rules.
 
@@ -123,7 +32,7 @@ parent_document: "N/A"
 5. **Never commit secrets. Never print secrets. Never expose secrets in API responses. Never log tokens, keys, or passwords.**
 6. **Do not lie, guess, invent APIs, or claim something works without evidence.**
 7. **Do not claim "done", "passed", or "production ready" unless checks actually passed.**
-8. **ALL documentation files MUST include full ISO-compliant document controls.** See `rules.md` § "MANDATORY — ISO-Compliant Document Control Specification" for the 7 required controls (YAML frontmatter, Document Control table, Revision History, Distribution List, Related Documents, Change Control Process, Document Approval). Omitting any control is a violation.
+8. **ALL documentation files MUST carry a controlled header** (`Owner: <role> · Version: <x.y> · Review: <YYYY-MM-DD> · Classification: internal`) and follow the documentation rules in `rules.md` (English, `LOYALLIA-DOC-<NAME>.md` naming, ISO 8601 dates). Formal policy/SRS documents may also carry the full ISO document-control block.
 
 ## Secrets & Vault
 
@@ -132,7 +41,7 @@ parent_document: "N/A"
 - Vault token: mounted at `/run/loyallia-vault/token` inside containers.
 - Cache TTL: 5 minutes. Call `clear_cache()` after Vault writes.
 - Vault writes (`put_secret`) must be SUPER_ADMIN-only, audited, and validated against allowlists.
-- `certs/` directory may contain real local credentials. Never add them to Git.
+- `certs/` directory may contain real local credentials (git-ignored; only `certs/README.md` is tracked). Never add them to Git.
 - Development and production bootstrap secrets MUST use separate credentials. A dev compromise must not grant access to production services.
 
 ## Backend Standards
@@ -141,8 +50,8 @@ parent_document: "N/A"
 - **ORM:** Django ORM + migrations ONLY. No raw SQL unless performance-critical and documented.
 - **Auth:** JWT via `apps.authentication`. Every endpoint must enforce auth + tenant isolation.
 - **Tenant isolation:** ALL queries filter by `tenant_id` or prove SUPER_ADMIN/platform auth.
-- **Messages:** Use `common/messages.py` + `get_message()` for user-facing strings.
-- **Rate limits:** Enforced via `common/plan_enforcement.py` decorators.
+- **Messages:** Use the `common/messages/` package + `get_message()` for user-facing strings.
+- **Rate limits:** Redis-backed middleware in `common/rate_limit.py`; plan quotas enforced via `common/plan_enforcement.py`.
 - **File size:** Keep `.py` files under 650 lines.
 
 ## Frontend Standards
@@ -150,7 +59,7 @@ parent_document: "N/A"
 - **Stack:** Next.js 14, React 18, TypeScript, Tailwind ONLY. No Vue, Angular, Lit, Alpine.
 - **Components:** Reuse existing components, layouts, API helpers, auth helpers, i18n conventions.
 - **States:** Do not fake successful UI states.
-- **Strings:** Use existing localization pattern. Spanish default.
+- **Strings:** Use existing localization pattern (`t()` / i18n keys). Spanish default.
 
 ## Testing Standards
 
@@ -165,7 +74,7 @@ parent_document: "N/A"
   ```bash
   export PLAYWRIGHT_BASE_URL=https://rewards.loyallia.com
   export E2E_ALLOW_HOSTS=rewards.loyallia.com
-  cd frontend && npx playwright test --project=full
+  cd frontend && npx playwright test --config=playwright.production.config.ts --project=full
   ```
 - **Do NOT** run tests against standalone PostgreSQL, SQLite, or host venv.
 - Playwright tests must NOT mutate Vault secrets, factory reset, or seed demo data.
@@ -182,6 +91,12 @@ parent_document: "N/A"
 - Frontend: `cd frontend && npm run typecheck` → 0 errors
 - Frontend: `cd frontend && npm run test:unit` → all pass
 - Frontend: `cd frontend && npm run build` → exit 0
+
+## Git Commits
+
+- Commit under the operator's configured git identity (`git config user.name` / `user.email`).
+- Never add AI-tool attribution, `Co-Authored-By` trailers, or generated-with signatures to commits or PRs.
+- Write commit messages in the operator's voice; reference real behavior changes only.
 
 ## SysAdmin & Destructive Ops
 

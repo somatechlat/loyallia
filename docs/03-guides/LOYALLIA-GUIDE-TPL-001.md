@@ -1,9 +1,9 @@
 ---
 title: "Wallet Card Templates Guide"
 document_id: "LOYALLIA-GUIDE-TPL-001"
-version: "1.0"
+version: "1.1"
 status: "draft"
-last_updated: "2026-09-30"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -38,8 +38,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-GUIDE-TPL-001 |
 | **Title** | Wallet Card Templates Guide |
-| **Version** | 1.0 |
-| **Date** | 2026-09-30 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -59,6 +59,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-30 | Engineering Lead | Initial release. Documents the 31 system presets, `WalletTemplate` shape, registry, gallery components, and the field-application rule. |
+| 1.1 | 2026-12-08 | Engineering Lead | Audit alignment: gallery component line counts corrected (`TemplateGallery` 642, `TemplatePreviewModal` 572). |
 
 ### Distribution List
 
@@ -87,7 +88,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ---
@@ -268,7 +269,7 @@ Observed distinct `paletteKey` counts: stamp 4; cashback, coupon, gift_certifica
 
 ## 6. Gallery components
 
-### `TemplateGallery` at `studio/TemplateGallery.tsx` (639 lines)
+### `TemplateGallery` at `studio/TemplateGallery.tsx` (642 lines)
 
 Modal gallery. Tabs for `system` / `user` / `ai`. Text search across name, description and tags. Industry dropdown and card-type dropdown. Category chips (`role="tablist"`, one chip per card type plus `all`). Responsive card grid: `grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`. Keyboard navigation across `button[data-template-card-btn]` via `handleGridKeyDown`. Rename, duplicate, delete and favourite actions for user and AI templates. All chrome labels go through `t()`.
 
@@ -276,7 +277,7 @@ Modal gallery. Tabs for `system` / `user` / `ai`. Text search across name, descr
 
 Renders a live mini pass preview. `TemplateMiniPreview` builds it from `getCardPalette(template.paletteKey ?? template.cardType)`: gradient background, text and textMuted colours, progress slots using `palette.accent` (filled) and `palette.accentSoft` (empty), and an accent bar. The selected card rings with `palette.accent` and `CARD_SHADOW.lift`-equivalent depth. Option buttons are labelled through `t('wallet.studio.templateCard.options')`.
 
-### `TemplatePreviewModal` at `studio/TemplatePreviewModal.tsx` (570 lines)
+### `TemplatePreviewModal` at `studio/TemplatePreviewModal.tsx` (572 lines)
 
 Full WYSIWYG preview. Pixel-accurate design-system card at iPhone scale with an Apple/Google variant toggle (`data-testid="preview-platform-toggle"`, `aria-pressed` per variant). Apple uses `AppleWalletCard` and the PassKit store-card corner (`CARD_RADIUS.apple`, 18px). Google uses `GoogleWalletCard` and the taller Wallet sheet corner (`CARD_RADIUS.google`, 28px). Fields are mapped through `mapFieldsToApple` / `mapFieldsToGoogle`. A secondary device-frame mode shows the card inside `DeviceFrame`.
 

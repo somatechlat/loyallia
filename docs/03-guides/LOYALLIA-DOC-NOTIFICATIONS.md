@@ -1,9 +1,9 @@
 ---
 title: "Notifications Subsystem Guide"
 document_id: "LOYALLIA-DOC-NOTIFICATIONS.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-10-24"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-NOTIFICATIONS.MD |
 | **Title** | Notifications Subsystem Guide |
-| **Version** | 1.1 |
-| **Date** | 2026-10-24 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -42,6 +42,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): documented `common/transactional_email.py` transport (dedicated `TRANSACTIONAL_EMAIL_*` SMTP or fallback to Django's configured `EMAIL_BACKEND`) and `TransactionalEmailError`. |
+| 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: reward-notification wiring corrected (`send_reward_notification` / `send_reward_ready_notification` ARE dispatched by redemption strategies via `_dispatch_unlock_events`); Docker-only test commands. |
 
 ### Distribution List
 
@@ -67,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -282,7 +283,7 @@ All notification endpoints are mounted under `/api/v1/notifications/`.
 | `cards` | `Card` M2M on `CampaignRun` for program-targeted campaigns | `target_program_ids` filtering |
 | `tenants` | All notifications scoped by `tenant`; `WhatsAppSession` tracks bridge state | `TenantMiddleware` provides `request.tenant` |
 | `billing` | Plan limits enforce channel quotas | `check_plan_limit(tenant, "emails_month", write=True)` before campaign dispatch |
-| `redemption` | `NotificationService.send_reward_notification()` exists but is not currently called by redemption strategies | Reward push notifications are not yet wired end-to-end |
+| `redemption` | `NotificationService.send_reward_notification()` / `send_reward_ready_notification()` are dispatched by redemption strategies via `_dispatch_unlock_events()` (`apps/redemption/strategies/base.py`, post-commit) | Reward-unlock and tier-upgrade notifications ARE wired end-to-end |
 | `automation` | Celery tasks scheduled by automation rules | `send_birthday_notifications`, `send_inactive_reminders` |
 | `audit` | Campaign creation logged via `log_action()` | `resource_type="campaign"` |
 
@@ -330,10 +331,9 @@ All notification endpoints are mounted under `/api/v1/notifications/`.
 ### Running Notification Tests
 
 ```bash
-cd backend
-pytest tests/test_api.py -k "notification or campaign" -v
-pytest tests/test_campaign_accounting.py -v
-pytest tests/test_services.py -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_api.py -k "notification or campaign" -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_campaign_accounting.py -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_services.py -v
 ```
 
 ### Key Test Patterns

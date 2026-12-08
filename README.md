@@ -1,187 +1,81 @@
----
-title: "Loyallia Project README"
-document_id: "LOYALLIA-README-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
-
-## DOCUMENT CONTROL
-
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-README-001 |
-| **Title** | Loyallia Project README |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | Spanish |
-| **Format** | Markdown (.md) |
-| **Location** | `README.md` |
-
-### Revision History
-
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-
-### Distribution List
-
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
-
-### Related Documents
-
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
-
-### Change Control Process
-
-1. All changes to this document MUST be recorded in the Revision History table above.
-2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
-3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
 # Loyallia — Digital Loyalty Platform
 
-> **Plataforma inteligente de fidelización digital.**
-> Powered by SomaTech LAT.
+> Owner: Engineering Lead · Version: 1.0 · Review: 2026-12-08 · Classification: internal
 
----
-
-## Documentation Index
-
-| Document | Path | Description |
-|----------|------|-------------|
-| **Documentation Index** | `docs/LOYALLIA-DOC-00-INDEX.md` | Master index of all project documentation |
-| **SRS (Complete)** | `docs/09-archive/superseded-planning/SRS_Loyallia_COMPLETE.md` | Full ISO/IEC 29148:2018 Software Requirements Specification |
-| **Architecture & Diagrams** | `docs/02-architecture/LOYALLIA-DOC-ARCHITECTURE.md` | System architecture, sequence diagrams, flowcharts, ERD (Mermaid) |
-| **Port Authority** | `docs/08-references/PORT_AUTHORITY.md` | Development port map |
-| **Audit Report** | `docs/07-reviews/audit/FULL_SYSTEM_AUDIT_REPORT.md` | Latest full codebase audit report |
-| **Handoff** | `docs/09-archive/HANDOFF.md` | Historical handoff (archived) |
-| **Docker Compose** | `docker-compose.yml` | Full local/staging stack — all open source |
+> Plataforma inteligente de fidelización digital. Powered by SomaTech LAT.
 
 ---
 
 ## Platform Overview
 
-Loyallia enables businesses to run digital loyalty programs delivered natively through **Apple Wallet** and **Google Wallet** — **zero customer app installation required**.
+Loyallia enables businesses to run digital loyalty programs delivered natively through **Apple Wallet** and **Google Wallet** — **zero customer app installation required**. It is a multi-tenant SaaS: each business (tenant) manages programs, customers, campaigns, and analytics from a Next.js dashboard, while staff redeem passes through a browser-based scanner PWA.
 
 ### Key Modules
 
 | # | Module |
 |---|--------|
-| 1 | Authentication & Multi-Tenant Management |
+| 1 | Authentication & Multi-Tenant Management (JWT, RBAC: OWNER / MANAGER / STAFF / SUPER_ADMIN) |
 | 2 | Digital Card Engine — **10 Card Types** |
-| 3 | Scanner PWA (Staff — browser-based, no app store needed) |
-| 4 | Business Dashboard (Next.js) |
-| 5 | Push Notifications + Geo-Fencing (≤100m) |
+| 3 | Scanner PWA (staff — browser-based, no app store needed) |
+| 4 | Business Dashboard (Next.js 14) |
+| 5 | Push Notifications (Apple APNs + Google Wallet updates) and location features (plan-gated `geo_fencing`) |
 | 6 | Intelligent Automation Engine |
 | 7 | Customer Segmentation & Retargeting |
 | 8 | Analytics & KPI Reporting |
 | 9 | Referral Program Engine |
-| 10 | Subscription & Billing (Manual gateway + IVA) |
-| 11 | Customer Wallet Experience |
+| 10 | Subscription & Billing (manual gateway verification + IVA) |
+| 11 | Customer Wallet Experience (enrollment pages, customer portal, pass pages) |
 | 12 | REST API & Integration Layer (Django Ninja) |
 | 13 | Super-Admin Panel |
 | 14 | Agent API (Enterprise — AI Assistant) |
 | 15 | Audit & Compliance (LOPDP/GDPR) |
-| 16 | i18n — Multi-Language (ES, EN, FR, DE) |
+| 16 | i18n — Spanish (`es`, default fallback) and English (`en`) |
 
 ### 10 Loyalty Card Types
 
-1. **Stamp Card** — Buy 9, get 1 free
+1. **Stamp Card** — buy N, get 1 free (e.g. buy 9, get 1 free)
 2. **Cashback** — % credit on purchases
-3. **Coupon** — Single-use high-value discount
-4. **Affiliate Card** — Register for promotions
-5. **Discount Card** — Multi-tier discount levels
-6. **Gift Certificate** — Prepaid digital gift
-7. **VIP Membership** — Recurring revenue club
+3. **Coupon** — single-use high-value discount
+4. **Affiliate Card** — register for promotions
+5. **Discount Card** — multi-tier discount levels
+6. **Gift Certificate** — prepaid digital gift
+7. **VIP Membership** — recurring revenue club
 8. **Corporate Discount** — B2B wholesale pricing
-9. **Referral Pass** — Viral customer acquisition
-10. **Multipass** — Prepaid stamp bundles
+9. **Referral Pass** — viral customer acquisition
+10. **Multipass** — prepaid stamp bundles
 
 ---
 
 ## Scanner App — Important Architecture Note
 
 > **The normal phone camera IS used for customer enrollment.**
-> Customers scan the business QR poster → browser opens → fill form → Wallet pass saved.
+> Customers scan the business QR poster → browser opens → enrollment page (`/enroll/<program-slug>`) → fill form → Wallet pass saved.
 > No app download required for customers.
 
-> **Business staff use the Loyallia Scanner PWA** (a web app opened in the phone browser at `loyallia.com/scanner`).
+> **Business staff use the Loyallia Scanner PWA** (a web app opened in the phone browser at `/scanner/scan`).
 > The PWA uses the browser camera API to scan customer Wallet pass QR codes and record transactions via the API.
 > **No app store required for staff either.**
 
 ---
 
-## Technology Stack (All Open Source)
+## Technology Stack
 
 | Layer | Technology |
 |-------|-----------|
-| Backend API | Django 5 + Django Ninja |
-| ORM | Django ORM + PostgreSQL 17.4 |
-| Dashboard | Next.js 14 (React 18) |
+| Backend API | Django 5 + Django Ninja (Python 3.13) |
+| ORM | Django ORM + PostgreSQL 17.4 (primary + replica) |
+| Dashboard | Next.js 14 (React 18, TypeScript, Tailwind, Node 22) |
 | Scanner | Progressive Web App (browser-based) |
 | Task Queue | Celery 5 + Redis 7 |
 | Scheduler | Celery Beat + django-celery-beat |
-| Connection Pool | PgBouncer |
+| Connection Pool | PgBouncer (transaction mode) |
 | File Storage | MinIO (S3-compatible) |
-| Reverse Proxy | Nginx (production) |
+| Reverse Proxy | Nginx (host-level, not in Docker) |
 | Worker Monitor | Flower |
-| Secret Management | HashiCorp Vault |
-| Payment Gateway | Manual verification (pluggable) |
-| Containers | Docker + Docker Compose |
-| Monitoring | Prometheus + Grafana + Loki |
+| Secret Management | HashiCorp Vault (KV v2) |
+| Payment Gateway | Manual admin verification (pluggable gateway abstraction) |
+| Containers | Docker + Docker Compose (22 services) |
+| Monitoring | Prometheus + Grafana + Loki + Alertmanager |
 
 ---
 
@@ -191,27 +85,33 @@ Loyallia enables businesses to run digital loyalty programs delivered natively t
 # 1. Clone and enter repo
 git clone <repo> loyallia && cd loyallia
 
-# 2. Start all services (builds images + migrates + seeds data + inits Vault)
+# 2. Ensure local bootstrap secrets exist (git-ignored; operator-provided).
+#    vault-init seeds Vault from ./.bootstrap_secrets.env at startup.
+#    Never commit or document secret values.
+
+# 3. Start all services (builds images; api applies migrations; vault-init
+#    initializes/unseals Vault and seeds it from the bootstrap file)
 docker compose up -d --build
 
-# 3. Vault must be configured with local operator credentials.
-#    Do not commit or document secret values.
+# 4. Seed canonical data (plans + platform settings; run once after first start)
+docker exec loyallia-api python manage.py seed_subscription_plans
+docker exec loyallia-api python manage.py seed_platform_settings
 
-# 4. Access points
+# 5. Access points
 # Dashboard:       http://localhost:33906
 # SuperAdmin:      http://localhost:33906/superadmin/settings
 # API Docs:        http://localhost:33905/api/v1/docs/
 # API Health:      http://localhost:33905/api/v1/health/
 # MinIO Console:   http://localhost:33904
 # Flower:          http://localhost:33907
-# Vault UI:        http://localhost:33908
+# Vault UI:        https://localhost:33908
 # Grafana:         http://localhost:33910
 # Prometheus:      http://localhost:33909
 ```
 
 ### Credential Setup (One-Time)
 
-All secrets are stored in **HashiCorp Vault** (`secret/data/loyallia/production`).
+All secrets are stored in **HashiCorp Vault** (`secret/data/loyallia/<environment>` — `development` locally, `production` in production). There are **no secrets in `.env`, code, or Git**; `.env` carries non-secret configuration only.
 
 Run the local readiness checks before claiming any integration is configured.
 
@@ -225,19 +125,25 @@ To update credentials via UI:
 
 ## Service Ports (33900+ Range)
 
-| Port  | Service           | Internal Port | Notes              |
-|-------|-------------------|---------------|--------------------|
-| 33900 | PostgreSQL 17     | 5432          | Primary database   |
-| 33901 | PgBouncer         | 6432          | Connection pooling |
-| 33902 | Redis 7           | 6379          | Cache + Celery     |
-| 33903 | MinIO (API)       | 9000          | File storage       |
-| 33904 | MinIO (Console)   | 9001          | Admin UI           |
-| 33905 | Django API        | 8000          | REST API           |
-| 33906 | Next.js Dashboard | 3000          | Frontend           |
-| 33907 | Flower            | 5555          | Celery monitor     |
-| 33908 | HashiCorp Vault   | 8200          | Secrets            |
-| 33909 | Prometheus        | 9090          | Metrics            |
-| 33910 | Grafana           | 3000          | Dashboards         |
+| Port  | Service           | Internal Port | Notes                       |
+|-------|-------------------|---------------|-----------------------------|
+| 33900 | PostgreSQL 17     | 5432          | Primary database            |
+| 33901 | PgBouncer         | 6432          | Connection pooling          |
+| 33902 | Redis 7           | 6379          | Cache + Celery              |
+| 33903 | MinIO (API)       | 9000          | File storage                |
+| 33904 | MinIO (Console)   | 9001          | Admin UI                    |
+| 33905 | Django API        | 8000          | REST API                    |
+| 33906 | Next.js Dashboard | 3000          | Frontend                    |
+| 33907 | Flower            | 5555          | Celery monitor              |
+| 33908 | HashiCorp Vault   | 8200          | Secrets (HTTPS/TLS)         |
+| 33909 | Prometheus        | 9090          | Metrics                     |
+| 33910 | Grafana           | 3000          | Dashboards                  |
+| 33911 | PostgreSQL replica| 5432          | Read replica                |
+| 33912 | Loki              | 3100          | Log aggregation             |
+| 33914 | WhatsApp bridge   | 3001          | Baileys bridge              |
+| 34200 | AI agent service  | 80            | AI assistant backend        |
+
+> All dev ports bind `127.0.0.1` by default. Set `DOCKER_BIND_HOST=0.0.0.0` to expose nginx/alertmanager/redis-sentinel on all interfaces (LAN/mobile testing).
 
 > **Memory Budget**: 12GB total cluster limit (~9.4GB allocated, headroom for OS/Docker). See `docker-compose.yml` header for per-service allocation.
 
@@ -252,11 +158,28 @@ To update credentials via UI:
 | Professional | $75 | $750 | ❌ | ❌ | ✅ |
 | Enterprise | $149 | $1,490 | ✅ | ✅ | ✅ |
 
+Canonical source: `backend/apps/billing/fixtures/subscription_plans.json` (seeded by `seed_subscription_plans`).
+
+---
+
+## Documentation Index
+
+| Document | Path | Description |
+|----------|------|-------------|
+| **Start Here** | `docs/01-start-here/LOYALLIA-DOC-START_HERE.md` | Developer onboarding: product, stack, local setup, repo map |
+| **Agent Onboarding** | `docs/01-start-here/LOYALLIA-DOC-AGENT_ONBOARDING.md` | Coding-agent onboarding: rules, workflow, credentials, E2E |
+| **Documentation Index** | `docs/LOYALLIA-DOC-00-INDEX.md` | Master index of all project documentation |
+| **Architecture & Diagrams** | `docs/02-architecture/LOYALLIA-DOC-ARCHITECTURE.md` | System architecture, sequence diagrams, flowcharts, ERD (Mermaid) |
+| **Port Authority** | `docs/08-references/LOYALLIA-DOC-PORT_AUTHORITY.md` | Port map |
+| **Docker Compose** | `docker-compose.yml` | Full local/staging stack — all open source |
+
 ---
 
 ## Development
 
 ### Running Tests
+
+Backend tests run **inside Docker only** (they resolve hostnames like `postgres`, `redis`, `vault` on the compose network).
 
 #### Backend — Unit Tests
 ```bash
@@ -267,6 +190,11 @@ docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q
 #### Backend — Integration Tests (PgBouncer path)
 ```bash
 docker exec loyallia-api pytest --ds=loyallia.settings.test_integration
+```
+
+#### Frontend — Unit Tests
+```bash
+cd frontend && npm run test:unit
 ```
 
 #### E2E — By Module (~1-2 min each)
@@ -287,25 +215,30 @@ npm run test:e2e:security      # SRS hardening, rate limits
 npm run test:e2e:superadmin    # Platform admin, tenant mgmt
 ```
 
-#### E2E — Full Suite (~20 min)
+#### E2E — Full Suite
 ```bash
 cd frontend && npm run test:e2e
 ```
+
+#### E2E — Against Production
+```bash
+cd frontend && npm run test:e2e:prod:smoke   # read-only smoke
+cd frontend && npm run test:e2e:prod         # full suite (serial, 1 worker)
+```
+See `docs/03-guides/LOYALLIA-DOC-PRODUCTION_E2E_TESTING.md` for the full production E2E guide.
 
 ### Code Quality
 
 ```bash
 cd backend
-ruff check .              # Linting
-black --check .           # Formatting
-find . -name '*.py' | xargs wc -l | awk '$1>600'  # File size check
+python3 -m ruff check .        # Linting
+python3 -m ruff format --check .  # Formatting
+find . -name '*.py' | xargs wc -l | awk '$1>650'  # File size check
 ```
 
 ### Environment Variables
 
-All configuration is via environment variables in your `.env` file.
-Set `DOCKER_BIND_HOST=0.0.0.0` to expose ports on all interfaces (LAN/mobile testing).
-Default is `127.0.0.1` (localhost-only). Secrets are managed through HashiCorp Vault.
+Non-secret configuration is provided via environment variables in your `.env` file (or `docker-compose.override.yml`). **Secrets are never placed in `.env`** — they are managed exclusively through HashiCorp Vault. Set `DOCKER_BIND_HOST=0.0.0.0` to expose ports on all interfaces (LAN/mobile testing). Default is `127.0.0.1` (localhost-only).
 
 **Frontend (Next.js) required variables** — set in `frontend/.env.local` (dev) or as
 build args (production). `NEXT_PUBLIC_*` values are inlined at build time:
@@ -325,5 +258,4 @@ See `frontend/README.md` for the full frontend variable list.
 
 ---
 
-*SRS Standard: ISO/IEC/IEEE 29148:2018 — Requirements Engineering*
 *Platform: Loyallia by SomaTech LAT*

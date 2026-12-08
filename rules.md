@@ -1,99 +1,8 @@
----
-title: "Loyallia Agent Rules And Coding Standards"
-document_id: "LOYALLIA-RULES-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
-
-## DOCUMENT CONTROL
-
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-RULES-001 |
-| **Title** | Loyallia Agent Rules And Coding Standards |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `rules.md` |
-
-### Revision History
-
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-
-### Distribution List
-
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
-
-### Related Documents
-
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
-
-### Change Control Process
-
-1. All changes to this document MUST be recorded in the Revision History table above.
-2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
-3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
 # Loyallia Agent Rules And Coding Standards
 
-Project-specific standards for Loyallia. The codebase is the source of truth. These rules describe the required standard for new work and production-readiness work; existing legacy code or tests may need remediation before they comply.
+> Owner: Engineering Lead · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+
+Project-specific standards for Loyallia. The codebase is the source of truth. These rules describe the required standard for new work and production-readiness work; existing legacy code, tests, or docs may need remediation before they comply.
 
 ## Project Identity
 
@@ -101,15 +10,16 @@ Project-specific standards for Loyallia. The codebase is the source of truth. Th
 - Product: Digital loyalty, wallet passes, campaigns, analytics, billing, scanner PWA, and SaaS administration
 - Backend: Django 5, Django Ninja, Django ORM, PostgreSQL 17.4, Celery 5, Python 3.13
 - Frontend: Next.js 14, React 18, TypeScript, Tailwind, Node 22
-- Runtime: Docker Compose (22 containers), PgBouncer, MinIO, Redis 7.4 + Sentinel, HashiCorp Vault 1.19
+- Runtime: Docker Compose (22 services, including `minio-init` / `vault-init` init containers), PgBouncer, MinIO, Redis 7.4 + Sentinel, HashiCorp Vault 1.19
 - Proxy: Nginx 1.24 (host-level, not in Docker)
 - Monitoring: Prometheus 3.3, Grafana 12, Loki 3.5, Alertmanager 0.28
-- Messaging: WhatsApp bridge (Baileys), Celery workers (4 queues: default, pass_generation, push_delivery, sms_delivery), Flower
+- Messaging: WhatsApp bridge (Baileys), Celery workers on 7 queues (`default`, `email`, `billing`, `whatsapp_delivery`, `sms_delivery`, `pass_generation`, `push_delivery`), Flower
 - Database: PostgreSQL 17.4 primary + replica, PgBouncer (transaction mode)
 - Secrets: HashiCorp Vault KV v2 (runtime file injection, 5-min cache TTL)
 - Storage: MinIO (S3-compatible) for wallet passes and assets
-- Tests: pytest (Docker only), Vitest, Playwright (46 E2E spec files)
+- Tests: pytest (Docker only), Vitest, Playwright (54 E2E spec files)
 - Roles: OWNER, MANAGER, STAFF, SUPER_ADMIN
+- Locale: Spanish (`es`) is the default/fallback locale for user-facing UI strings; English (`en`) is supported. Documentation is English; Spanish appears only as UI string examples.
 - Production domain: rewards.loyallia.com
 - Compliance posture: LOPDP/GDPR, ISO 27001, ISO 9001, ISO 42010, ISO 8601
 
@@ -145,7 +55,7 @@ If any required context is missing and cannot be discovered from the repo, ask b
 - Use Django ORM only for models and database access.
 - Use Django migrations only for schema changes.
 - Do not introduce FastAPI, Starlette, uvicorn, SQLAlchemy, Alembic, or unrelated backend frameworks.
-- Backend API errors and user-facing messages must use `common/messages.py` and `get_message()` where the touched area follows that pattern.
+- Backend API errors and user-facing messages must use the `common/messages/` package and `get_message()` where the touched area follows that pattern.
 - New backend code must enforce authentication, authorization, validation, error handling, and tenant isolation.
 - Tenant-owned queries must filter by tenant or prove SUPER_ADMIN/platform-level authorization.
 
@@ -155,7 +65,7 @@ If any required context is missing and cannot be discovered from the repo, ask b
 - Do not introduce Lit, Vue, Angular, Alpine, or another frontend framework.
 - Prefer existing components, layout patterns, API helpers, auth helpers, and i18n conventions.
 - Do not fake successful UI states.
-- New or changed user-facing strings should use the existing localization pattern where the touched area supports it.
+- New or changed user-facing strings should use the existing localization pattern (`t()` / i18n keys) where the touched area supports it.
 - Avoid unrelated visual or structural redesigns.
 
 ## Secrets And Vault
@@ -167,8 +77,14 @@ If any required context is missing and cannot be discovered from the repo, ask b
 - Do not write Vault secrets from normal E2E tests.
 - Do not wipe Vault secrets.
 - Vault writes must be SUPER_ADMIN-only, allowlisted, validated, and audited.
-- Files under `certs/` may contain real local credentials. Do not add those credentials to Git.
+- Files under `certs/` may contain real local credentials (git-ignored; only `certs/README.md` is tracked). Do not add those credentials to Git.
 - Development and production bootstrap secrets (`.bootstrap_secrets.*.env`) MUST use separate credentials. A dev environment compromise must not grant access to production services.
+
+## Git Commits And PRs
+
+- Commit under the operator's configured git identity (`git config user.name` / `user.email`), as if the operator wrote the change.
+- Never add AI-tool attribution, `Co-Authored-By` trailers, generated-with signatures, or session links to commits or PRs.
+- Commit messages describe real behavior changes in the operator's voice; no placeholder or speculative messages.
 
 ## SysAdmin And Destructive Operations
 
@@ -194,6 +110,11 @@ If any required context is missing and cannot be discovered from the repo, ask b
 
 ## Testing Rules
 
+- Backend tests run INSIDE the `loyallia-api` container (or against the running Docker cluster) — never against standalone PostgreSQL, SQLite, or a host virtualenv:
+  ```bash
+  docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q
+  ```
+- Integration tests use `--ds=loyallia.settings.test_integration` through PgBouncer.
 - Production-readiness evidence must come from real code paths, real servers, and real API responses.
 - Do not use mocked routes or mocked APIs as proof of production readiness.
 - Playwright tests must not mutate Vault secrets.
@@ -225,7 +146,7 @@ If any required context is missing and cannot be discovered from the repo, ask b
 Backend gates before merge or release:
 
 - `cd backend && python3 -m ruff check .`
-- `cd backend && python3 -m pytest -q`
+- `docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q`
 - migration drift check when migrations are touched
 - production/Vault readiness checks when settings or secrets are touched
 
@@ -273,23 +194,13 @@ The codebase is the single source of truth. Documentation must reflect the actua
 
 ### Documentation Naming Convention
 
-- **File Format:** `SEMANTIC-NAME.md` (UPPERCASE, hyphens, descriptive). Examples:
-  - `SRS-Loyallia-Odoo-CRM-Integration.md`
-  - `REVIEW-Architecture-Patterns.md`
-  - `RUNBOOK-Deployment-Guide.md`
-- **Document ID Format:** `PROJECT-CATEGORY-NNN` (uppercase, hyphens). Examples:
-  - `LOYALLIA-SRS-001` (main SRS)
-  - `LOYALLIA-SRS-ODOO-CRM-001` (module SRS)
-  - `LOYALLIA-SRS-HARDENING-001` (hardening SRS)
-  - `LOY-ISMS-001` (ISMS scope)
-  - `SRS-LOY-WPS-001` (wallet pass studio sub-SRS)
-- **Version:** `vMAJOR.MINOR` in document frontmatter (e.g., `1.0`, `2.1`)
-- **Status:** `draft | review | approved | deprecated` in frontmatter (exact values, lowercase)
-- **Owner:** Named role (e.g., "Engineering Lead"), not person name
-- **Author:** Named role (e.g., "Engineering Lead"), not person name
-- **Approver:** Named role (e.g., "Product Owner"), not person name
+- **File Format:** `LOYALLIA-DOC-<NAME>.md` (UPPERCASE, hyphens, descriptive), e.g. `LOYALLIA-DOC-START_HERE.md`, `LOYALLIA-DOC-ARCHITECTURE.md`. A small number of legacy `LOYALLIA-GUIDE-*-001.md` files remain under `docs/03-guides/`; keep their names for inbound-link stability and follow `LOYALLIA-DOC-<NAME>.md` for anything new.
+- **Document ID Format:** `LOYALLIA-<CATEGORY>-NNN` (uppercase, hyphens), e.g. `LOYALLIA-DOC-001`, `LOYALLIA-SRS-001`, `LOY-ISMS-001`.
+- **Version:** `MAJOR.MINOR` (e.g., `1.0`, `2.1`)
+- **Status:** `draft | review | approved | deprecated` (exact values, lowercase)
+- **Owner / Author / Approver:** Named role (e.g., "Engineering Lead"), not person name
 - **Dates:** ISO 8601 format (`2026-09-09`, not `09/09/2026` or `Sep 9, 2026`)
-- **Language:** English for technical docs, Spanish for user-facing content
+- **Language:** English for documentation, Spanish only as user-facing UI string examples
 
 ### Documentation Structure
 
@@ -300,133 +211,35 @@ The codebase is the single source of truth. Documentation must reflect the actua
 - `docs/04-runbooks/` — Operational procedures
 - `docs/05-compliance/` — Regulatory and ISO compliance
 - `docs/06-planning/` — SRS, roadmaps, implementation plans
-- `docs/07-reviews/` — Audit reports (ISO 19011)
-- `docs/08-references/` — Port authority, credentials setup
-- `docs/09-archive/` — Deprecated or superseded docs
+- `docs/07-reviews/` — Standing review standards (point-in-time reviews live in git history)
+- `docs/08-references/` — Port authority, credentials setup, client record
+- Obsolete docs are hard-deleted; git history is the audit trail (no archive folder)
 
 ### Documentation Rules
 
-- Every doc must have a frontmatter block with: title, version, status, last_updated, owner.
-- Deprecated docs must be moved to `docs/09-archive/` with a deprecation notice.
-- No duplicate docs covering the same topic. If a newer version exists, archive the old one.
+- Every doc must open with a controlled header line (see below).
+- Deprecated docs must be moved to `docs/09-archive/` with a deprecation notice (or hard-deleted when the owner chooses removal over archiving).
+- No duplicate docs covering the same topic. If a newer version exists, archive or delete the old one.
 - Code examples in docs must match actual code (verify before publishing).
 - API documentation must be generated from code (OpenAPI), not hand-written.
 - User-facing strings in code must use i18n keys, never hardcoded text.
+- Documentation must not contain secrets, passwords, tokens, private keys, or production server IPs (use a `<prod-server-ip>` placeholder).
 
-### MANDATORY — ISO-Compliant Document Control Specification (ZERO TOLERANCE)
+### MANDATORY — Controlled Document Header
 
-**Every agent creating or modifying ANY documentation file in this project MUST include ALL of the following document controls. No exceptions. Omitting any control is a violation.**
-
-#### 1. YAML Frontmatter (REQUIRED — top of every .md file)
-
-Every documentation file MUST begin with a YAML frontmatter block containing AT MINIMUM:
-
-```yaml
----
-title: "Descriptive title of the document"
-document_id: "UNIQUE-DOC-ID-NNN"
-version: "MAJOR.MINOR"
-status: "draft | review | approved | deprecated"
-last_updated: "YYYY-MM-DD"
-author: "Role Name (NOT a person name)"
-owner: "Role Name (NOT a person name)"
-approver: "Role Name (NOT a person name)"
-classification: "Internal Use | Confidential | Restricted"
-confidentiality: "Description of who may access"
-review_cycle: "When the document must be reviewed"
----
-```
-
-#### 2. Document Control Table (REQUIRED — Section: DOCUMENT CONTROL)
-
-Every documentation file MUST include a `## DOCUMENT CONTROL` section with a field/value table containing ALL of these fields:
-
-| Required Field | Description |
-|----------------|-------------|
-| Document ID | Unique identifier (e.g., `LOYALLIA-SRS-001`) |
-| Title | Full descriptive title |
-| Version | `MAJOR.MINOR` format |
-| Date | ISO 8601 `YYYY-MM-DD` |
-| Author | Role name, not person |
-| Approver | Role name, not person |
-| Owner | Role name, not person |
-| Classification | Internal Use / Confidential / Restricted |
-| Confidentiality | Who may access this document |
-| Review Cycle | When document must be reviewed |
-| Status | `draft` / `review` / `approved` / `deprecated` |
-| Standard | Applicable ISO standard(s) |
-| Parent Document | Parent doc ID (or N/A) |
-| Supersedes | Previous version doc ID (or N/A) |
-| Language | English / Spanish |
-| Format | File format (.md, .pdf, etc.) |
-| Location | File path from repo root |
-
-#### 3. Revision History Table (REQUIRED — Subsection of DOCUMENT CONTROL)
-
-Every documentation file MUST include a `### Revision History` table:
+**Every documentation file MUST open with a controlled header line (ZERO TOLERANCE):**
 
 ```markdown
-### Revision History
-
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 0.1 | YYYY-MM-DD | Role | Initial draft |
+> Owner: <team/role> · Version: <MAJOR.MINOR> · Review: <YYYY-MM-DD> · Classification: internal
 ```
 
-#### 4. Distribution List (REQUIRED — Subsection of DOCUMENT CONTROL)
+Rules:
 
-Every documentation file MUST include a `### Distribution List` table:
+- Directly under (or in place of) the document title, before any content.
+- `Owner` is a role, not a person. `Review` is the next review date (ISO 8601).
+- When the document is modified, bump `Version` and `Review` and record the change.
 
-```markdown
-### Distribution List
-
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Name/Role | Role | Why they receive this document |
-```
-
-#### 5. Related Documents (REQUIRED — Subsection of DOCUMENT CONTROL)
-
-Every documentation file MUST include a `### Related Documents` table:
-
-```markdown
-### Related Documents
-
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| DOC-ID | Title | Parent / Sibling / Reference / Child |
-```
-
-#### 6. Change Control Process (REQUIRED — Subsection of DOCUMENT CONTROL)
-
-Every documentation file MUST include a `### Change Control Process` section with numbered rules covering:
-
-- How changes are recorded
-- Status transition rules (`draft` → `review` → `approved` → `active` → `deprecated` → `archived`)
-- Versioning rules (minor for corrections, major for scope changes)
-- Deprecation rules (move to `docs/09-archive/`)
-- Date format rule (ISO 8601)
-
-#### 7. Document Approval (REQUIRED — End of document)
-
-Every documentation file MUST end with a `## DOCUMENT APPROVAL` section containing:
-
-- Approval table with columns: Role, Name, Signature, Date, Decision
-- Document Lifecycle table with columns: State, Date, Actor, Notes
-- Next Review Date table with trigger conditions
-
-#### 8. Consistency Rule
-
-The frontmatter fields, header block fields, and Document Control table fields MUST all match exactly. Any inconsistency between these three locations is a violation.
-
-#### Enforcement
-
-- Agents MUST verify all 7 document controls are present before marking any documentation task as complete.
-- Agents MUST NOT create documentation files without the full document control structure.
-- Agents MUST update the Revision History table when making any change to an existing document.
-- Agents MUST update the `last_updated` frontmatter field and the `version` field when making changes.
-- The `docs/LOYALLIA-DOC-00-INDEX.md` MUST be updated when adding or renaming documentation files.
-- Reference specification: `docs/06-planning/SRS-Loyallia-Odoo-CRM-Integration.md` (lines 1-95) shows the canonical format.
+Formal policy, SRS, and compliance documents MAY additionally carry the full ISO document-control block (YAML frontmatter with `title` / `document_id` / `version` / `status` / `last_updated` / `owner`, a `## DOCUMENT CONTROL` table, Revision History, Distribution List, Related Documents, Change Control Process, and a `## DOCUMENT APPROVAL` section). When both are present, the fields must match exactly.
 
 ### ISO Audit Trail Requirements
 
@@ -473,3 +286,4 @@ The frontmatter fields, header block fields, and Document Control table fields M
 - Mutate Vault secrets from normal E2E tests.
 - Execute factory reset as readiness proof.
 - Execute seed-demo data in shared or production-like environments.
+- Add AI-tool attribution to commits or pull requests.

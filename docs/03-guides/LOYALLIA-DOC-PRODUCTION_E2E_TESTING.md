@@ -1,9 +1,9 @@
 ---
 title: "Production E2E Testing Guide"
 document_id: "LOYALLIA-DOC-PRODUCTION_E2E_TESTING.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-PRODUCTION_E2E_TESTING.MD |
 | **Title** | Production E2E Testing Guide |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -41,6 +41,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-08 | Engineering Lead | Audit alignment: spec counts corrected (54 Playwright spec files), production runs routed through `playwright.production.config.ts` (`npm run test:e2e:prod(:smoke)`), Node 22 prerequisite, command typo fixed. |
 
 ### Distribution List
 
@@ -66,7 +67,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -93,12 +94,12 @@ parent_document: "N/A"
 
 # Production E2E Testing Guide
 
-> **Last updated:** 2026-08-28
+> **Last updated:** 2026-12-08
 > **Status:** Production-ready — all infrastructure in place
 
 ## Overview
 
-Loyallia has a comprehensive Playwright E2E test suite (~233 tests across 46 spec files) that verifies all user journeys across all roles (SuperAdmin, Owner, Manager, Staff). Tests run against the **live production server** at `https://rewards.loyallia.com`.
+Loyallia has a comprehensive Playwright E2E test suite (54 spec files: 53 under `frontend/tests/e2e/suite/` plus `frontend/e2e/tests/chatbot.spec.ts`) that verifies all user journeys across all roles (SuperAdmin, Owner, Manager, Staff). Tests run against the **live production server** at `https://rewards.loyallia.com`.
 
 ## Architecture
 
@@ -155,7 +156,7 @@ Created by `provision_production_e2e_test_users` management command:
 ## Running Tests
 
 ### Prerequisites
-- Node.js 18+ installed locally
+- Node.js 22 installed locally (matches `frontend/` toolchain)
 - Playwright browsers installed (`npx playwright install chromium`)
 - `.auth/e2e-credentials.json` exists on server (created by provisioning command)
 
@@ -166,21 +167,25 @@ export PLAYWRIGHT_BASE_URL=https://rewards.loyallia.com
 export E2E_ALLOW_HOSTS=rewards.loyallia.com  # bypasses production safety block
 ```
 
+> **Always run production tests through `playwright.production.config.ts`** (serial execution, `workers: 1`). The npm scripts below wire this in automatically; if invoking `npx playwright test` directly, add `--config=playwright.production.config.ts`.
+
 ### Smoke Test (safe, read-only)
 
 ```bash
 cd frontend
-npx playwright test --project=auth,programs,customers,role-isolation
+npm run test:e2e:prod:smoke   # auth + programs + customers + role-isolation
 ```
 
 ### Full Suite
 
 ```bash
 cd frontend
-npx playwright test --project=full
+npm run test:e2e:prod         # --config=playwright.production.config.ts --project=full
 ```
 
 ### Individual Projects
+
+Append `--config=playwright.production.config.ts` when running these against production.
 
 ```bash
 npx playwright test --project=auth          # Login + routing
@@ -190,7 +195,7 @@ npx playwright test --project=team          # Team management
 npx playwright test --project=locations     # Location management
 npx playwright test --project=analytics     # Dashboard + analytics
 npx playwright test --project=automation    # Automation rules
-npx playwright test--project=campaigns     # Wallet/SMS/Email campaigns
+npx playwright test --project=campaigns     # Wallet/SMS/Email campaigns
 npx playwright test --project=scanner       # Scanner PWA (STAFF role)
 npx playwright test --project=superadmin    # Platform admin
 npx playwright test --project=role-isolation # RBAC boundaries
@@ -245,9 +250,9 @@ vault operator unseal <key3>
 ```
 
 ### Tests timeout
-Production may be slower than local. Increase timeout:
+Production may be slower than local. Increase timeout (keep serial execution):
 ```bash
-npx playwright test --timeout=120000
+npx playwright test --config=playwright.production.config.ts --timeout=120000
 ```
 
 ### SSL certificate errors
@@ -260,11 +265,13 @@ openssl s_client -connect rewards.loyallia.com:443 -servername rewards.loyallia.
 
 | File | Purpose |
 |------|---------|
-| `frontend/playwright.config.ts` | Main Playwright configuration |
+| `frontend/playwright.config.ts` | Main Playwright configuration (local/CI) |
+| `frontend/playwright.production.config.ts` | Production configuration (serial, `workers: 1`) |
 | `frontend/tests/e2e/helpers/auth.setup.ts` | Global auth setup (login + cookie injection) |
 | `frontend/tests/e2e/helpers/e2e-safety.ts` | Production safety guards |
 | `frontend/tests/e2e/helpers/e2e-test-config.ts` | Credential reader |
-| `frontend/tests/e2e/suite/*.spec.ts` | 32 test spec files |
+| `frontend/tests/e2e/suite/*.spec.ts` | 53 module spec files |
+| `frontend/e2e/tests/chatbot.spec.ts` | Chatbot spec (run via `npm run test:e2e:chatbot`) |
 | `frontend/.auth/e2e-credentials.json` | Generated credentials (git-ignored) |
 | `frontend/.auth/{role}.json` | Per-role storageState (git-ignored) |
 | `backend/apps/tenants/management/commands/provision_production_e2e_test_users.py` | Production provisioning |

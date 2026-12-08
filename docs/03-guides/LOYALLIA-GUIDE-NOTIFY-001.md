@@ -1,9 +1,9 @@
 ---
 title: "Wallet Notification Engine Guide"
 document_id: "LOYALLIA-GUIDE-NOTIFY-001"
-version: "1.0"
+version: "1.1"
 status: "draft"
-last_updated: "2026-09-30"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -39,8 +39,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-GUIDE-NOTIFY-001 |
 | **Title** | Wallet Notification Engine Guide |
-| **Version** | 1.0 |
-| **Date** | 2026-09-30 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -60,6 +60,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-30 | Engineering Lead | First release. Documents notify.py, field_notifications.py, tasks_notify.py, the dual-emitter model, per-program config, Celery routing and verified call sites. |
+| 1.1 | 2026-12-08 | Engineering Lead | Audit alignment: pinned line references corrected (`apple_push.py` `send_pass_update_push` at line 101, `google_pass.py` `send_push_notification` at line 246). |
 
 ### Distribution List
 
@@ -88,7 +89,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ---
@@ -113,13 +114,13 @@ Every notification event emits on both platforms. The two platforms have differe
 
 ### 2.1 Apple Wallet
 
-Apple PassKit has no free-text push API. `apple_push.py` `send_pass_update_push()` (line 103) sends an empty `{}` APNs background push. That push has one job: wake the Wallet app so it re-fetches the pass through `GET /wallet/apple/v1/passes/{passTypeId}/{serial}`.
+Apple PassKit has no free-text push API. `apple_push.py` `send_pass_update_push()` (line 101) sends an empty `{}` APNs background push. That push has one job: wake the Wallet app so it re-fetches the pass through `GET /wallet/apple/v1/passes/{passTypeId}/{serial}`.
 
 The only user-visible iOS notification is PassKit's `changeMessage` on a field whose **value** changed between the old and the new `pass.json`. The `changeMessage` string is written into `pass.json` at build time by `_map_v2_field_to_apple()` in `backend/apps/customers/pass_engine/apple_v2_builders.py` from `field["notifications"]["appleChangeMessage"]`. The notification engine never writes it and never needs a second Apple call beyond the silent push.
 
 ### 2.2 Google Wallet
 
-Google has a real notification API. `google_pass.py` `send_push_notification()` (line 261) calls
+Google has a real notification API. `google_pass.py` `send_push_notification()` (line 246) calls
 
 ```
 POST https://walletobjects.googleapis.com/walletobjects/v1/{api_endpoint}/{object_id}/addMessage

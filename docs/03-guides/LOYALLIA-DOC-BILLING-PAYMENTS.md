@@ -1,9 +1,9 @@
 ---
 title: "Billing & Payments Subsystem Guide"
 document_id: "LOYALLIA-DOC-BILLING-PAYMENTS.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-10-24"
+last_updated: "2026-12-08"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-BILLING-PAYMENTS.MD |
 | **Title** | Billing & Payments Subsystem Guide |
-| **Version** | 1.1 |
-| **Date** | 2026-10-24 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-08 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -42,6 +42,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): consumer plan catalog = published + active only (ordered by `sort_order`), single published trial-like plan enforced by `SubscriptionPlan.clean()`, `seed_subscription_plans --check` / `--archive-orphans` documented. |
+| 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: reference table corrected (`BillingService` lives in `billing_service.py`; `TRIAL_LIMITS` in `constants.py`), trial limits table matches code exactly (adds `whatsapp_accounts`, drops nonexistent `wallet_ai_designs_month`), Docker-only test commands. |
 
 ### Distribution List
 
@@ -67,7 +68,7 @@ parent_document: "N/A"
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
@@ -321,6 +322,7 @@ WALLET_ADVANCED_FIELDS = "wallet_advanced_fields"
 | users | 10 |
 | notifications_month | 1,000 |
 | transactions_month | 5,000 |
+| whatsapp_accounts | 1 |
 | whatsapp_day | 100 |
 | emails_month | 500 |
 | sms_day | 50 |
@@ -332,7 +334,6 @@ WALLET_ADVANCED_FIELDS = "wallet_advanced_fields"
 | exports_month | 10 |
 | wallet_templates | 5 |
 | wallet_pass_updates_month | 50 |
-| wallet_ai_designs_month | 20 |
 
 ---
 
@@ -347,9 +348,8 @@ WALLET_ADVANCED_FIELDS = "wallet_advanced_fields"
 ### Running Billing Tests
 
 ```bash
-cd backend
-pytest tests/test_billing.py -v
-pytest tests/test_plan_enforcement.py -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_billing.py -v
+docker exec loyallia-api pytest --ds=loyallia.settings.test --reuse-db -q tests/test_plan_enforcement.py -v
 ```
 
 ### Key Test Patterns
@@ -424,9 +424,10 @@ class InvoiceModelTest(TestCase):
 
 | File | Purpose |
 |------|---------|
-| `apps/billing/models.py` | `SubscriptionPlan`, `Subscription`, `SubscriptionStatus`, `TRIAL_LIMITS` |
-| `apps/billing/payment_models.py` | `Invoice`, `PaymentMethod`, `WebhookEvent` |
+| `apps/billing/models.py` | `SubscriptionPlan`, `Subscription`, `SubscriptionStatus` |
+| `apps/billing/constants.py` | `TRIAL_LIMITS`, `PlanFeature` flags |
+| `apps/billing/payment_models.py` | `Invoice`, `PaymentMethod`, `WebhookEvent`, `InvoiceCounter` |
 | `apps/billing/api.py` | Billing API router |
 | `apps/billing/payment_gateway.py` | `BasePaymentGateway`, `ManualGateway`, `DisabledGateway`, factory |
-| `apps/billing/services.py` | `BillingService` helper logic |
+| `apps/billing/billing_service.py` | `BillingService` helper logic |
 | `common/plan_enforcement.py` | `check_plan_limit()`, `resolve_limit()`, `usage_pct()`, `get_current_usage()` |
