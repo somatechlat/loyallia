@@ -1,137 +1,62 @@
----
-title: "Tenants"
-document_id: "LOYALLIA-DOC-BE-TENANTS-001"
-version: "1.1"
-status: "approved"
-last_updated: "2026-10-24"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# Tenants
 
-## DOCUMENT CONTROL
+Multi-tenancy core. Every tenant is an isolated business account (own users, programs, customers, data) with Ecuadorian legal-entity fields, branding, locations, and platform-wide settings. This app also hosts the super admin API, tenant middleware, and the AI chat proxy endpoint.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-TENANTS-001 |
-| **Title** | Tenants |
-| **Version** | 1.1 |
-| **Date** | 2026-10-24 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/tenants/README.md` |
+## Models
 
-### Revision History
+- `Tenant` — business account: slug, plan, `entity_type`, `cedula`, `ruc`, legal representative fields, trial window, branding (logo/colors), country/province/city, timezone, `scheduled_deletion_at`.
+- `Location` — branch/office per tenant (address, lat/lng, `is_primary`).
+- `PlatformSetting` — global SaaS key/value configuration (category, `requires_restart`, cached).
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-| 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): `add_team_member` response includes `email_sent`; `CreateTenantOut.temp_password` gated by PlatformSetting `super_admin_expose_temp_password`. |
+## API endpoints (Django Ninja)
 
-### Distribution List
+Tenant self-service (mounted at `/api/v1/tenants/`):
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/tenants/me/` | Current tenant profile |
+| PATCH | `/api/v1/tenants/me/` | Update tenant |
+| GET | `/api/v1/tenants/me/plan-features/` | Active plan features/limits/usage |
+| POST | `/api/v1/tenants/me/ai-chat/` | AI chat turn (proxied to Agent Zero) |
+| GET/PUT | `/api/v1/tenants/settings/` | Tenant settings |
+| GET/POST | `/api/v1/tenants/locations/` | List/create locations |
+| PATCH/DELETE | `/api/v1/tenants/locations/{location_id}/` | Update/delete location |
+| GET/POST | `/api/v1/tenants/team/` | List/invite team members |
+| PATCH/DELETE | `/api/v1/tenants/team/{user_id}/` | Update/remove team member |
 
-### Related Documents
+Privacy (mounted at `/api/v1/tenants/privacy/`): `POST /security-pin/`, `GET /data-export/`, `POST /delete-account/`.
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+Super admin (mounted at `/api/v1/admin/`, plus `/api/v1/admin/reset/`): tenant CRUD (`/tenants/…` incl. suspend, reactivate, delete, extend-trial, `whatsapp-override`, reset-owner-password, per-tenant locations/invoices), impersonation (`POST /tenants/{id}/impersonate/`, `/impersonation/revoke`), platform (`/platform/mode|metrics|locations|integrations|settings/…`), plan management (`/plans/…` in `super_admin_api/platform_plans.py`), payment confirmation (`/billing/confirm-payment/{invoice_id}/`), and factory reset / demo seeding (`/platform/seed-demo-data/`, `/platform/factory-reset/request|confirm/`).
 
-### Change Control Process
+`CreateTenantOut.temp_password` is gated by PlatformSetting `super_admin_expose_temp_password` (default on); when disabled the password is only emailed.
+
+## Middleware
+
+- `middleware.py` → `TenantMiddleware` — resolves the tenant from the JWT claim and attaches it to the request (global middleware stack).
+
+## Services and tasks
+
+- `services/ai_proxy.py` — chat proxy to Agent Zero (Vault `ai_agent_api_key`/`ai_agent_base_url`, PII masking, retries). Chat session/endpoints live in `apps/ai/chat_api.py`.
+- `services/email.py` — welcome emails with temporary credentials (owners and team members).
+- `data_export_service.py` — GDPR/LOPDP data exports.
+- Tasks: `export_tenant_data`, `delete_tenant_cascade` (Celery, `default` queue).
+- Management commands: `seed_constants`, `seed_platform_settings`, `seed_development_data`, `seed_test_data`, `seed_ecuador_businesses`, `seed_production_operational_data`, `provision_development_rbac_test_users`, `provision_production_e2e_test_users`, `recover_admin_access`.
+
+## How it connects
+
+- `apps.billing` (subscription status/limits), `apps.authentication` (users/roles), every other app (tenant FK).
+- Consumed by all dashboard pages (tenant context) and the super admin console.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# Tenants
-
-Multi-tenant architecture. Each tenant is an isolated business account with its own users, programs, customers, and data.
-
-## Models
-
-- `Tenant` — business account with subscription, branding, and settings
-- `Location` — physical branch/office per tenant
-- `PlatformSetting` — global SaaS configuration (tax rates, trial days, feature flags)
-- `AIQueryLog` — per-tenant AI assistant usage tracking
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/tenants/me/` | Current tenant profile |
-| PUT | `/api/v1/tenants/me/` | Update tenant settings |
-| GET | `/api/v1/tenants/me/plan-features/` | Active plan features |
-| GET | `/api/v1/tenants/team/` | Team members |
-| POST | `/api/v1/tenants/team/` | Invite team member (welcome email with temp credentials; response includes `email_sent`) |
-| GET | `/api/v1/tenants/locations/` | List locations |
-| POST | `/api/v1/tenants/locations/` | Create location |
-| GET | `/api/v1/tenants/data-export/` | Export tenant data (GDPR/LOPDP) |
-| POST | `/api/v1/tenants/delete-account/` | Schedule account deletion |
-
-## Super Admin API
-
-- `super_admin_api/platform.py` — Platform metrics, broadcast, mode toggle
-- `super_admin_api/tenants.py` — Tenant CRUD, impersonation. `CreateTenantOut.temp_password` is gated by PlatformSetting `super_admin_expose_temp_password` (default `true`); when disabled the field is returned empty and the password is only emailed.
-- `super_admin_api/billing.py` — Plan management
-
-## Middleware
-
-- `TenantMiddleware` — resolves tenant from JWT claim and attaches to request
-
-## Dependencies
-
-- `apps.billing` (subscription status)
-
-## Called By
-
-- All dashboard pages (tenant context)
-- Super admin panel

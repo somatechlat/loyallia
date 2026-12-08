@@ -1,115 +1,54 @@
----
-title: "Agent API"
-document_id: "LOYALLIA-DOC-BE-AGENT-API-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# Agent API
 
-## DOCUMENT CONTROL
+Machine-to-machine REST API for **external AI agents**. Exposes read-only, aggregated tenant data and manages the API keys that agents authenticate with. All endpoints are Django Ninja routes mounted at `/api/v1/agent/` (see `apps/api/router.py`).
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-AGENT-API-001 |
-| **Title** | Agent API |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/agent_api/README.md` |
+## Models
 
-### Revision History
+- `AgentAPIKey` — per-tenant API key (`lyl_` prefix; only the SHA-256 hash and a display prefix are stored), optional expiry, `last_used_at`.
+- `AgentAPICallLog` — one row per admitted call (endpoint, method, status code); also the source of truth for daily quota accounting.
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+## API endpoints
 
-### Distribution List
+Agent data (Bearer API key auth):
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/agent/context/` | Tenant context, plan, usage |
+| GET | `/api/v1/agent/customers/summary/` | Aggregated customer data (no PII) |
+| GET | `/api/v1/agent/programs/` | Programs with stats |
+| GET | `/api/v1/agent/analytics/overview/` | Revenue and retention metrics |
+| GET | `/api/v1/agent/transactions/recent/` | Last 50 anonymized transactions |
 
-### Related Documents
+Key management (JWT, OWNER or SUPER_ADMIN):
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/agent/keys/` | List keys (prefix only) |
+| POST | `/api/v1/agent/keys/` | Create key (raw value returned exactly once) |
+| DELETE | `/api/v1/agent/keys/{key_id}/` | Revoke key |
 
-### Change Control Process
+## Authentication and quotas (`auth.py`)
+
+- `AgentAPIKeyAuth` (Ninja `HttpBearer`): keys are looked up by SHA-256 hash; raw key material is never logged.
+- `401` unknown/expired key · `403` plan lacks the `agent_api` feature or the `api_calls_day` quota is disabled · `429` daily quota exceeded or repeated auth failures (per-IP rate limit via `common.rate_limit`).
+- The quota check and the `AgentAPICallLog` insert run in one transaction with `select_for_update` on the subscription row (no TOCTOU).
+- Denials for known keys are audit-logged with `AuditStatus.DENIED` (`apps.audit`).
+
+## How it connects
+
+- `apps.tenants` (Tenant), `apps.billing` (Subscription: plan features + `api_calls_day` limit), `apps.audit` (audit logging).
+- Consumed by external AI agent integrations over HTTP with a `Bearer lyl_…` key.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# Agent API
-
-Internal API for AI assistant queries and agent operations.
-
-## Models
-
-- `AgentAPICallLog` — per-tenant AI query usage tracking
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/api/v1/agent/chat/` | AI assistant chat |
-| GET | `/api/v1/agent/usage/` | Query usage stats |
-
-## Dependencies
-
-- `apps.tenants` (Tenant)
-
-## Called By
-
-- Dashboard chatbot

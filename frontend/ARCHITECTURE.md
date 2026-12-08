@@ -1,96 +1,3 @@
----
-title: "Loyallia Frontend Architecture"
-document_id: "LOYALLIA-DOC-FE-ARCH-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
-
-## DOCUMENT CONTROL
-
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-FE-ARCH-001 |
-| **Title** | Loyallia Frontend Architecture |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `frontend/ARCHITECTURE.md` |
-
-### Revision History
-
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-
-### Distribution List
-
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
-
-### Related Documents
-
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
-
-### Change Control Process
-
-1. All changes to this document MUST be recorded in the Revision History table above.
-2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
-3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
 # Loyallia Frontend Architecture
 
 This document describes the architecture, patterns, and technical decisions behind the Loyallia frontend.
@@ -105,7 +12,7 @@ This document describes the architecture, patterns, and technical decisions behi
 | UI Library | React | 18.3.1 | Component model, hooks, concurrent features |
 | Language | TypeScript | 5.6.3 | Strict type safety, path aliases, incremental builds |
 | Styling | Tailwind CSS | 3.4.14 | Utility-first CSS with custom design tokens |
-| PostCSS | autoprefixer + postcss | latest | CSS processing |
+| PostCSS | autoprefixer + postcss | 10.4.x / 8.4.x | CSS processing |
 | HTTP Client | Axios | 1.7.7 | API requests, interceptors, abort signals |
 | Data Fetching | SWR | 2.2.5 | Caching, revalidation, optimistic updates |
 | Forms | React Hook Form | 7.53.0 | Performant form state management |
@@ -113,7 +20,7 @@ This document describes the architecture, patterns, and technical decisions behi
 | Charts | Recharts | 2.12.7 | Analytics and reporting visualizations |
 | Maps | Leaflet + React Leaflet | 1.9.4 / 4.2.1 | Store location maps |
 | Drag & Drop | @dnd-kit | 6.3.1 | Sortable lists, program builders |
-| QR Codes | qrcode.react + html5-qrcode | latest | Pass generation and scanning |
+| QR Codes | qrcode.react + html5-qrcode | 4.2.x / 2.3.x | Pass generation and scanning |
 | Cookies | js-cookie | 3.0.5 | Token storage with config |
 | Toasts | react-hot-toast | 2.4.1 | User feedback notifications |
 | E2E Testing | Playwright | 1.59.1 | Cross-browser end-to-end testing |
@@ -167,9 +74,10 @@ src/app/
 
 `src/middleware.ts` runs at the edge to enforce authentication boundaries:
 
-- **Protected routes** (`/dashboard`, `/programs`, `/customers`, etc.) require an `access_token` cookie. Missing tokens redirect to `/login?redirect=<path>`.
-- **Auth-only routes** (`/login`, `/register`, `/forgot-password`, `/reset-password`) redirect authenticated users to `/dashboard`.
-- **Public routes** (`/portal`, `/enroll`, `/pass`, `/legal`, `/scanner`, `/`) bypass all checks.
+- **Public routes** (`/`, `/portal`, `/about`, `/pricing`, `/contact`, `/privacy`, `/terms` and their subpaths) pass through untouched. `/enroll`, `/pass`, and `/legal` are not in the guarded list and are likewise reachable without a token.
+- **Protected routes** (`/dashboard`, `/programs`, `/customers`, `/billing`, `/campaigns`, `/scanner`, `/superadmin`, `/settings`, `/team`, etc.) require an `access_token` cookie. Missing tokens redirect to `/login?redirect=<path>`.
+- **Auth-only routes** (`/login`, `/register`, `/forgot-password`, `/reset-password`) redirect authenticated users to `/`.
+- **Role rules** (from the JWT payload): STAFF is confined to `/scanner/scan`; SUPER_ADMIN defaults to `/superadmin` (the scanner stays reachable); non-SUPER_ADMIN users are blocked from `/superadmin`; `/campaigns`, `/billing`, `/settings`, `/automation` are OWNER/SUPER_ADMIN only.
 - The matcher excludes Next.js internals, static files, and API routes.
 
 ```ts
@@ -267,9 +175,11 @@ API endpoints are organized into domain-specific objects:
 - `programsApi` — CRUD, publish/suspend, stats, members, transactions
 - `customersApi` — CRUD, import/export, segmentation, passes
 - `analyticsApi` — dashboards, trends, demographics, revenue
-- `notificationsApi` / `campaignsApi` — campaign creation and reporting
+- `notificationsApi` — notifications and campaign creation/reporting
 - `automationApi` — rule CRUD, toggle, execute
 - `billingApi` — plans, subscription, usage, invoices
+- `walletTemplatesApi` — Wallet Pass Studio template CRUD
+- `aiApi` — AI design/chat helpers
 - `superAdminApi` — platform metrics, plans, integrations, factory reset
 - `scannerApi` — QR validation and transaction recording
 - `whatsappApi` — QR and connection status
@@ -344,9 +254,9 @@ const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
 
 ### End-to-End (Playwright)
 
-- **Location:** `tests/e2e/`
+- **Location:** `tests/e2e/` (specs in `tests/e2e/suite/`, shared helpers in `tests/e2e/helpers/`). A separate AI chatbot characterization suite lives in `frontend/e2e/` with its own Playwright config (`npm run test:e2e:chatbot`).
 - **Setup:** `auth.setup.ts` logs in all roles through the real API and stores auth state in `.auth/`.
-- **Projects:** 15+ domain-specific projects allow running targeted suites (e.g., `--project=programs`).
+- **Projects:** 27 named projects (plus a `setup` project) allow running targeted suites (e.g., `--project=programs`).
 - **Isolation:** Tests run serially (`workers: 1`) to avoid shared-state collisions.
 - **Artifacts:** Traces, screenshots, and videos are captured on first retry and failure.
 - **Security:** No hardcoded credentials; credentials are read from `.auth/e2e-credentials.json` (git-ignored).
@@ -417,7 +327,7 @@ A lightweight, dependency-free i18n system lives in `lib/i18n/`:
 - **Provider** (`I18nProvider`) manages locale state in `localStorage`.
 - **Resolution** — stored preference → browser language → Spanish fallback.
 - **Interpolation** — simple `{var}` substitution.
-- **Locales** — ES, EN, FR, DE JSON files with nested keys.
+- **Locales** — `es.json` and `en.json` JSON files with nested keys (Spanish fallback).
 
 This avoids the bundle size and complexity of larger i18n libraries while covering all current requirements.
 
@@ -440,3 +350,19 @@ This avoids the bundle size and complexity of larger i18n libraries while coveri
 - `next.config.js` — routing rewrites, headers, image domains, standalone output
 - `playwright.config.ts` — E2E project definitions and auth setup
 - `Dockerfile` — multi-stage build instructions
+
+---
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
+
+1. All changes to this document MUST be recorded in the Revision History table above.
+2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
+3. Changes after `approved` status require a new version number and re-approval.
+4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
+5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
+6. Deprecated documents are hard-deleted; git history is the audit trail.
+7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).

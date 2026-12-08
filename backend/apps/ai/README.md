@@ -1,111 +1,59 @@
----
-title: "AI App"
-document_id: "LOYALLIA-DOC-BE-AI-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# AI
 
-## DOCUMENT CONTROL
+AI-powered features: design assistants for the wallet pass studio and the dashboard AI chat proxy. Also owns AI usage accounting and the AI rate-limit middleware.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-AI-001 |
-| **Title** | AI App |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/ai/README.md` |
+## Models
 
-### Revision History
+- `AIQueryLog` — per-call log (endpoint, prompt/completion/total tokens, `cost_usd`, status, request/response data).
+- `AIChatSession` — chat session keyed by `context_id` + `agent_profile`, with message count and expiry.
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+## API endpoints
 
-### Distribution List
+Design assistants (plain Django views + JWT, `apps/ai/urls.py`, mounted at `/api/v1/ai/`):
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/v1/ai/generate-template/` | Generate a wallet pass design template |
+| POST | `/api/v1/ai/suggest-colors/` | Color palette suggestions |
+| POST | `/api/v1/ai/critique-design/` | Design critique |
+| POST | `/api/v1/ai/suggest-stamp-icons/` | Stamp icon suggestions |
+| POST | `/api/v1/ai/suggest-layout/` | Layout suggestions |
 
-### Related Documents
+Chat (`apps/ai/chat_api.py`, mounted under `/api/v1/tenants/` by `apps/tenants/api.py`):
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/tenants/me/ai-chat/session/` | Resume session state (204 when none) |
+| POST | `/api/v1/tenants/me/ai-chat/end/` | Terminate the active chat session |
 
-### Change Control Process
+The chat turn itself (`POST /api/v1/tenants/me/ai-chat/`) lives in `apps/tenants/api.py` and is proxied by `apps/tenants/services/ai_proxy.py` to the Agent Zero sidecar (`ai-agent` container: `POST {ai_agent_base_url}/api/api_message`).
+
+## Services (`apps/ai/services/`)
+
+- `kimi_service.py` — LLM integration for design generation.
+- `fallback_designer.py` — deterministic design fallback when AI is unavailable.
+- `cost_tracker.py` — token/cost accounting into `AIQueryLog`.
+
+## Tasks and middleware
+
+- `tasks.py` → `cleanup_expired_ai_chat_sessions` (Celery, `default` queue).
+- `middleware.py` → `AIRateLimitMiddleware` (hourly/daily AI endpoint limits on top of the global rate limiter).
+
+## Configuration and quotas
+
+- Vault keys: `ai_api_key`, `ai_api_base_url`, `ai_model`, `ai_cost_per_1k_tokens`, `AI_MAX_TOKENS`, `AI_TIMEOUT_SECONDS`, plus `ai_agent_api_key` / `ai_agent_base_url` for the Agent Zero proxy.
+- Quotas: plan limit `ai_queries_month`; chat requires the `ai_assistant` plan feature and honors the `ai_agent_enabled` platform kill switch.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# AI App
-
-AI-powered features for Loyallia.
-
-## Endpoints
-
-- `POST /api/v1/ai/design/` — Generate wallet pass design suggestions
-- `POST /api/v1/ai/chat/` — AI chat assistant
-
-## Services
-
-- `kimi_service` — Kimi AI integration for design generation
-- `fallback_designer` — Fallback design when AI is unavailable
-- `cost_tracker` — Track AI API usage costs
-
-## Configuration
-
-AI settings are stored in Vault under `ai_agent_api_key` and `ai_agent_base_url`.

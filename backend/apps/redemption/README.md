@@ -1,120 +1,46 @@
----
-title: "Redemption"
-document_id: "LOYALLIA-DOC-BE-REDEMPTION-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# Redemption
 
-## DOCUMENT CONTROL
+The scanner V2 redemption engine: validates QR scans and executes reward rules (earn/redeem) across all 10 card types. Pure service layer — this app has **no models**; state changes land on `apps.customers.CustomerPass` and `apps.transactions.Transaction`.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-REDEMPTION-001 |
-| **Title** | Redemption |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/redemption/README.md` |
+## API endpoints (Django Ninja, mounted at `/api/v1/scanner/v2/`)
 
-### Revision History
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/v1/scanner/v2/validate/` | Validate a pass QR code (pre-scan info) |
+| POST | `/api/v1/scanner/v2/transact/` | Execute the redemption/accrual |
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+(Scanner V1 lives in `apps.transactions.api.scanner_router` under `/api/v1/scanner/`.)
 
-### Distribution List
+## Internals
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+- `command.py` — `RedemptionCommand` (validated scan input; `MAX_TRANSACTION_AMOUNT` / `MAX_TRANSACTION_QUANTITY` guards).
+- `gateway.py` — `RedemptionGateway`, the single entry point used by the API.
+- `rules.py` + `rule_datetime.py` — rule evaluation incl. coupon date rules.
+- `strategies/` — per-card-type strategies behind `registry.py`: `stamp`, `cashback`, `coupon`, `discount`, `gift`, `membership`, `corporate`, `multipass`, `referral` (+ `base.py`).
+- `accrual.py` — stamp/points/cashback accrual math.
+- `idempotency.py` — duplicate-scan protection (idempotency keys).
+- `side_effects.py` — post-redemption effects (analytics updates, downstream triggers).
+- `context.py`, `result.py` — evaluation context and result types.
 
-### Related Documents
+## Management commands
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+- `verify_schema` — validates redemption-related schema invariants.
 
-### Change Control Process
+## How it connects
+
+- Reads `apps.customers.CustomerPass` and `apps.cards.Card`; writes `apps.transactions.Transaction` rows (including `rules_evaluated` and `denial_reason`).
+- Called by the QR scanner UI (`/scanner/scan`) through the scanner V2 endpoints; plan/permission checks via `common/permissions` (`is_scanner_operator`) and per-user rate limits.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# Redemption
-
-Reward redemption engine and rule evaluation.
-
-## Models
-
-- `RedemptionRule` — conditions for redeeming a reward
-- `Redemption` — record of a redeemed reward
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/redemption/rules/` | List redemption rules |
-| POST | `/api/v1/redemption/rules/` | Create rule |
-| POST | `/api/v1/redemption/redeem/` | Process redemption |
-
-## Dependencies
-
-- `apps.customers` (CustomerPass)
-- `apps.cards` (Card, Reward)
-- `apps.transactions` (Transaction)
-
-## Called By
-
-- QR scanner
-- Dashboard redemption management

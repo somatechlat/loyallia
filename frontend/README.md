@@ -1,384 +1,102 @@
----
-title: "Loyallia Frontend"
-document_id: "LOYALLIA-DOC-FE-README-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
-
-## DOCUMENT CONTROL
-
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-FE-README-001 |
-| **Title** | Loyallia Frontend |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `frontend/README.md` |
-
-### Revision History
-
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-
-### Distribution List
-
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
-
-### Related Documents
-
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
-
-### Change Control Process
-
-1. All changes to this document MUST be recorded in the Revision History table above.
-2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
-3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
 # Loyallia Frontend
 
-Loyallia Dashboard is a Next.js 14 web application for managing loyalty programs, customers, campaigns, analytics, billing, and more. It serves as the primary administrative interface for business owners, managers, and staff, plus a public-facing portal for end customers.
+Next.js 14 web application — the administrative dashboard for loyalty programs, customers, campaigns, analytics, automation, billing, and the wallet pass designer, plus public surfaces (enrollment, pass page, customer portal, QR scanner, legal pages).
 
----
-
-## Project Overview
+## Tech stack
 
 | Technology | Version |
 |------------|---------|
-| Next.js | 14.2.35 |
-| React | 18.3.1 |
-| TypeScript | 5.6.3 |
+| Next.js (App Router) | 14.2.x |
+| React | 18.3.x |
+| TypeScript (strict) | 5.6.x |
 | Tailwind CSS | 3.4.14 |
-| Node.js | 22 (LTS) |
-
-Key capabilities include:
-
-- **App Router** with route groups for auth and dashboard experiences
-- **TypeScript** in strict mode with path aliases (`@/*`)
-- **Tailwind CSS** with a custom design system (brand tokens, semantic colors, premium shadows)
-- **Authentication** via JWT (credentials + Google OAuth) with automatic token refresh
-- **Role-based access control** (Owner, Manager, Staff, Super Admin)
-- **Real-time data** via SWR and Axios with retry logic
-- **End-to-end testing** with Playwright across 15+ project suites
-- **Unit testing** with Vitest
-- **Dark mode** support with system preference detection
-- **Internationalization** (Spanish, English, French, German)
-
----
+| Node.js | 22 (Docker base image `node:22-alpine`) |
+| Playwright / Vitest | 1.59.x / 2.1.x |
 
 ## Prerequisites
 
-- **Node.js** 22 LTS (matches the Docker base image)
-- **npm** 10+ (shipped with Node 22)
-- **Docker** 24+ (for containerized development and production builds)
-- A running **Loyallia backend API** (default: `http://localhost:33905`)
-
----
+- Node.js 22 LTS + npm 10+ (or Docker 24+)
+- A running Loyallia backend API (local compose: `http://localhost:33905`; web on `http://localhost:33906`)
 
 ## Installation
 
 ```bash
 cd frontend
 npm install --legacy-peer-deps
+npm run dev    # dev server on port 3000
 ```
 
-### Environment Variables
-
-Create a `.env.local` file in the `frontend/` directory:
-
-```env
-# Required
-NEXT_PUBLIC_API_URL=http://localhost:33905
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-
-# Required for map features (LocationPicker / LocationMap)
-NEXT_PUBLIC_NOMINATIM_URL=https://nominatim.openstreetmap.org/search
-NEXT_PUBLIC_NOMINATIM_REVERSE_URL=https://nominatim.openstreetmap.org/reverse
-NEXT_PUBLIC_LEAFLET_ICON_URL=https://unpkg.com/leaflet@1.9.4/dist/images
-
-# Optional
-NEXT_INTERNAL_API_URL=http://localhost:33905
-ALLOWED_ORIGINS=localhost,localhost:33906,127.0.0.1:33906
-NEXT_PUBLIC_QR_SERVICE_URL=https://quickchart.io
-NEXT_PUBLIC_WHATSAPP_SHARE_URL=https://wa.me
-```
-
-> `NEXT_INTERNAL_API_URL` is used at build time for server-side rendering; `NEXT_PUBLIC_API_URL` is used in the browser.
-
-> **Maps:** `NEXT_PUBLIC_NOMINATIM_URL`, `NEXT_PUBLIC_NOMINATIM_REVERSE_URL`, and `NEXT_PUBLIC_LEAFLET_ICON_URL` are validated at module load by `src/lib/constants.ts`. When any is missing, map components render the Spanish configuration notice (`Configuración de mapas incompleta...`) instead of a map.
-
----
-
-## Development
-
-```bash
-# Start the dev server on port 3000
-npm run dev
-```
-
-The application will be available at `http://localhost:3000`.
-
-### Available Scripts
-
-| Script | Description |
-|--------|-------------|
-| `npm run dev` | Start Next.js dev server (`-p 3000`) |
-| `npm run build` | Production build with standalone output |
-| `npm start` | Start production server (`-p 3000`) |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Run `tsc --noEmit` (clears incremental cache first) |
-| `npm run test:unit` | Run Vitest unit tests |
-| `npm run test:e2e` | Run full Playwright E2E suite |
-| `npm run test:e2e:headed` | Run E2E tests in headed mode |
-| `npm run test:e2e:fast` | Run E2E excluding `@slow` and phone verification tests |
-| `npm run test:e2e:smoke` | Run smoke tests (auth, programs, customers, analytics) |
-| `npm run test:e2e:ci` | Run CI subset (auth, programs, customers, superadmin, role-isolation) |
-| `npm run test:all` | Run typecheck + unit tests + build + E2E |
-
----
-
-## Testing
-
-### Playwright (E2E)
-
-E2E tests live in `tests/e2e/` and are organized by domain:
-
-- **Setup:** `auth.setup.ts` authenticates all roles before the suite runs.
-- **Projects:** 15+ named projects (auth, programs, customers, team, locations, analytics, automation, campaigns, settings-billing, scanner, superadmin, wallet, whatsapp, security, billing, role-isolation, etc.).
-- **Auth state:** Pre-authenticated JSON files are stored in `.auth/` to avoid repeated logins.
-
-Run against the local Docker cluster:
-
-```bash
-PLAYWRIGHT_BASE_URL=http://localhost:33906 npx playwright test
-```
-
-### Vitest (Unit)
-
-Unit tests live in `tests/unit/` and are configured with the `node` environment:
-
-```bash
-npm run test:unit
-```
-
-The Vitest config resolves `@/` aliases to `./src` for clean imports.
-
----
-
-## Build
-
-```bash
-npm run build
-```
-
-The project uses Next.js **standalone output** (`output: 'standalone'` in `next.config.js`). This produces a minimal production bundle under `.next/standalone/` containing only the server, static assets, and required `node_modules` dependencies.
-
-Key build behaviors:
-
-- `trailingSlash: true` enforces trailing slashes on all routes.
-- Security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) are injected at build time.
-- `experimental.optimizePackageImports` tree-shakes `recharts` automatically.
-
----
-
-## Deployment
-
-### Docker (Recommended)
-
-The multi-stage `Dockerfile` produces a ~200 MB production image:
-
-```bash
-# Build production image
-docker build \
-  --build-arg NEXT_PUBLIC_API_URL=https://api.loyallia.com \
-  --build-arg NEXT_PUBLIC_APP_URL=https://app.loyallia.com \
-  --build-arg NEXT_PUBLIC_NOMINATIM_URL=https://nominatim.openstreetmap.org/search \
-  --build-arg NEXT_PUBLIC_NOMINATIM_REVERSE_URL=https://nominatim.openstreetmap.org/reverse \
-  --build-arg NEXT_PUBLIC_LEAFLET_ICON_URL=https://unpkg.com/leaflet@1.9.4/dist/images \
-  --target runner \
-  -t loyallia-frontend .
-
-# Run
-docker run -p 3000:3000 loyallia-frontend
-```
-
-Stages:
-
-1. **deps** — installs dependencies with layer caching.
-2. **development** — mounts source and runs `npm run dev`.
-3. **builder** — builds the optimized standalone bundle.
-4. **runner** — minimal alpine image running as non-root `nextjs` user.
-
-### Production Environment Variables
+### Environment variables (`.env.local`)
 
 | Variable | Purpose |
 |----------|---------|
-| `NEXT_PUBLIC_API_URL` | Public API base URL (baked into bundle) |
-| `NEXT_PUBLIC_APP_URL` | Public app base URL (baked into bundle) |
-| `NEXT_PUBLIC_NOMINATIM_URL` | Forward geocoding endpoint (required for maps) |
-| `NEXT_PUBLIC_NOMINATIM_REVERSE_URL` | Reverse geocoding endpoint (required for maps) |
-| `NEXT_PUBLIC_LEAFLET_ICON_URL` | Leaflet marker icon CDN prefix (required for maps) |
-| `NEXT_INTERNAL_API_URL` | Internal API URL for SSR / rewrites |
-| `ALLOWED_ORIGINS` | Comma-separated list for Server Actions origin allowlist |
+| `NEXT_PUBLIC_API_URL` | Public API base URL (browser + SSR fetch) |
+| `NEXT_PUBLIC_APP_URL` | Public app base URL |
+| `NEXT_INTERNAL_API_URL` | Internal API URL for server-side fetch (e.g. `http://api:8000` in Docker) |
+| `NEXT_PUBLIC_NOMINATIM_URL` / `NEXT_PUBLIC_NOMINATIM_REVERSE_URL` | Forward/reverse geocoding for maps |
+| `NEXT_PUBLIC_LEAFLET_ICON_URL` | Leaflet marker icon CDN prefix |
+| `NEXT_PUBLIC_QR_SERVICE_URL` | QR image service (default `https://quickchart.io`) |
+| `NEXT_PUBLIC_WHATSAPP_SHARE_URL` | WhatsApp share link base (default `https://wa.me`) |
+| `ALLOWED_ORIGINS` | Server-side origin allowlist (comma-separated) |
 
-> Variables prefixed with `NEXT_PUBLIC_` are inlined at build time and cannot be changed at runtime.
+`NEXT_PUBLIC_*` variables are inlined at build time. The three map variables are validated at module load by `src/lib/constants.ts`; when one is missing, map components render a configuration notice instead of a map.
 
----
+## Scripts
 
-## Project Structure
+| Script | Description |
+|--------|-------------|
+| `npm run dev` / `build` / `start` | Dev server / standalone production build / serve (ports 3000) |
+| `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit` |
+| `npm run test:unit` | Vitest unit tests (`tests/unit/`) |
+| `npm run test:e2e` | Full Playwright suite (`tests/e2e/`, `testDir` from `playwright.config.ts`) |
+| `npm run test:e2e:fast` / `:smoke` / `:ci` | Reduced subsets (skip `@slow`/phone / smoke / CI) |
+| `npm run test:e2e:chatbot` | AI chatbot characterization suite (`e2e/`, own config) |
+| `npm run test:all` | typecheck + unit + build + E2E |
+
+## Testing
+
+- **Playwright (main suite)** — specs live in `tests/e2e/suite/` (numbered `01-`–`52-`, covering auth, programs, customers, team, locations, analytics, automation, campaigns, billing, scanner, superadmin, WhatsApp, designer/studio, portal, enrollment, full journeys, …) with shared helpers in `tests/e2e/helpers/`. `playwright.config.ts` defines 27 named projects (plus a `setup` project) — run one with `--project=<name>`.
+- **Auth state** — `auth.setup.ts` logs in all roles through the real API; pre-authenticated state and the git-ignored `.auth/e2e-credentials.json` (written by `python manage.py provision_development_rbac_test_users --generate` in the backend) avoid hard-coded credentials.
+- **Chatbot suite** — `frontend/e2e/` is a separate characterization suite (real browser traffic, no mocks) documented in `e2e/README.md`.
+- **Vitest** — `tests/unit/`, `node` environment, `@/*` → `./src` aliases.
+
+## Build and deployment
+
+`npm run build` produces a standalone bundle (`.next/standalone/`, `output: 'standalone'` in `next.config.js`). The multi-stage `Dockerfile` (deps → builder → runner, non-root `nextjs` user) bakes `NEXT_PUBLIC_*` build args into the image. `trailingSlash: true` is enforced, and security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-DNS-Prefetch-Control`) are injected in `next.config.js`. `experimental.optimizePackageImports` tree-shakes `recharts`.
+
+## Project structure
 
 ```
-frontend/
-├── src/
-│   ├── app/                 # Next.js App Router
-│   │   ├── (auth)/          # Auth route group (login, register, forgot-password, reset-password)
-│   │   ├── (dashboard)/     # Dashboard route group (customers, programs, analytics, settings, ...)
-│   │   ├── api/             # API routes (e.g., chat proxy)
-│   │   ├── enroll/          # Public customer enrollment pages
-│   │   ├── pass/            # Public digital pass pages
-│   │   ├── portal/          # Public portal pages
-│   │   ├── scanner/         # QR scanner public pages
-│   │   └── legal/           # Legal pages (privacy, terms)
-│   ├── components/
-│   │   ├── ui/              # Reusable UI primitives (ConfirmModal, FormField, ImageUploadField, ...)
-│   │   ├── dashboard/       # Dashboard-specific components
-│   │   ├── programs/        # Program management components
-│   │   ├── wallet/          # Wallet/pass components
-│   │   └── ...
-│   ├── context/
-│   │   └── PlanContext.tsx  # Subscription plan context (features, limits, usage)
-│   ├── hooks/
-│   │   └── usePlan.ts       # Convenience hook wrapping PlanContext
-│   ├── lib/
-│   │   ├── api.ts           # Axios instance, interceptors, typed API modules
-│   │   ├── auth.tsx         # AuthContext provider (JWT, Google OAuth, logout)
-│   │   ├── token-manager.ts # Proactive JWT refresh + cookie management
-│   │   ├── theme.tsx        # ThemeContext (light / dark / system)
-│   │   ├── i18n/            # i18n provider + locale JSON files
-│   │   ├── constants.ts     # App-wide constants (COOKIE_CONFIG, API_CONFIG, APP_CONFIG, ROLE_LABELS)
-│   │   └── validations.ts   # Zod schemas for form validation
-│   ├── types/
-│   │   └── index.ts         # Shared TypeScript types (User, Customer, Program, Transaction, ...)
-│   └── styles/              # Global CSS / Tailwind directives
-├── tests/
-│   ├── e2e/                 # Playwright E2E tests
-│   │   ├── suite/           # Spec files organized by domain
-│   │   └── helpers/         # E2E utilities
-│   └── unit/                # Vitest unit tests
-├── public/                  # Static assets
-├── .auth/                   # Playwright auth state (ignored by git)
-├── next.config.js           # Next.js config (standalone, rewrites, headers, images)
-├── tailwind.config.js       # Tailwind theme extensions
-├── playwright.config.ts     # Playwright project configuration
-├── vitest.config.ts         # Vitest configuration
-├── tsconfig.json            # TypeScript strict config with path aliases
-└── Dockerfile               # Multi-stage Docker build
+src/
+├── app/            # (auth)/, (dashboard)/, api/chat/, enroll/, pass/, portal/, scanner/, legal/
+├── components/     # ui/, dashboard/, programs/, wallet/studio/, chat/, ...
+├── context/        # PlanContext (subscription features/limits/usage)
+├── hooks/          # usePlan ...
+├── lib/            # api.ts (Axios + typed modules), auth.tsx, token-manager.ts,
+│                   # theme.tsx, i18n/ (locales: en.json, es.json), constants.ts, validations.ts
+├── types/          # shared TS types
+└── middleware.ts   # route guards
+tests/              # e2e/suite + e2e/helpers, unit/
+e2e/                # chatbot characterization suite (own playwright config)
 ```
 
----
+## Key conventions
 
-## Key Conventions
+- **Routing** — route groups `(auth)` / `(dashboard)`; `src/middleware.ts` guards routes: unauthenticated users on protected routes (`/dashboard`, `/programs`, `/customers`, `/scanner`, `/superadmin`, …) are redirected to `/login?redirect=…`; authenticated users on auth routes go to `/`. Role rules: STAFF → `/scanner/scan`, SUPER_ADMIN → `/superadmin` (scanner stays reachable); `/campaigns`, `/billing`, `/settings`, `/automation` are OWNER/SUPER_ADMIN only. `/`, `/portal/*`, `/enroll/*`, `/pass/*`, `/legal/*` are public.
+- **Auth** — JWT access/refresh tokens in secure same-site `strict` cookies (`js-cookie`); `TokenManager` refreshes proactively (~5 min before expiry) and reactively on 401. Super Admin impersonation backs up the admin token in `sessionStorage` and auto-expires after 1 hour.
+- **i18n** — dependency-free React context (`lib/i18n/`); locales **es** and **en** only (Spanish fallback), `{var}` interpolation, preference in `localStorage`.
+- **API proxy** — `next.config.js` rewrites `/api/:path*/` to the backend API URL, so the browser talks same-origin (used by `app/api/chat/route.ts` as well).
 
-### Routing
+## Change control
 
-- **Route groups** `(auth)` and `(dashboard)` keep layouts and loading states scoped to their respective user journeys without adding path segments.
-- **Trailing slashes** are enforced globally (`trailingSlash: true`).
-- **Middleware** (`src/middleware.ts`) protects routes:
-  - Unauthenticated users hitting protected routes are redirected to `/login` with a `?redirect=` parameter.
-  - Authenticated users hitting auth routes are redirected to `/dashboard`.
-  - Public routes (`/portal`, `/enroll`, `/pass`, `/legal`, `/scanner`) bypass auth checks.
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
-### Authentication
-
-- JWT access and refresh tokens are stored in **secure, same-site, `strict` cookies** via `js-cookie`.
-- `TokenManager` handles **proactive refresh** (scheduled ~5 minutes before expiry) and **reactive refresh** (on 401 responses).
-- `AuthContext` exposes `login`, `loginWithGoogle`, `logout`, and `refreshUser` to the React tree.
-- **Super Admin impersonation** stores the admin token in `sessionStorage` and auto-expires after 1 hour.
-
-### Internationalization (i18n)
-
-- A custom React context (`lib/i18n/index.tsx`) provides translations without an external i18n library.
-- Supported locales: **es**, **en**, **fr**, **de**.
-- Resolution order: `localStorage` preference → browser language → Spanish fallback.
-- Nested keys are supported: `t('dashboard.welcome', { name: 'Ada' })`.
-
-### API Proxy
-
-- The Next.js dev server rewrites `/api/*` requests to the backend API URL via `next.config.js`.
-- This avoids CORS issues during local development and allows the frontend to make same-origin requests.
-
-```js
-// next.config.js
-async rewrites() {
-  return [
-    {
-      source: '/api/:path*/',
-      destination: `${API_URL}/api/:path*/`,
-    },
-  ];
-}
-```
-
-- In production (Docker / standalone), the same rewrites apply or the frontend can talk directly to the backend via `NEXT_INTERNAL_API_URL`.
-
----
-
-## License
-
-Proprietary — Loyallia.
+1. All changes to this document MUST be recorded in the Revision History table above.
+2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
+3. Changes after `approved` status require a new version number and re-approval.
+4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
+5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
+6. Deprecated documents are hard-deleted; git history is the audit trail.
+7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).

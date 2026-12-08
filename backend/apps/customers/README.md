@@ -1,147 +1,60 @@
----
-title: "Customers"
-document_id: "LOYALLIA-DOC-BE-CUSTOMERS-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# Customers
 
-## DOCUMENT CONTROL
+Customer database, program enrollment, Apple/Google wallet pass generation and lifecycle, customer segments, CSV import/export, and the self-service customer portal.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-CUSTOMERS-001 |
-| **Title** | Customers |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/customers/README.md` |
+## Models
 
-### Revision History
+- `Customer` — profile (name, email, phone, DOB, gender, referral code/referred_by, notes, `total_visits`, `total_spent`, `last_visit`).
+- `CustomerPass` — enrollment linking customer ↔ card per tenant: pass JSON, `stamp_count`, `cashback_balance`, `gift_balance`, `multipass_remaining`, `referral_count`, `apple_pass_id` / `google_pass_id`, `qr_code`, `lifecycle_state`, `pending_rewards`, coupon redemption counters.
+- `ApplePassRegistration` — Apple web-service registrations (`device_library_id`, `push_token` → APNs updates).
+- `CustomerPortalAccount` — portal login (unique email + password, `is_active`).
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+There are no `CustomerSegment`/`PassEvent` models: segments are built-in computed filters (see below) and events are `apps.transactions.Transaction` rows.
 
-### Distribution List
+## API endpoints (Django Ninja)
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/customers/` | List customers (filter, paginate) |
+| GET | `/api/v1/customers/search/` | Search |
+| POST | `/api/v1/customers/` | Create customer |
+| POST | `/api/v1/customers/import/` | CSV import |
+| POST | `/api/v1/customers/enroll/` | Public/POS enrollment |
+| POST | `/api/v1/customers/resend-pass/` | Resend pass link |
+| GET/PATCH/PUT/DELETE | `/api/v1/customers/{customer_id}/` | Detail / update / delete |
+| GET | `/api/v1/customers/{customer_id}/passes/` | Customer's passes |
+| POST | `/api/v1/customers/{customer_id}/enroll/` | Enroll in a program |
+| GET | `/api/v1/customers/export/` | CSV export |
+| GET/POST | `/api/v1/customers/segments/…` | Built-in segments, members, export |
 
-### Related Documents
+Public pass surfaces (mounted at `/api/v1/` by `apps/customers/wallet_api.py`): `/cards/public/{card_id}/`, `/wallet/apple/{pass_id}/`, `/wallet/google/{pass_id}/`, `/wallet/status/{pass_id}/`, `/pass/public/{pass_id}/`, `/wallet/preview/`, `/wallet/preview/download/apple/{pass_id}/`. Apple's pass web service is mounted at `/wallet/apple/v1/…` (registrations, latest pass, logs). The customer portal is under `/api/v1/portal/` (login, passes, my-data, export/delete data, delete account).
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+## Services and pass engine
 
-### Change Control Process
+- `import_service.py` — CSV import with duplicate detection · `service.py` — customer CRUD · `portal_auth.py` — portal JWTs (`type="customer_access"`).
+- `pass_engine/` — Apple `.pkpass` generation (`apple_pass*.py`, field layouts, image utils), APNs push (`apple_push.py`), Google Wallet JWTs (`google_pass.py`), QR codes (`qr_generator.py`), pass schema and campaign message helpers.
+- `services/` — `linked_card_issuance.py`, `pass_transactions.py`, `portal_email.py`.
+
+## Celery tasks
+
+`pass_generation` queue: `generate_qr_for_pass`, `trigger_pass_update`, `update_customer_analytics`, `update_loyalty_class_async`, `update_wallet_object_async`, `send_google_push_notification_async`, `delete_wallet_class_async`.
+`tasks_notify.py` (mostly `pass_generation`): `redistribute_card_design`, `notify_card_google_fanout`, `dispatch_scheduled_field_notifications` (beat every 15 min), `dispatch_expiry_warning_notifications` (beat daily 09:00), `dispatch_redeem_wallet_message`.
+
+## How it connects
+
+- `apps.cards` (Card), `apps.tenants` (Tenant, Location), `apps.transactions` (Enrollment/Transaction), `apps.notifications` (campaign delivery), `apps.wallet` (studio templates → pass design).
+- Consumed by the dashboard customer pages, `/enroll/{slug}`, `/pass/{id}`, the portal, and the scanner.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# Customers
-
-Customer database, digital pass enrollment, wallet pass generation (Apple/Google), and portal access.
-
-## Models
-
-- `Customer` — customer profile with contact info and metadata
-- `CustomerPass` — enrollment linking customer to a program/card
-- `CustomerSegment` — dynamic/static customer segments
-- `PassEvent` — scan/redemption event log
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/customers/` | List customers (search, filter, paginate) |
-| POST | `/api/v1/customers/` | Create customer |
-| GET | `/api/v1/customers/{id}/` | Customer detail |
-| PUT | `/api/v1/customers/{id}/` | Update customer |
-| DELETE | `/api/v1/customers/{id}/` | Delete customer |
-| POST | `/api/v1/customers/import/` | CSV import |
-| GET | `/api/v1/customers/export/` | CSV export |
-| POST | `/api/v1/customers/{id}/enroll/` | Enroll in program |
-| GET | `/api/v1/customers/{id}/passes/` | Customer's active passes |
-
-## Services
-
-- `import_service.py` — CSV import with duplicate detection
-- `service.py` — Customer CRUD business logic
-- `segment_api.py` — Segment filtering and member lookup
-
-## Pass Engine
-
-- `pass_engine/apple_pass.py` — Apple Wallet .pkpass generation
-- `pass_engine/apple_push.py` — APNs push notifications
-- `pass_engine/google_pass.py` — Google Wallet JWT link generation
-- `pass_engine/qr_generator.py` — Enrollment QR codes
-
-## Portal
-
-- `portal_api.py` — Customer self-service portal
-- `portal_auth.py` — Portal token authentication
-
-## Dependencies
-
-- `apps.cards` (Card/Program model)
-- `apps.tenants` (Tenant model)
-- `apps.notifications` (Campaign delivery)
-
-## Called By
-
-- Dashboard customer management
-- Enrollment page (`/enroll/{slug}`)
-- Customer portal

@@ -1,112 +1,51 @@
----
-title: "API (Root Router)"
-document_id: "LOYALLIA-DOC-BE-API-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# API (root router)
 
-## DOCUMENT CONTROL
+Composition root of the **Django Ninja** API. `router.py` builds the `NinjaAPI` instance ("Loyallia API"), mounts every app router under `/api/v1/`, and defines shared health checks, the Mailjet webhook, legacy route aliases, and global error handlers. There is no DRF anywhere in the project.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-API-001 |
-| **Title** | API (Root Router) |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/api/README.md` |
+## Router (`router.py`)
 
-### Revision History
+Mounted at `/api/v1/` by `loyallia/urls.py`. Sub-routers (all Django Ninja):
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+`/auth/`, `/auth/phone/`, `/auth/users/`, `/tenants/`, `/tenants/privacy/`, `/programs/`, `/customers/`, `/customers/export/`, `/customers/segments/`, `/scanner/`, `/scanner/v2/`, `/transactions/`, `/notifications/`, `/whatsapp/`, `/automation/`, `/analytics/`, `/billing/`, `/billing/payments/`, `/admin/`, `/admin/reset/`, `/admin/audit/`, `/admin/backups/`, `/portal/`, `/wallet/templates/`, `/upload/`, `/agent/`, and wallet pass routes at the root (e.g. `/api/v1/wallet/apple/{pass_id}/`).
 
-### Distribution List
+Also defined here:
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+- `GET /api/v1/health/` — liveness probe.
+- `GET /api/v1/health/ready/` — readiness (PostgreSQL + Redis), 503 when degraded.
+- `GET /api/v1/health/celery/` — Celery worker ping.
+- `POST /api/v1/webhooks/mailjet/` — Mailjet delivery events; HMAC-SHA256 signature verified against Vault `mailjet_secret_key`, then processed by `apps.notifications.api.webhooks`.
+- Legacy aliases `/api/v1/cards/…` mapping to the `apps.cards` handlers for old clients.
+- Global error handlers mapping Ninja `ValidationError`, `HttpError`, `Http404`, and Django `ValidationError` to the JSON error shape (`422` / `404` / mapped status).
 
-### Related Documents
+OpenAPI docs (`/api/v1/docs/`, `/api/v1/openapi.json`) are enabled only when `DEBUG` is on.
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+## Uploads (`upload_api.py`)
 
-### Change Control Process
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/v1/upload/` | Upload to MinIO with MIME type validation and size limits |
+| GET | `/api/v1/upload/assets/` | List uploaded assets |
+
+## Management commands
+
+- `check_apple_wallet_config`, `check_vault_config` — configuration diagnostics.
+- `fix_card_image_urls`, `reset_rate_limits`, `migrate` (wrapper).
+
+## How it connects
+
+- Every app registers its router here; `loyallia/urls.py` mounts this module at `api/v1/`.
+- Uploads depend on MinIO (S3-compatible storage) via `common/`.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# API (Root Router)
-
-NinjaAPI root router and shared upload endpoints.
-
-## Router
-
-- `router.py` — Mounts all app routers under `/api/v1/`
-
-## Upload
-
-- `upload_api.py` — File upload to MinIO with MIME type validation and size limits
-
-## Dependencies
-
-- MinIO (S3-compatible storage)
-
-## Called By
-
-- All file upload flows (logo, strip image, customer CSV)

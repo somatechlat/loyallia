@@ -1,129 +1,57 @@
----
-title: "Analytics"
-document_id: "LOYALLIA-DOC-BE-ANALYTICS-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# Analytics
 
-## DOCUMENT CONTROL
+Business intelligence: dashboard KPIs, trends, per-customer/per-program rollups, RFM segmentation, and revenue breakdowns.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-ANALYTICS-001 |
-| **Title** | Analytics |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/analytics/README.md` |
+## Models
 
-### Revision History
+- `CustomerAnalytics` — per-customer rollup (visits, spend, average transaction, rewards earned/redeemed, segment).
+- `ProgramAnalytics` — per-program rollup (enrollments, active members, revenue, redemption/engagement/repeat-purchase rates).
+- `DailyAnalytics` — daily snapshot per tenant.
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+## API endpoints (Django Ninja, mounted at `/api/v1/analytics/`)
 
-### Distribution List
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/analytics/overview/` | Dashboard KPIs |
+| GET | `/api/v1/analytics/customers/` | Customer analytics list |
+| GET | `/api/v1/analytics/customers/{customer_id}/` | Single customer analytics |
+| GET | `/api/v1/analytics/programs/` | Program performance |
+| GET | `/api/v1/analytics/programs/{program_id}/` | Single program performance |
+| GET | `/api/v1/analytics/trends/` | Time-series trends |
+| GET | `/api/v1/analytics/segments/` | Segment distribution |
+| GET | `/api/v1/analytics/rfm/` | RFM analysis |
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+Advanced analytics (`advanced_api.py`, sub-mounted in `api.py`; plan feature `advanced_analytics`):
 
-### Related Documents
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/analytics/revenue-breakdown/` | Revenue by channel |
+| GET | `/api/v1/analytics/visits/` | Visit patterns |
+| GET | `/api/v1/analytics/top-buyers/` | Highest-value customers |
+| POST | `/api/v1/analytics/notify-top-buyers/` | Send a notification to top buyers |
+| GET | `/api/v1/analytics/demographics/` | Customer demographics |
+| GET | `/api/v1/analytics/by-program-type/` | Performance by card type |
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+## Tasks
 
-### Change Control Process
+- `tasks.py` → `update_tenant_analytics` (Celery, `default` queue) — recomputes the rollup tables.
+- `rfm.py` — RFM scoring helpers used by `/segments/` and `/rfm/`.
+
+## How it connects
+
+- Reads `apps.customers` (Customer, CustomerPass), `apps.transactions` (Transaction, Enrollment), `apps.cards` (Card), `apps.tenants` (Tenant).
+- Consumed by the dashboard analytics page; per-customer updates are also triggered from `apps.customers.tasks.update_customer_analytics`.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# Analytics
-
-Business intelligence: dashboards, trends, segments, and revenue breakdowns.
-
-## Models
-
-- `AnalyticsSnapshot` — daily aggregated metrics per tenant
-- `CustomerSegment` — reusable audience segments
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/analytics/overview/` | Dashboard KPIs |
-| GET | `/api/v1/analytics/trends/` | Time-series trends |
-| GET | `/api/v1/analytics/segments/` | Customer segments |
-| GET | `/api/v1/analytics/programs/` | Program performance |
-| GET | `/api/v1/analytics/revenue-breakdown/` | Revenue by channel |
-| GET | `/api/v1/analytics/visits/` | Visit patterns |
-| GET | `/api/v1/analytics/top-buyers/` | Highest-value customers |
-| GET | `/api/v1/analytics/demographics/` | Customer demographics |
-| GET | `/api/v1/analytics/by-program-type/` | Performance by card type |
-
-## Tasks
-
-- `tasks.py` — Daily analytics aggregation (Celery beat)
-
-## Dependencies
-
-- `apps.tenants` (Tenant)
-- `apps.customers` (Customer, Transaction)
-- `apps.cards` (Card)
-
-## Called By
-
-- Dashboard analytics page

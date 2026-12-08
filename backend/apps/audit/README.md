@@ -1,124 +1,45 @@
----
-title: "Audit"
-document_id: "LOYALLIA-DOC-BE-AUDIT-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# Audit
 
-## DOCUMENT CONTROL
+Immutable audit logging for compliance, security forensics, and operational transparency, plus the read API used by the super admin audit screens.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-AUDIT-001 |
-| **Title** | Audit |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/audit/README.md` |
+## Models
 
-### Revision History
+- `AuditLog` — immutable record of a significant action (actor id/email/role, action, resource type/id, tenant, IP, user agent, justification, details JSON, status, timestamp).
+- `AuditAction` — action-type constants (create, read, update, delete, export, login, impersonate, …).
+- `AuditStatus` — `SUCCESS`, `FAILED`, `DENIED`/blocked outcomes.
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+## API endpoints (Django Ninja, mounted at `/api/v1/admin/audit/`)
 
-### Distribution List
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/v1/admin/audit/` | Query audit logs (filter by action, user, date) |
+| GET | `/api/v1/admin/audit/stats/` | Aggregate statistics |
+| GET | `/api/v1/admin/audit/{entry_id}/` | Single entry |
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+## Services (`service.py`)
 
-### Related Documents
+- `log_action()` — the helper called across all apps to write entries.
+- `safe_log_action()` — never raises into the caller (logging must not break business flows).
+- `log_data_export()`, `log_impersonation()` — specialized helpers for GDPR exports and super admin impersonation.
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+There is no `@audit_log` decorator; apps call the service helpers directly (or their own thin wrappers).
 
-### Change Control Process
+## How it connects
+
+- Written to from nearly every app (customers, cards, tenants/super admin, transactions, agent_api, ai, automation, backup, …).
+- Actor identity for `created_by`/`updated_by` bookkeeping is supplied by `common.middleware.AuditUserMiddleware`.
+- Tenant association uses the denormalized `tenant_id` UUID field.
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# Audit
-
-Comprehensive audit logging for compliance, security forensics, and operational transparency.
-
-## Models
-
-- `AuditLog` — immutable record of every significant action
-- `AuditAction` — enum of action types (CREATE, READ, UPDATE, DELETE, EXPORT, LOGIN, etc.)
-- `AuditStatus` — SUCCESS, FAILED, BLOCKED
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/audit/` | Query audit logs (filter by action, user, date) |
-
-## Service
-
-- `service.py` — `log_action()` helper used across all apps
-
-## Decorator
-
-- `common/decorators.py` — `@audit_log(action, resource_type)` replaces manual `try/except/log_action` blocks
-
-## Dependencies
-
-- `apps.tenants` (Tenant)
-
-## Called By
-
-- All API endpoints (via decorator or manual calls)

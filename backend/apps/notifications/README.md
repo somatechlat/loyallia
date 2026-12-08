@@ -1,139 +1,64 @@
----
-title: "Notifications"
-document_id: "LOYALLIA-DOC-BE-NOTIFICATIONS-001"
-version: "1.0"
-status: "approved"
-last_updated: "2026-09-16"
-author: "Engineering Lead"
-owner: "Engineering Lead"
-approver: "Product Owner"
-classification: "Internal Use"
-confidentiality: "Internal — Restricted to Engineering and Product teams"
-review_cycle: "Upon each major release, or annually (whichever comes first)"
-standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
-parent_document: "N/A"
----
+# Notifications
 
-## DOCUMENT CONTROL
+Multi-channel messaging: push (APNs), email (Mailjet SMTP), SMS (Twilio), WhatsApp (via the in-repo `whatsapp-bridge` sidecar), plus Twilio Verify, campaign orchestration, and per-recipient delivery logs.
 
-| Field | Details |
-|-------|---------|
-| **Document ID** | LOYALLIA-DOC-BE-NOTIFICATIONS-001 |
-| **Title** | Notifications |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
-| **Author** | Engineering Lead |
-| **Approver** | Product Owner |
-| **Owner** | Engineering Lead |
-| **Classification** | Internal Use |
-| **Confidentiality** | Internal — Restricted to Engineering and Product teams |
-| **Review Cycle** | Upon each major release, or annually (whichever comes first) |
-| **Status** | approved |
-| **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011 |
-| **Parent Document** | N/A |
-| **Supersedes** | N/A |
-| **Language** | English |
-| **Format** | Markdown (.md) |
-| **Location** | `backend/apps/notifications/README.md` |
+## Models
 
-### Revision History
+- `Notification` — individual notification record (type, title/body, read/click state).
+- `PushDevice` — registered device push tokens.
+- `CampaignRun` — one campaign execution with aggregate counters (channel, title, `segment_id`, status, sent/delivered/failed/read counts).
+- `CampaignDeliveryLog` — per-recipient delivery status.
+- `WhatsAppSession` — linked WhatsApp number (bridge session state).
+- `TenantEmailConfig` — per-tenant email configuration.
+- Choice enums in `models/base.py`: `NotificationType`, `CampaignStatus`, `DeliveryStatus`, `NotificationChannel`.
 
-| Version | Date | Author | Description of Changes |
-|---------|------|--------|------------------------|
-| 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+There is no persistent `Campaign` definition model — a campaign is created and dispatched as a `CampaignRun` (audience from `apps.customers.segment_api` built-in segments).
 
-### Distribution List
+## Channels
 
-| Recipient | Role | Purpose |
-|-----------|------|---------|
-| Engineering Lead | Author / Owner | Maintains document |
-| Product Owner | Approver | Business validation |
-| Security Officer | Reviewer | Security requirements validation |
-| QA Lead | Reviewer | Quality assurance validation |
+- `push/` — `apns_client.py` + `dispatcher.py`: APNs only (Apple Wallet pass updates); FCM is not used.
+- `email_engine/client.py` — Mailjet via Django SMTP (credentials in Vault `mailjet_*` / `transactional_email_*`).
+- `sms/` — `client.py` (Twilio SMS) + `tasks.py`.
+- `whatsapp/` — `client.py` (httpx REST client for the `services/whatsapp-bridge` Node/Baileys sidecar), `api.py` (Django Ninja router), `tasks.py`.
+- `twilio_verify/client.py` — phone verification (used by `apps.authentication`).
 
-### Related Documents
+## API endpoints (Django Ninja)
 
-| Document ID | Title | Relationship |
-|-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-ARCH-001 | Architecture Diagrams | Reference |
+Under `/api/v1/notifications/`: `GET /` and `GET /inbox/` (lists), `POST /notifications/{id}/read|click/`, `DELETE /notifications/{id}/`, `POST /send/`, `GET /stats/`, device management (`GET /devices/`, `POST /devices/register/`, `DELETE /devices/{device_id}/`), campaigns (`GET|POST /campaigns/`, `GET /campaigns/recommendations/`, `GET /campaigns/runs/`, `GET /campaigns/{run_id}/results|recipients|export/`).
 
-### Change Control Process
+Under `/api/v1/whatsapp/`: sessions (`GET|POST /sessions/`, `GET /sessions/{id}/`, `POST /sessions/{id}/disconnect/`, `DELETE /sessions/{id}/`, `GET /sessions/{id}/qr/`) and bridge webhooks (`POST /webhook/delivery/`, `POST /webhook/session/`).
+
+Mailjet delivery webhooks are accepted at `POST /api/v1/webhooks/mailjet/` (defined in `apps/api/router.py`) and processed by `api/webhooks.py`.
+
+## Celery tasks
+
+| Task | Queue | Trigger |
+|------|-------|---------|
+| `send_single_notification` | `push_delivery` | on demand |
+| `send_wallet_notification_campaign` | `default` | campaign launch |
+| `send_email_campaign` | `email` | campaign launch |
+| `send_sms_campaign` | `sms_delivery` | campaign launch |
+| `send_whatsapp_campaign` | `whatsapp_delivery` | campaign launch |
+| `send_birthday_notifications` | `push_delivery` | beat daily 10:00 |
+| `send_inactive_reminders` | `push_delivery` | beat daily 09:00 |
+| `reset_whatsapp_daily_counters` | `default` | beat daily 00:00 UTC |
+
+## How it connects
+
+- `apps.customers` (audience, pass push updates), `apps.automation` (actions dispatch through these channels), `apps.tenants` (plan limits per channel).
+- `services/whatsapp-bridge` (BullMQ/Baileys sidecar, `whatsapp_bridge_api_key` shared secret).
+- Plan limits enforced per channel (`max_notifications_month`, `max_whatsapp_day`, `max_emails_month`, `max_sms_day`, `max_wallet_pushes_month`).
+
+## Change control
+
+| Version | Date | Description of Changes |
+|---------|------|------------------------|
+| 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
 4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
 5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents MUST be moved to `docs/09-archive/` with a deprecation notice.
+6. Deprecated documents are hard-deleted; git history is the audit trail.
 7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
-
-## DOCUMENT APPROVAL
-
-| Role | Name | Signature | Date | Decision |
-|------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
-
-### Document Lifecycle
-
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-
-### Next Review Date
-
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2026-12-31 | End of year review cycle |
-| Major release | — | Triggered by major platform release |
-
-# Notifications
-
-Multi-channel campaign delivery: email (SMTP/SendGrid), SMS (Twilio), WhatsApp (WhatsApp Business API), and push (APNs/FCM).
-
-## Models
-
-- `Campaign` — marketing campaign definition
-- `CampaignRun` — execution instance of a campaign
-- `CampaignDeliveryLog` — per-recipient delivery status
-- `Notification` — individual notification record
-- `WhatsAppSession` — WhatsApp Business connection state
-
-## Channels
-
-- `email_engine/` — SMTP/SendGrid email delivery
-- `sms/` — Twilio SMS
-- `whatsapp/` — WhatsApp Business API (yowsup bridge)
-- `push/` — APNs (Apple) + FCM (Google) push notifications
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/v1/notifications/` | List notifications |
-| GET | `/api/v1/notifications/campaigns/` | List campaigns |
-| POST | `/api/v1/notifications/campaigns/` | Create campaign |
-| GET | `/api/v1/notifications/stats/` | Channel stats |
-| GET | `/api/v1/notifications/campaigns/runs/` | Campaign run history |
-| GET | `/api/v1/notifications/campaigns/{id}/results/` | Run results |
-
-## Tasks
-
-- `tasks/campaigns.py` — Celery campaign orchestration
-- `tasks/email.py` — Bulk email dispatch
-- `tasks/push.py` — Push notification batching
-
-## Dependencies
-
-- `apps.tenants` (Tenant, plan limits)
-- `apps.customers` (Customer segments)
-- Twilio, SendGrid, APNs, FCM, WhatsApp Bridge
-
-## Called By
-
-- Dashboard campaign manager
-- Automation engine
