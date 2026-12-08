@@ -34,6 +34,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-12-08 | ops | Rewritten by documentation audit. Adds the in-app backup system (`backend/apps/backup`, Celery Beat, SUPER_ADMIN API), corrects the host-script layer (`deploy/backups/**`, systemd timers), removes the raw offsite IP, documents the live `loyallia_dev` database and the script/state inconsistencies that operators must check. Supersedes prior 1.x content. |
+| 1.1 | 2026-12-08 | Engineering Lead | Offsite MinIO endpoint and credentials moved out of `deploy/backups/lib/minio-client.sh` into Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`); the client resolves them at runtime from Vault (or environment for callers that resolved them), and passes credentials to boto3 via the child environment instead of the command line. |
 
 ### Distribution List
 
@@ -155,8 +156,8 @@ Paths (production `deploy/backups/production/env.sh`): local backups
 `/var/backups/loyallia`, logs `/var/log/loyallia`, temp `/tmp/loyallia-backups`.
 All backup files are age-encrypted (`deploy/backups/lib/encrypt.sh`) with the
 key stored offline (`~/.config/age/`). Offsite target: MinIO bucket `backups`,
-prefix `loyallia/production/…` (endpoint configured inside
-`deploy/backups/lib/minio-client.sh`; host is `<offsite-minio-host>`).
+prefix `loyallia/production/…` (endpoint and credentials resolve from Vault keys
+`offsite_minio_*` at `$VAULT_SECRET_PATH`; host is `<offsite-minio-host>`).
 
 ### 3.2 Scheduling (systemd, production)
 
@@ -331,6 +332,6 @@ Server loss / datacenter loss: encrypted rescue packages + offsite backups —
 | PostgreSQL corrupted | P1 | Stop writers → restore per §5.1 (or §5.2/5.3) → verify → resume |
 | Accidental data deletion | P1 | Stop writers immediately → restore latest dump → diff against audit log |
 | Backup job failing | P2 | `journalctl -u loyallia-backup`, Flower (`127.0.0.1:33907`) for Layer A task errors → fix → manual trigger |
-| Offsite sync failing | P2 | `./deploy/backups/lib/minio-client.sh check` (endpoint/credentials in that script) |
+| Offsite sync failing | P2 | `./deploy/backups/lib/minio-client.sh check` (endpoint/credentials in Vault keys `offsite_minio_*`) |
 
 Full incident and rollback procedures: `LOYALLIA-DOC-INCIDENT_ROLLBACK.md`.

@@ -42,6 +42,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-12-08 | Engineering Lead | Documentation audit against code: redacted the offsite MinIO host IP (placeholder `<prod-server-ip>`; the raw address must not appear in docs), corrected the `age` key storage locations to the paths actually used by `deploy/backups/lib/encrypt.sh`, annotated the file-structure tree as abridged, and confirmed the hardcoded-credential caveat in `deploy/backups/lib/minio-client.sh` is still accurate. |
+| 1.2 | 2026-12-08 | Engineering Lead | The hardcoded-credential caveat is resolved: `deploy/backups/lib/minio-client.sh` now resolves the offsite endpoint and credentials from Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`) or environment, and no secret is stored in Git. The 1.1 caveat is historical. |
 
 ### Distribution List
 
@@ -174,7 +175,7 @@ The Loyallia backup system adheres to the **3-2-1 rule**:
 |------|---------------|----------|
 | **3 copies** | Primary data + local `.age` backup + offsite MinIO | Local disk + Avender S3 |
 | **2 media types** | Local filesystem (ext4/XFS) + S3 object storage | Host disk + MinIO bucket |
-| **1 offsite** | Avender MinIO server (`<prod-server-ip>:9100`; address redacted from docs) | Remote datacenter — **credentials are currently hardcoded in `deploy/backups/lib/minio-client.sh` and must be moved to Vault; do not change the script until migrated** |
+| **1 offsite** | Avender MinIO server (`<prod-server-ip>:9100`; address redacted from docs) | Remote datacenter — credentials live in Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`) and are resolved at runtime by `deploy/backups/lib/minio-client.sh`; they are never stored in Git |
 | **Encryption at rest** | `age` public-key encryption on all backups | All backup files |
 | **Encryption in transit** | HTTPS/TLS for MinIO upload/download | Network layer |
 | **Integrity verification** | SHA-256 checksums in rescue manifests | Rescue packages |
@@ -419,7 +420,7 @@ The `deploy/backups/lib/encrypt.sh` library provides reusable functions:
 
 Encrypted backups are replicated to an **offsite MinIO server** hosted on Avender infrastructure for geographic redundancy.
 
-> **Security note:** Offsite MinIO credentials are currently hardcoded in `deploy/backups/lib/minio-client.sh`. They must be moved to Vault before production use. Do not modify the script as part of documentation corrections.
+> **Security note:** Offsite MinIO credentials live in Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`) and are never stored in Git. `deploy/backups/lib/minio-client.sh` resolves them at runtime from Vault (or from the environment, for callers that already resolved them).
 
 ### Server Details
 

@@ -11,24 +11,85 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
-# --- Configuration (hardcoded for Avender server) ----------------------------
-MINIO_ENDPOINT="http://[REDACTED]:9100"
-MINIO_BUCKET="backups"
-MINIO_ACCESS_KEY="[REDACTED]"
-MINIO_SECRET_KEY="[REDACTED]"
-MINIO_REGION="us-east-1"
+# --- Configuration (Vault is the single source of truth) ---------------------
+# Secret values NEVER live in Git. Every value below resolves in order:
+#   1. Environment — callers that already resolved the value from Vault.
+#   2. HashiCorp Vault KV v2 at $VAULT_SECRET_PATH
+#      (default matches common/vault.py: secret/data/loyallia/development).
+# Vault keys: offsite_minio_endpoint, offsite_minio_bucket, offsite_minio_region,
+#             offsite_minio_access_key, offsite_minio_secret_key
+
+export VAULT_SECRET_PATH="${VAULT_SECRET_PATH:-secret/data/loyallia/development}"
+
+_vault_token() {
+    if [ -n "${VAULT_TOKEN:-}" ]; then
+        printf '%s' "$VAULT_TOKEN"
+        return 0
+    fi
+    for f in "${VAULT_TOKEN_FILE:-}" /run/loyallia-vault/app-token /run/loyallia-vault/token /vault/runtime/app-token; do
+        if [ -n "$f" ] && [ -r "$f" ]; then
+            cat "$f"
+            return 0
+        fi
+    done
+    # Host fallback: the runtime app token lives inside the vault container.
+    if docker exec loyallia-vault cat /vault/runtime/app-token 2>/dev/null; then
+        return 0
+    fi
+    docker exec loyallia-vault sh -c 'cat /vault/file/init.json' 2>/dev/null | \
+        python3 -c 'import json,sys; print(json.load(sys.stdin)["root_token"], end="")' 2>/dev/null
+}
+
+_vault_get() {
+    _vault_token | KEY="$1" python3 -c '
+import json, os, ssl, sys, urllib.request
+
+addr = os.environ.get("VAULT_ADDR", "https://127.0.0.1:33908")
+path = os.environ.get("VAULT_SECRET_PATH", "secret/data/loyallia/development")
+token = sys.stdin.read().strip()
+if not token:
+    sys.exit(1)
+ctx = ssl.create_default_context()
+if os.environ.get("VAULT_CACERT"):
+    ctx.load_verify_locations(os.environ["VAULT_CACERT"])
+else:
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+req = urllib.request.Request(f"{addr}/v1/{path}", headers={"X-Vault-Token": token})
+data = json.load(urllib.request.urlopen(req, context=ctx, timeout=10))
+print(data["data"]["data"].get(os.environ["KEY"], ""), end="")
+'
+}
+
+MINIO_ENDPOINT="${MINIO_ENDPOINT:-$(_vault_get offsite_minio_endpoint || true)}"
+MINIO_BUCKET="${MINIO_BUCKET:-$(_vault_get offsite_minio_bucket || true)}"
+MINIO_REGION="${MINIO_REGION:-$(_vault_get offsite_minio_region || true)}"
+MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-$(_vault_get offsite_minio_access_key || true)}"
+MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-$(_vault_get offsite_minio_secret_key || true)}"
+
+MINIO_BUCKET="${MINIO_BUCKET:-backups}"
+MINIO_REGION="${MINIO_REGION:-us-east-1}"
+
+[ -n "$MINIO_ENDPOINT" ]   || die "offsite_minio_endpoint not set (Vault $VAULT_SECRET_PATH or MINIO_ENDPOINT env)"
+[ -n "$MINIO_ACCESS_KEY" ] || die "offsite_minio_access_key not set (Vault $VAULT_SECRET_PATH or MINIO_ACCESS_KEY env)"
+[ -n "$MINIO_SECRET_KEY" ] || die "offsite_minio_secret_key not set (Vault $VAULT_SECRET_PATH or MINIO_SECRET_KEY env)"
 
 # --- Python boto3 helper -----------------------------------------------------
+# Credentials are passed via the child environment, never on the command line.
 _boto3() {
+    MINIO_ENDPOINT="$MINIO_ENDPOINT" \
+    MINIO_ACCESS_KEY="$MINIO_ACCESS_KEY" \
+    MINIO_SECRET_KEY="$MINIO_SECRET_KEY" \
+    MINIO_REGION="$MINIO_REGION" \
     python3 -c "
-import sys, boto3, os
+import os, sys, boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-endpoint = '$MINIO_ENDPOINT'
-access_key = '$MINIO_ACCESS_KEY'
-secret_key = '$MINIO_SECRET_KEY'
-region = '$MINIO_REGION'
+endpoint = os.environ['MINIO_ENDPOINT']
+access_key = os.environ['MINIO_ACCESS_KEY']
+secret_key = os.environ['MINIO_SECRET_KEY']
+region = os.environ['MINIO_REGION']
 
 config = Config(
     signature_version='s3v4',
