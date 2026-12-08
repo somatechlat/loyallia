@@ -63,3 +63,12 @@
 - AI chat session now mirrors the Loyallia login: cleared on logout / password reset / supersession / daily sweep of sessions whose owner holds no valid refresh token; kept open while logged in (lifetime tracks the refresh-token window, 720h). Contexts scoped per (tenant, user).
 - Root cause fixed: `cleanup-expired-ai-chat-sessions` PeriodicTask row lost to a data-only baseline restore → schedule now self-heals (`apps.ai.schedule` + `apps.ai.apps`).
 - Tests: 251 green across touched modules. Prod verified: logout/supersede E2E proven in api logs, agent chat dirs 0, baseline data 8/21/22/60, 0 errors.
+
+## 2026-12-08 — task-dead-code-docs-purge (CLOSED)
+
+- **Commit `1f9832b1`** `chore: purge dead code and dead docs across the stack`.
+- Docs: the four unbuilt-feature SRS specs (Odoo CRM 001-003, Boomerangme parity) folded into `docs/06-planning/LOYALLIA-DOC-FEATURE-REQUESTS-001.md` and deleted; index + planning README updated; task-table drift corrected in the pass-engine architecture doc and billing guide. Verifier ALL CLEAN (90 files).
+- Backend: dead modules `common/test_runner.py` + `apps/billing/billing_service.py` deleted (facade tests retargeted to `common.plan_enforcement.check_plan_limit` / `SubscriptionPlan.published_catalog()`); 11 unreachable Celery tasks + stale `send_campaign_blast` route + ~30 zero-ref symbols + 20 dead settings + 7 dead test fixtures removed; module READMEs realigned.
+- Frontend: 53 dead exports/types un-exported (knip), 4 dead declarations deleted, 4 components standardized to one export style, 6 dead deps dropped (@dnd-kit/*, clsx, date-fns, swr).
+- Kept deliberately: zero-ref ops scripts (`fix_card_image_urls`, `vault_migration.py`, `clean_demo_data.py`, `debug_task`), the documented Prometheus `/api/v1/metrics/` gap target, `.docs-audit/` tooling.
+- Tests: 1262 backend green across 10 per-module batches (16 skipped) in `loyallia-api` under test settings; frontend 1176 unit + typecheck + build + lint green.
