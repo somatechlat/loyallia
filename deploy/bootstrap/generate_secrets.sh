@@ -268,7 +268,7 @@ data = {
         "apple_nfc_encryption_public_key": "",
 
         # AI Agent
-        "ai_agent_base_url": "http://ai-agent:8000",
+        "ai_agent_base_url": "http://ai-agent",
         "ai_agent_api_key": token(32),
 
         # System / Backup
