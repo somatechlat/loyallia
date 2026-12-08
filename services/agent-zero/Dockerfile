@@ -48,17 +48,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # policy, they are torch-heavy and unused by text-only chat. Keep plugin and
 # dependency removal atomic: with the plugin present but soundfile missing,
 # boot crash-loops (verified). The guard below FAILS THE BUILD if any GPU
-# distribution (nvidia/cuda/triton/onnxruntime-gpu/tensorflow-gpu) slips in;
-# triton uninstall is a safety net (openai-whisper declared it on Linux; it is
-# only used by whisper's CUDA timing paths anyway — moot while the plugin is
-# pruned).
+# distribution (nvidia/cuda/triton/onnxruntime-gpu/tensorflow-gpu) slips in
+# (nvidia-ml-py is allowlisted: pure-Python NVML bindings pulled by codecarbon,
+# no CUDA runtime); triton uninstall is a safety net (openai-whisper declared it
+# on Linux; it is only used by whisper's CUDA timing paths anyway — moot while
+# the plugin is pruned).
+#
+# WHEEL-PAIRING RULE (LOYALLIA): torch AND torchvision MUST be installed
+# together from the same CPU wheel index. A torchvision wheel resolved from
+# PyPI (CUDA-ABI build) against a +cpu torch registers no C ops and every
+# transformers import dies with "operator torchvision::nms does not exist",
+# which surfaces to callers as "Could not import module 'CodeCarbonCallback'"
+# and breaks ALL AI chat (verified 2026-12-08). The smoke test below runs the
+# exact import chain the agent needs and FAILS THE BUILD on any regression.
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+    && pip install --no-cache-dir torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
 RUN pip install --no-cache-dir -r /tmp/requirements.txt \
     && (pip uninstall -y triton 2>/dev/null || true) \
     && python -c "import torch; v=torch.__version__; assert '+cpu' in v or 'cu' not in v, f'non-CPU torch: {v}'; print('torch', v, 'CUDA available:', torch.cuda.is_available())" \
-    && if pip list --format=freeze | grep -iE '^(nvidia|cuda|triton|onnxruntime-gpu|tensorflow-gpu)' ; then echo 'ERROR: GPU/CUDA distribution found in image' >&2; exit 1; else echo 'CPU-only verified: no GPU distributions'; fi
+    && python -c "import torch, torchvision; torchvision.ops.nms(torch.tensor([[0.,0.,1.,1.]]), torch.tensor([0.9]), 0.5); from transformers.integrations import CodeCarbonCallback; print('ML import chain OK:', torchvision.__version__)" \
+    && if pip list --format=freeze | grep -iE '^(nvidia|cuda|triton|onnxruntime-gpu|tensorflow-gpu)' | grep -vE '^nvidia-ml-py' ; then echo 'ERROR: GPU/CUDA distribution found in image' >&2; exit 1; else echo 'CPU-only verified: no GPU distributions'; fi
 
 # Non-root runtime user. /a0 is the Agent Zero base directory (helpers/files.py
 # resolves all runtime paths under it and exposes them as /a0/... inside chats).

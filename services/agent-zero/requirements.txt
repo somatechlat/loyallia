@@ -31,6 +31,7 @@ pypdf==6.0.0
 python-dotenv==1.2.2
 pytz==2024.2
 sentence-transformers==3.0.1
+codecarbon==3.3.3  # sentence-transformers 3.0.1 model_card imports transformers.integrations.CodeCarbonCallback unguarded; without codecarbon that lazy export does not exist and every embed fails
 tiktoken==0.8.0
 unstructured[all-docs]==0.16.23
 unstructured-client==0.31.0

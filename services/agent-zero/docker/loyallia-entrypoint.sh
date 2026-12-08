@@ -115,11 +115,13 @@ if [ -e "$A0_DOTENV" ] && [ ! -r "$A0_DOTENV" ]; then
     echo "loyallia-entrypoint: removed unreadable $A0_DOTENV (would crash python-dotenv at boot)" >&2
 fi
 
-# LYL warm-up: pre-import the ML stack single-threaded before serving. Two
-# concurrent first requests race transformers' lazy imports and poison the
-# process (2026-10-16: ModuleNotFoundError 'CodeCarbonCallback' on every
-# subsequent embed until restart). preload.py exists for exactly this; a
-# warm-up failure must never block boot.
+# LYL warm-up: pre-import the ML stack before serving so the first chat request
+# does not pay the model-load cost. (Historical note: the 2026-10-16
+# "Could not import module 'CodeCarbonCallback'" failures were NOT an import
+# race — the verified root causes were a PyPI-vs-CPU wheel-flavor mismatch
+# between torch and torchvision and a missing codecarbon dependency, fixed in
+# requirements.txt and the Dockerfile build-time smoke test on 2026-12-08.)
+# preload.py exists for exactly this; a warm-up failure must never block boot.
 ( cd /a0 && python preload.py ) 2>/dev/null \
     || echo "loyallia-entrypoint: WARNING preload warm-up failed (continuing)" >&2
 
