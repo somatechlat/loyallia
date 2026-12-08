@@ -1,0 +1,44 @@
+# =============================================================================
+# SERVE-01 — Production-grade process managers (surgical override)
+#
+# Changes ONLY how HTTP is served:
+#   - api: Django runserver (dev)  -> Gunicorn (4 workers x 4 gthread)
+#   - web: next dev (on-demand)    -> pre-built standalone Next (node server.js)
+#
+# Everything else is inherited unchanged from docker-compose.yml:
+#   same data (loyallia_dev), same Vault path (secret/data/loyallia/development)
+#   and its Apple/Google wallet certificates, same pgbouncer / celery / redis,
+#   same ports (33905 / 33906), same nginx + HTTPS. No vault kv command, no
+#   certs/ access — this file only swaps process managers.
+#
+# Usage: COMPOSE_FILE=/opt/loyallia/docker-compose.yml:/opt/loyallia/docker-compose.serve.yml
+# Rollback: remove this file from COMPOSE_FILE and run `docker compose up -d`.
+#
+# NOTE: keep this command on a SINGLE line — folded-YAML line breaks silently
+# truncate a `sh -c` command at the first newline-separated argument.
+# =============================================================================
+services:
+  api:
+    command: "sh -c 'python manage.py migrate --database=direct --noinput && python manage.py collectstatic --noinput && HOME=/tmp exec gunicorn loyallia.wsgi:application --bind 0.0.0.0:8000 --workers 4 --worker-class gthread --threads 4 --timeout 120 --keep-alive 5 --max-requests 1000 --max-requests-jitter 100 --log-level info --access-logfile - --error-logfile -'"
+
+  web:
+    build:
+      target: runner
+      args:
+        # NEXT_PUBLIC_* are baked to match the values the dev stack has always
+        # served with (hardcoded in docker-compose.yml web environment) —
+        # browser calls are same-origin via Next rewrites, so these only affect
+        # SSR fallbacks. Behaviour-preserving on purpose.
+        NEXT_PUBLIC_API_URL: http://localhost:33905
+        NEXT_PUBLIC_APP_URL: http://localhost:33906
+        NEXT_PUBLIC_APP_VERSION: dev
+        # The standalone output freezes next.config.js at build time, so the
+        # in-cluster API address for the /api/:path*/ rewrite must be a build
+        # input (same value the dev stack resolves at runtime).
+        NEXT_INTERNAL_API_URL: http://api:8000
+    command: ["node", "server.js"]
+    environment:
+      NODE_ENV: production
+    # The runner image is self-contained (built output + minimal node_modules):
+    # drop the dev source mounts and the next_cache volume.
+    volumes: !reset []

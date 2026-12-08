@@ -65,6 +65,13 @@ ENV NEXT_PUBLIC_UPGRADE_URL=${NEXT_PUBLIC_UPGRADE_URL}
 ENV NEXT_PUBLIC_PARTNER_URL=${NEXT_PUBLIC_PARTNER_URL}
 ENV NEXT_PUBLIC_APP_VERSION=${NEXT_PUBLIC_APP_VERSION}
 
+# SERVE-01: next.config.js rewrites reference NEXT_INTERNAL_API_URL, and the
+# standalone output freezes the resolved config at BUILD time. Promote it to a
+# build input so /api/:path*/ proxies to the in-cluster API (http://api:8000)
+# instead of falling back to the host-published address.
+ARG NEXT_INTERNAL_API_URL
+ENV NEXT_INTERNAL_API_URL=${NEXT_INTERNAL_API_URL}
+
 RUN npm run build
 
 # --- Stage 3: Production Runner ---
