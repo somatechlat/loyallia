@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
-# LOYALLIA BACKUP — MINIO CLIENT WRAPPER (Avender Offsite)
+# LOYALLIA BACKUP — MINIO CLIENT WRAPPER (Offsite)
 # =============================================================================
-# Uploads/downloads backups to/from Avender MinIO server.
+# Uploads/downloads backups to/from the offsite MinIO server.
 # Uses boto3 via Python (more reliable than mc binary).
 # =============================================================================
 

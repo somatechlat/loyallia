@@ -2,7 +2,7 @@
 # =============================================================================
 # LOYALLIA BACKUP — Offsite Sync (Development)
 # =============================================================================
-# Uploads all local .age backup files to the Avender offsite MinIO server.
+# Uploads all local .age backup files to the offsite MinIO server.
 # Verifies connectivity first and HEAD-checks every upload.
 # =============================================================================
 

@@ -125,7 +125,6 @@ ARCHIVES = {
 
 # Files to delete (path relative to ROOT)
 DELETIONS = [
-    "docs/AVENDER_MINIO_S3_DEPLOYMENT.md",
     "docs/wallet-studio/IMPLEMENTATION-PLAN.md",
     "deploy/alerting/README.md",
 ]

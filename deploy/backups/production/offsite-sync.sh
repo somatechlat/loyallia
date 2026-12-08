@@ -2,7 +2,7 @@
 # =============================================================================
 # LOYALLIA BACKUP — PRODUCTION OFFSITE SYNC
 # =============================================================================
-# Syncs all .age files to Avender MinIO.
+# Syncs all .age files to the offsite MinIO.
 # Uses deploy/backups/lib/minio-client.sh.
 # Uploads to s3://backups/loyallia/production/YYYY/MM/DD/
 # =============================================================================

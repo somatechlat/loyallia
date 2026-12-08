@@ -45,6 +45,7 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-09-30 | Engineering Lead | Removed marketing filler wording; tightened technical prose |
 | 1.2 | 2026-12-08 | compliance | Synchronized technology, location, and dependency sections with the production system (Django Ninja API, PostgreSQL 17.4 + replica + PgBouncer, Redis 7.4 + Sentinel, Vault 1.19, MinIO, nginx TLS, Prometheus/Grafana/Loki/Alertmanager, Celery workers, WhatsApp bridge, single-server production host); corrected Annex A references to ISO/IEC 27001:2022 numbering |
+| 1.3 | 2026-12-08 | Engineering Lead | Genericized the offsite backup storage provider name in the supplier register (owner directive: no third-party brand names in the repository). |
 
 ### Distribution List
 
@@ -337,7 +338,7 @@ The following are explicitly excluded from the ISMS scope:
 | **Mailjet** | Transactional and marketing email delivery | Operational dependency | Mailjet: email infrastructure security. Loyallia: API credential management, recipient data protection |
 | **WhatsApp platform (via self-hosted bridge)** | WhatsApp Business messaging via the Baileys bridge service | Communication channel dependency | Meta/WhatsApp: platform security. Loyallia: bridge hardening, webhook configuration, message content protection |
 | **Payment service provider** | Subscription billing, tokenized card payments, signed webhooks | Critical business dependency | Provider: cardholder data environment. Loyallia: secure API integration, token handling, no raw card storage |
-| **Offsite backup storage provider (Avender MinIO)** | Storage of encrypted backup archives and disaster recovery rescue packages | Critical continuity dependency | Provider: storage infrastructure security. Loyallia: client-side encryption (age/GPG), access key management |
+| **Offsite backup storage provider (external MinIO)** | Storage of encrypted backup archives and disaster recovery rescue packages | Critical continuity dependency | Provider: storage infrastructure security. Loyallia: client-side encryption (age/GPG), access key management |
 | **Let's Encrypt (ISRG)** | TLS certificate issuance for the production domain | Security dependency | CA: certificate integrity and validation. Loyallia: key protection on host, renewal automation |
 | **Odoo S.A. (optional)** | CRM integration | Optional business dependency | Odoo: platform security. Loyallia: API credential management |
 | **AI service provider** | AI assistant backend (ai-agent service) | Optional feature dependency | Provider: model service security. Loyallia: API key management, prompt/data minimization |

@@ -43,6 +43,7 @@ parent_document: "N/A"
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-12-08 | Engineering Lead | Documentation audit against code: redacted the offsite MinIO host IP (placeholder `<prod-server-ip>`; the raw address must not appear in docs), corrected the `age` key storage locations to the paths actually used by `deploy/backups/lib/encrypt.sh`, annotated the file-structure tree as abridged, and confirmed the hardcoded-credential caveat in `deploy/backups/lib/minio-client.sh` is still accurate. |
 | 1.2 | 2026-12-08 | Engineering Lead | The hardcoded-credential caveat is resolved: `deploy/backups/lib/minio-client.sh` now resolves the offsite endpoint and credentials from Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`) or environment, and no secret is stored in Git. The 1.1 caveat is historical. |
+| 1.3 | 2026-12-08 | Engineering Lead | Genericized the offsite storage provider name throughout (owner directive: no third-party brand names in the repository). |
 
 ### Distribution List
 
@@ -127,7 +128,7 @@ The Loyallia backup and disaster recovery (DR) system provides automated, encryp
 | **Data Backups** | `pg_dump`, `redis-cli BGSAVE`, `vault kv list` + `vault kv get`, `mc mirror` | Logical backups of PostgreSQL, Redis, Vault, and MinIO |
 | **Cluster Snapshots** | Docker volume + container + network capture | Full system state for rapid clone/restore |
 | **Disaster Recovery** | Rescue packages (encrypted tarballs) | Complete stack rebuild from rescue files |
-| **Offsite Replication** | Avender MinIO S3 (`boto3`) | Geographic separation of encrypted backups |
+| **Offsite Replication** | offsite MinIO S3 (`boto3`) | Geographic separation of encrypted backups |
 | **Scheduling** | Systemd timers (production) | Automated daily backup, weekly rescue, daily verification |
 | **Encryption** | `age` (FiloSottile) | Modern, simple, post-quantum-resistant encryption |
 
@@ -147,7 +148,7 @@ The Loyallia backup system adheres to the **3-2-1 rule**:
 
 - **3** copies of data (primary + local backup + offsite)
 - **2** different media types (local disk + S3-compatible object store)
-- **1** offsite copy (Avender MinIO server)
+- **1** offsite copy (offsite MinIO server)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -173,9 +174,9 @@ The Loyallia backup system adheres to the **3-2-1 rule**:
 
 | Rule | Implementation | Location |
 |------|---------------|----------|
-| **3 copies** | Primary data + local `.age` backup + offsite MinIO | Local disk + Avender S3 |
+| **3 copies** | Primary data + local `.age` backup + offsite MinIO | Local disk + offsite S3 |
 | **2 media types** | Local filesystem (ext4/XFS) + S3 object storage | Host disk + MinIO bucket |
-| **1 offsite** | Avender MinIO server (`<prod-server-ip>:9100`; address redacted from docs) | Remote datacenter — credentials live in Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`) and are resolved at runtime by `deploy/backups/lib/minio-client.sh`; they are never stored in Git |
+| **1 offsite** | offsite MinIO server (`<prod-server-ip>:9100`; address redacted from docs) | Remote datacenter — credentials live in Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`) and are resolved at runtime by `deploy/backups/lib/minio-client.sh`; they are never stored in Git |
 | **Encryption at rest** | `age` public-key encryption on all backups | All backup files |
 | **Encryption in transit** | HTTPS/TLS for MinIO upload/download | Network layer |
 | **Integrity verification** | SHA-256 checksums in rescue manifests | Rescue packages |
@@ -418,7 +419,7 @@ The `deploy/backups/lib/encrypt.sh` library provides reusable functions:
 
 ## 6. Offsite MinIO Architecture
 
-Encrypted backups are replicated to an **offsite MinIO server** hosted on Avender infrastructure for geographic redundancy.
+Encrypted backups are replicated to an **offsite MinIO server** hosted on offsite infrastructure for geographic redundancy.
 
 > **Security note:** Offsite MinIO credentials live in Vault (`offsite_minio_*` keys at `$VAULT_SECRET_PATH`) and are never stored in Git. `deploy/backups/lib/minio-client.sh` resolves them at runtime from Vault (or from the environment, for callers that already resolved them).
 
