@@ -163,3 +163,4 @@ EXTRAS /
 mocks/
 frontend/bun.lock
 frontend/pnpm-lock.yaml
+.docs-audit/
