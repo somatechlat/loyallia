@@ -17,23 +17,28 @@ def sync_plan_ai_catalog(apps, schema_editor):
     quota was dead config), and the trial AI quota stops being unlimited.
     """
     SubscriptionPlan = apps.get_model("billing", "SubscriptionPlan")
+    # Pin the migration's own connection: without this the router sends the
+    # writes to another alias whose session blocks on the uncommitted DDL
+    # lock and the migration deadlocks against itself.
+    using = schema_editor.connection.alias
     for slug, level in AI_LEVELS.items():
-        SubscriptionPlan.objects.filter(slug=slug).update(ai_level=level)
-    pro = SubscriptionPlan.objects.filter(slug="professional").first()
+        SubscriptionPlan.objects.using(using).filter(slug=slug).update(ai_level=level)
+    pro = SubscriptionPlan.objects.using(using).filter(slug="professional").first()
     if pro is not None and "ai_assistant" not in (pro.features or []):
         pro.features = list(pro.features or []) + ["ai_assistant"]
-        pro.save(update_fields=["features"])
-    SubscriptionPlan.objects.filter(slug="trial").update(max_ai_queries_month=200)
+        pro.save(using=using, update_fields=["features"])
+    SubscriptionPlan.objects.using(using).filter(slug="trial").update(max_ai_queries_month=200)
 
 
 def unsync_plan_ai_catalog(apps, schema_editor):
     SubscriptionPlan = apps.get_model("billing", "SubscriptionPlan")
-    SubscriptionPlan.objects.update(ai_level="off")
-    pro = SubscriptionPlan.objects.filter(slug="professional").first()
+    using = schema_editor.connection.alias
+    SubscriptionPlan.objects.using(using).update(ai_level="off")
+    pro = SubscriptionPlan.objects.using(using).filter(slug="professional").first()
     if pro is not None:
         pro.features = [f for f in (pro.features or []) if f != "ai_assistant"]
-        pro.save(update_fields=["features"])
-    SubscriptionPlan.objects.filter(slug="trial").update(max_ai_queries_month=999999)
+        pro.save(using=using, update_fields=["features"])
+    SubscriptionPlan.objects.using(using).filter(slug="trial").update(max_ai_queries_month=999999)
 
 
 class Migration(migrations.Migration):
