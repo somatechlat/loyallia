@@ -39,7 +39,7 @@ Subscription management, plan/feature enforcement, invoicing, and payment proces
 The canonical catalog (`fixtures/subscription_plans.json`) fixes the AI
 ceiling per tier: trial `full` (AI quota 200 — `TRIAL_LIMITS["ai_queries_month"]`
 must match), starter `off`, professional `restricted` (includes
-`ai_assistant`), enterprise `full`. The `ai_assistant` feature and a non-off
+`ai_assistant`, AI quota 500), enterprise `full` (AI quota 2000). The `ai_assistant` feature and a non-off
 `ai_level` are validated as two halves of the same switch (SuperAdmin plan
 API rejects one without the other). Per-role AI modes live in
 `tenants.RoleAISetting` and are capped by this ceiling.
