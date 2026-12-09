@@ -1,9 +1,9 @@
 ---
 title: "Loyallia Backup & Restore Runbook"
 document_id: "LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "ops"
 owner: "ops"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.MD |
 | **Title** | Loyallia Backup & Restore Runbook |
-| **Version** | 1.0 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-09 |
 | **Author** | ops |
 | **Approver** | Product Owner |
 | **Owner** | ops |
@@ -125,6 +125,60 @@ curl -s -X POST https://rewards.loyallia.com/api/v1/admin/backups/trigger/ \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
 ```
 
+### 2.3 What `verified` means
+
+`apps.backup.services.verification.verify_backup()` inspects the **stored
+archive**, not the transient working files: `pack_and_upload_archive()` removes
+each component's temp directory before verification runs, so only the uploaded
+object survives. Verification downloads that archive and proves every component
+inside it is structurally sound:
+
+| Component | Check |
+|-----------|-------|
+| `postgresql` | decompresses; custom format (`PGDMP`) is non-trivial, plain format has a header, `COPY public.` data blocks and the completion marker |
+| `redis` | `REDIS` magic at offset 0 |
+| `vault` | parses as JSON (values are never logged) |
+| `media` | readable `tar.gz` with at least one member |
+
+A job is `verified` only when every component passes; otherwise it is
+`corrupted` and `verification_details` lists the reasons. A component the
+operator deliberately skipped (`skipped: true`, e.g. Vault off) is recorded as
+`skipped` and does not fail the run.
+
+`BackupJob.s3_key` is persisted as soon as the archive lands in MinIO, so
+retention can delete the object and `restore_from_backup()` can find it.
+
+### 2.4 Corrections applied 2026-12-09
+
+Four defects were found in production and fixed. They are recorded here because
+each one silently degraded confidence in the backups:
+
+1. **Workers were writing to the wrong database.** The four Celery workers and
+   Flower were created 2026-10-24 and only restarted since, so they kept a
+   stale baked environment: `DATABASE_URL` → `loyallia` (the legacy database)
+   and `VAULT_SECRET_PATH` → `secret/data/loyallia/production`. All background
+   work and every nightly backup therefore targeted the legacy database while
+   the API served `loyallia_dev`. Fixed by recreating the services so they
+   resolve the current compose configuration (`docker compose up -d --no-deps
+   --force-recreate`); restart alone does **not** re-resolve the environment.
+2. **Verification marked healthy backups `corrupted`.** It shelled out to
+   `deploy/backups/backup --verify`, which needs host tooling and a repo-root
+   `.env` that the worker container does not have, so every run failed with
+   `.env file not found at //.env`. Replaced by the artifact checks in §2.3.
+3. **Retention crashed nightly with `InvalidCursorName`.** `cleanup_old_backups`
+   streamed expired rows through `QuerySet.iterator()` (a server-side cursor)
+   while making S3 calls inside the loop; PgBouncer re-assigned the pooled
+   backend and the cursor was gone at the next FETCH. The rows are now read
+   up-front and deleted by id.
+4. **`s3_key` was never persisted**, so retention deleted 0 S3 objects and
+   restore could not locate archives.
+
+Also removed: the legacy `/etc/cron.d/loyallia-backups` entries calling
+`deploy/disaster_recovery/backup.sh` and `verify_backups.sh`, which were deleted
+from the repository in `13875b5a` (2026-06-11) and had been failing nightly
+since. Backup authority is the in-app system in §2; the host script layer (§3)
+is retained for offsite copy, age encryption and disaster recovery.
+
 ## 3. Layer B — Host Script Backups
 
 ### 3.1 Unified CLIs
@@ -149,8 +203,11 @@ bash ./deploy/backups/restore --full --dry-run
 Component flags for both CLIs: `--full`, `--snapshot`, `--postgres`, `--redis`,
 `--vault`, `--minio`, plus `--offsite` (upload/download via
 `deploy/backups/lib/minio-client.sh`) and `--dry-run`. `restore` also accepts
-`--list` and `--date=YYYY-MM-DD` (`--date` is parsed but not honoured by the
-component restore scripts — they restore the latest available file).
+`--list` and `--date=YYYY-MM-DD`. `--date` selects the newest artefact whose
+name stamps that date (`loyallia_<component>_YYYYMMDD_HHMMSS…`) via
+`select_backup()` in `deploy/backups/lib/common.sh`; a date that matches
+nothing is a hard failure rather than a silent restore of a different point in
+time. Without `--date` the newest artefact is used.
 
 Paths (production `deploy/backups/production/env.sh`): local backups
 `/var/backups/loyallia`, logs `/var/log/loyallia`, temp `/tmp/loyallia-backups`.
@@ -189,8 +246,12 @@ systemctl start loyallia-backup    # manual trigger
 
 1. `deploy/backups/production/postgres.sh` and `restore-postgres.sh` hardcode
    database **`loyallia`**, but the live production database is **`loyallia_dev`**
-   (see `LOYALLIA-DOC-DEPLOYMENT_GUIDE.md`). Before trusting an automated dump,
-   confirm it contains production data:
+   (see `LOYALLIA-DOC-DEPLOYMENT_GUIDE.md`). **As of 2026-12-09 the legacy
+   `loyallia` database no longer exists** — it was dropped after an encrypted
+   safety copy was taken — so these two scripts will fail outright until their
+   `-d` target is corrected. This is why Layer A (§2) is the backup authority.
+   Before trusting any dump from these scripts, confirm it contains production
+   data:
    ```bash
    ls -lh /var/backups/loyallia/postgres/
    pg_restore --list "$(ls -t /var/backups/loyallia/postgres/*.dump | head -1)" | head -20
