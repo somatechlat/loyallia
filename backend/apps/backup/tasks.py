@@ -42,10 +42,6 @@ _BACKUP_QUEUE = "default"
 
 def _run_component_backups(config: dict, job_id: str) -> list[dict]:
     """Run each configured component backup via the Python service layer."""
-    from apps.backup.services.media import backup_media as backup_media_svc
-    from apps.backup.services.postgres import backup_postgresql as backup_postgresql_svc
-    from apps.backup.services.redis import backup_redis as backup_redis_svc
-    from apps.backup.services.vault import backup_vault as backup_vault_svc
 
     results: list[dict] = [backup_postgresql_svc(job_id, config["compression_enabled"])]
     results.append(backup_redis_svc(job_id))
@@ -101,10 +97,13 @@ def run_full_backup(self, tenant_id: str = "", manual: bool = False) -> dict:
             status=(BackupJobStatus.COMPLETED.value if success else BackupJobStatus.FAILED.value),
             error_message=(scrub_error(str(failed[0].get("error", "component backup failed"))) if failed else ""),
             completed_at=timezone.now(),
+            # Persist the archive key so retention cleanup can delete the S3
+            # object and so restore/verify can find this job's archive.
+            s3_key=archive_key,
         )
 
         if success:
-            cast(Any, verify_backup).delay(component_results, job_id)
+            cast(Any, verify_backup).delay(component_results, job_id, archive_key)
 
         return {
             "success": success,
@@ -134,13 +133,13 @@ def run_full_backup(self, tenant_id: str = "", manual: bool = False) -> dict:
     name="apps.backup.tasks.verify_backup",
     time_limit=settings.CELERY_TIME_LIMIT_BACKUP_MEDIUM,
 )
-def verify_backup(self, component_results: list, job_id: str) -> dict:
+def verify_backup(self, component_results: list, job_id: str, archive_key: str = "") -> dict:
     """Celery wrapper for backup verification service.
 
-    Delegates to the unified backup CLI (--verify).
+    Validates the stored archive (see services.verification).
     """
     try:
-        return verify_backup_svc(component_results, job_id)
+        return verify_backup_svc(component_results, job_id, archive_key)
     except Exception as exc:
         logger.exception("verify_backup failed for job %s", job_id)
         raise self.retry(exc=exc)
