@@ -1,9 +1,9 @@
 ---
 title: "ISMS Scope Statement"
 document_id: "LOYALLIA-DOC-01-ISMS-SCOPE.MD"
-version: "1.2"
+version: "1.4"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "compliance"
 owner: "compliance"
 approver: "Product Owner"
@@ -14,7 +14,7 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
-Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: compliance · Version: 1.4 · Review: 2026-12-09 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -22,8 +22,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-01-ISMS-SCOPE.MD |
 | **Title** | ISMS Scope Statement |
-| **Version** | 1.2 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.4 |
+| **Date** | 2026-12-09 |
 | **Author** | compliance |
 | **Approver** | Product Owner |
 | **Owner** | compliance |
@@ -45,7 +45,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-09-30 | Engineering Lead | Removed marketing filler wording; tightened technical prose |
 | 1.2 | 2026-12-08 | compliance | Synchronized technology, location, and dependency sections with the production system (Django Ninja API, PostgreSQL 17.4 + replica + PgBouncer, Redis 7.4 + Sentinel, Vault 1.19, MinIO, nginx TLS, Prometheus/Grafana/Loki/Alertmanager, Celery workers, WhatsApp bridge, single-server production host); corrected Annex A references to ISO/IEC 27001:2022 numbering |
-| 1.3 | 2026-12-08 | Engineering Lead | Genericized the offsite backup storage provider name in the supplier register (owner directive: no third-party brand names in the repository). |
+| 1.3 | 2026-12-08 | Engineering Lead | Genericized the offsite backup storage provider name in the supplier register (owner directive: no third-party brand names in the repository). (Historical: the offsite backup tier this entry concerns no longer exists — removed 2026-12-09, see 1.4.) |
+| 1.4 | 2026-12-09 | compliance | Aligned backup/DR statements with the single-method reality; recorded on-server-only backup as a documented risk. |
 
 ### Distribution List
 
@@ -183,7 +184,7 @@ The organization operates in an environment where protection of personal data an
 | Issue | Description | ISMS Relevance |
 |-------|-------------|----------------|
 | **Evolving threat landscape** | Increasing sophistication of cyber attacks targeting SaaS platforms | Requires continuous threat monitoring, incident response capability, and security awareness (A.5.7, A.5.24, A.8.16) |
-| **Third-party dependencies** | Reliance on external providers (GitHub, hosting, Twilio, Mailjet, Apple, Google, payment gateway, offsite backup storage) | Demands supplier security management, contractual security requirements, and monitoring (A.5.19–A.5.22, A.5.23) |
+| **Third-party dependencies** | Reliance on external providers (GitHub, hosting, Twilio, Mailjet, Apple, Google, payment gateway) | Demands supplier security management, contractual security requirements, and monitoring (A.5.19–A.5.22, A.5.23) |
 | **Regulatory evolution** | Changing data protection and financial regulations in Ecuador and target markets | Requires regulatory monitoring, compliance assessments, and policy updates (A.5.31, A.5.36) |
 | **Customer security expectations** | Business tenants and consumers expect enterprise-grade security | Necessitates transparency, security practices, and contractual commitments (A.5.34, A.5.37) |
 | **Wallet platform requirements** | Apple and Google wallet platform programs impose certificate, identity, and API security mandates | Demands specialized credential management for pass signing (A.8.24, A.5.23) |
@@ -246,7 +247,7 @@ The ISMS covers all activities, processes, technologies, and personnel involved 
    - Payment gateway integration (tokenized payments)
    - Communication service providers (Twilio SMS/OTP, Mailjet email, WhatsApp bridge)
    - Digital wallet platforms (Apple Wallet, Google Wallet)
-   - Source control and deployment source (GitHub), hosting provider, offsite backup storage
+   - Source control and deployment source (GitHub), hosting provider
 
 6. **Security Governance and Management**
    - Information security policies, procedures, and standards (`docs/05-compliance/`)
@@ -318,7 +319,7 @@ The following are explicitly excluded from the ISMS scope:
 | Location Type | Description | Scope Relevance |
 |---------------|-------------|-----------------|
 | **Production Environment** | Single Ubuntu server (4 vCPU / 31 GB RAM) rented from a hosting provider; entire service stack runs under Docker Compose behind host-level nginx | All production data processing and storage |
-| **Offsite Backup Storage** | Secondary (offsite) MinIO instance in a separate provider/region holding encrypted backup archives and rescue packages | Business continuity and disaster recovery |
+| **Backup Storage (on-server)** | Local MinIO bucket `loyallia-backups` on the production host holding the daily backup archives. No off-site / off-server / geographically separate copy exists — a documented, accepted risk (`LOYALLIA-DOC-02-RISK-ASSESSMENT.md` R-07) | Business continuity and disaster recovery |
 | **Development and Test Environments** | Docker Compose environments on engineers' local machines (separate Vault path and database) | Secure development lifecycle, pre-production validation |
 | **Remote Workforce Locations** | Home offices and co-working spaces of development and operations personnel | Secure remote access, endpoint security |
 
@@ -338,10 +339,11 @@ The following are explicitly excluded from the ISMS scope:
 | **Mailjet** | Transactional and marketing email delivery | Operational dependency | Mailjet: email infrastructure security. Loyallia: API credential management, recipient data protection |
 | **WhatsApp platform (via self-hosted bridge)** | WhatsApp Business messaging via the Baileys bridge service | Communication channel dependency | Meta/WhatsApp: platform security. Loyallia: bridge hardening, webhook configuration, message content protection |
 | **Payment service provider** | Subscription billing, tokenized card payments, signed webhooks | Critical business dependency | Provider: cardholder data environment. Loyallia: secure API integration, token handling, no raw card storage |
-| **Offsite backup storage provider (external MinIO)** | Storage of encrypted backup archives and disaster recovery rescue packages | Critical continuity dependency | Provider: storage infrastructure security. Loyallia: client-side encryption (age/GPG), access key management |
 | **Let's Encrypt (ISRG)** | TLS certificate issuance for the production domain | Security dependency | CA: certificate integrity and validation. Loyallia: key protection on host, renewal automation |
 | **Odoo S.A. (optional)** | CRM integration | Optional business dependency | Odoo: platform security. Loyallia: API credential management |
 | **AI service provider** | AI assistant backend (ai-agent service) | Optional feature dependency | Provider: model service security. Loyallia: API key management, prompt/data minimization |
+
+> **Note:** backup archives are stored in the local MinIO bucket `loyallia-backups` **on the production host itself**. There is no external backup storage provider and no off-site copy: loss of the host endangers the backups together with the data — a documented, accepted risk (`LOYALLIA-DOC-02-RISK-ASSESSMENT.md` R-07).
 
 ### 7.2 Interface Management
 
@@ -375,7 +377,7 @@ The following ISO/IEC 27001:2022 Annex A control themes are applicable within th
 | A.5.15 | Access control | Multi-tenant access segregation |
 | A.5.18 | Access rights | Provisioning and review of user permissions |
 | A.5.19 | Information security in supplier relationships | Third-party supplier management (GitHub, hosting, Twilio, Mailjet, Apple, Google, payment gateway) |
-| A.5.23 | Information security for use of cloud services | Vault, offsite MinIO, and SaaS integrations |
+| A.5.23 | Information security for use of cloud services | SaaS integrations (GitHub, Twilio, Mailjet, Apple, Google, payment gateway); self-hosted Vault and MinIO |
 | A.5.24 | Information security incident management planning and preparation | Incident response readiness |
 | A.5.29 | Information security during disruption | Security posture maintained during outages and recovery |
 | A.5.30 | ICT readiness for business continuity | Disaster recovery capability |

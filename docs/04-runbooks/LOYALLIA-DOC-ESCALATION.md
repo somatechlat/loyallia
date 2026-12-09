@@ -1,9 +1,9 @@
 ---
 title: "Loyallia On-Call Escalation Matrix"
 document_id: "LOYALLIA-DOC-ESCALATION.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-ESCALATION.MD |
 | **Title** | Loyallia On-Call Escalation Matrix |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -42,6 +42,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-12-08 | ops | Documentation audit fixes: contact channels aligned with the configured Alertmanager receivers (email), runbook links corrected, removed unconfigured paging services. |
+| 1.2 | 2026-12-09 | ops | Reconciled to single backup method; runbook links re-verified — the Disaster Recovery Playbook and Backup Operations Runbook links stand, no offsite/shell-toolkit references remained. |
 
 ### Distribution List
 

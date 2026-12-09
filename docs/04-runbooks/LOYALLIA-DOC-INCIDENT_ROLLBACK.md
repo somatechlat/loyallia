@@ -1,9 +1,9 @@
 ---
 title: "Loyallia Incident & Rollback Runbook"
 document_id: "LOYALLIA-DOC-INCIDENT_ROLLBACK.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "ops"
 owner: "ops"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-INCIDENT_ROLLBACK.MD |
 | **Title** | Loyallia Incident & Rollback Runbook |
-| **Version** | 1.0 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-09 |
 | **Author** | ops |
 | **Approver** | Product Owner |
 | **Owner** | ops |
@@ -34,6 +34,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-12-08 | ops | Created by documentation audit: first-response triage, SERVE-01 rollback (serve override + `pre-serve01` images), per-service incident procedures, post-incident checklist. |
+| 1.1 | 2026-12-09 | ops | Reconciled to single backup method; removed offsite/shell-toolkit references. |
 
 ### Distribution List
 
@@ -70,7 +71,7 @@ parent_document: "N/A"
 
 # Loyallia Incident & Rollback Runbook
 
-> Owner: ops · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+> Owner: ops · Version: 1.1 · Review: 2026-12-09 · Classification: internal
 
 ## 1. Scope
 
@@ -302,7 +303,7 @@ known-good config and reload again; upstreams must remain
 
 1. Stop writers immediately (§5.3 first command group).
 2. Preserve evidence: dump the affected tables before restoring.
-3. Restore per `LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §5.
+3. Restore per `LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §4.
 4. Verify against known counts (test baseline 8 programs / 21 customers /
    22 passes / 60 transactions — `LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md` §5).
 5. Data exposure suspected: follow the security incident path in
@@ -316,7 +317,7 @@ Within 1 hour of resolution:
 - [ ] Service verified end-to-end (health endpoints + a real user flow)
 - [ ] No further data loss (spot-check critical tables / baseline counts)
 - [ ] Monitoring clean (no firing alerts: Alertmanager UI `http://127.0.0.1:9093`)
-- [ ] Backups verified (`./deploy/backups/backup --verify` and/or backup API status)
+- [ ] Backups verified (backup API `GET /api/v1/admin/backups/status/` and per-job `POST /api/v1/admin/backups/{backup_id}/verify/`)
 
 Within 24 hours:
 

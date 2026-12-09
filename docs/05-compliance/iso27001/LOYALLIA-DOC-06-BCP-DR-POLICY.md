@@ -1,9 +1,9 @@
 ---
 title: "Business Continuity and Disaster Recovery Policy"
 document_id: "LOYALLIA-DOC-06-BCP-DR-POLICY.MD"
-version: "1.2"
+version: "2.0"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "compliance"
 owner: "compliance"
 approver: "Product Owner"
@@ -14,7 +14,7 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
-Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: compliance · Version: 2.0 · Review: 2026-12-09 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -22,8 +22,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-06-BCP-DR-POLICY.MD |
 | **Title** | Business Continuity and Disaster Recovery Policy |
-| **Version** | 1.2 |
-| **Date** | 2026-12-08 |
+| **Version** | 2.0 |
+| **Date** | 2026-12-09 |
 | **Author** | compliance |
 | **Approver** | Product Owner |
 | **Owner** | compliance |
@@ -45,6 +45,7 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-09-30 | Engineering Lead | Removed marketing filler wording; tightened technical prose |
 | 1.2 | 2026-12-08 | compliance | Re-baseline: synchronized with the real stack (dual backup pipelines, compose-based recovery, Redis Sentinel); corrected stale document paths to the live runbooks; replaced Slack/PagerDuty/Zoom comms tooling; removed inaccurate PCI DSS scope claims (tokenized payments only); added controlled-document header |
+| 2.0 | 2026-12-09 | compliance | Aligned with the **single backup method**. Removed the second "host shell pipeline", the offsite/secondary-MinIO backups, and the weekly DR rescue-package system — all deleted. Recorded the on-server-only backup storage as an explicit, accepted DR gap (no off-site redundancy). RTO/RPO and recovery strategies now state what is actually implemented. |
 
 ### Distribution List
 
@@ -100,8 +101,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | | |
 |---|---|
 | **Document ID** | POL-BCDR-001 |
-| **Version** | 1.2 |
-| **Effective Date** | 2026-06-03 |
+| **Version** | 2.0 |
+| **Effective Date** | 2026-12-09 |
 | **Owner** | compliance (originally CISO) |
 | **Review Cycle** | Annual (or after every DR activation or major infrastructure change) |
 | **ISO 27001 Controls** | A.5.29 — Information Security During Disruption, A.5.30 — ICT Readiness for Business Continuity |
@@ -113,7 +114,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-06-03 | CISO / SRE Lead | Initial release |
-| 1.2 | 2026-12-08 | compliance | Re-baseline against the production stack (dual backup pipelines, compose recovery, Redis Sentinel); corrected stale paths; removed PCI DSS scope claims |
+| 1.2 | 2026-12-08 | compliance | Re-baseline against the production stack; corrected stale paths; removed PCI DSS scope claims |
+| 2.0 | 2026-12-09 | compliance | Single backup method; removed offsite/secondary-MinIO backups, the host shell pipeline, and weekly DR rescue packages; recorded on-server-only backup as an accepted DR gap |
 
 ---
 
@@ -143,10 +145,10 @@ All employees, contractors, and third-party service providers who participate in
 ### 1.2 Objectives
 
 1. **Availability:** Maintain platform availability at **≥ 99.9%** annual uptime, measured against the production SaaS environment.
-2. **Data Protection:** Achieve a Recovery Point Objective (RPO) of **≤ 24 hours** for both transactional data and object storage from the latest verified backup, assuming the previous daily backup and offsite sync completed successfully. A ≤ 5-minute RPO for transactional data would require continuous WAL archiving/shipping to a secondary site, which is not currently implemented.
-3. **Recovery Speed:** Achieve a Recovery Time Objective (RTO) of **≤ 4 hours** for both single-component failures and total cluster loss or datacenter-level incidents. The current infrastructure requires manual failover (streaming replica promotion, Redis/MinIO/Vault restore); a ≤ 30-minute single-component RTO would require automated failover tooling that is not currently deployed.
-4. **Verification:** Ensure all backup sets are automatically verified for integrity and restorability on a **daily** basis (verification timer runs at 06:00 UTC), with weekly offsite-integrity spot checks by the SRE Lead.
-5. **Resilience:** Maintain documented, tested, and automated recovery paths for all critical infrastructure components (PostgreSQL, Redis, Vault, MinIO, application tier).
+2. **Data Protection:** Achieve a Recovery Point Objective (RPO) of **≤ 24 hours** for both transactional data and object storage from the latest verified backup, assuming the previous daily backup completed successfully. Backups are stored on-server only (§4.2); a ≤ 5-minute RPO would require continuous WAL archiving/shipping to a secondary site, which is not currently implemented.
+3. **Recovery Speed:** Achieve a Recovery Time Objective (RTO) of **≤ 4 hours** for both single-component failures and total cluster loss. Recovery is manual (streaming replica promotion, Redis/MinIO/Vault restore); automated failover tooling is not currently deployed.
+4. **Verification:** Ensure all backup sets are automatically verified for integrity on a **daily** basis (the in-app `verify_backup` job checks each stored archive), with a periodic restore drill by the SRE Lead.
+5. **Resilience:** Maintain documented and tested recovery paths for all critical infrastructure components (PostgreSQL, Redis, Vault, MinIO, application tier).
 6. **Compliance:** Satisfy contractual SLA obligations and Ecuadorian data-protection regulations (LOPDP).
 
 ### 1.3 Scope
@@ -206,13 +208,13 @@ The following functions are classified as **Critical** (business cannot operate 
 | Function | RTO | RPO | Recovery Mechanism |
 |----------|-----|-----|--------------------|
 | Transaction processing | ≤ 4 hours | ≤ 24 hours | Manual promotion of the streaming replica or restore from latest verified `pg_dump` (daily backup; continuous WAL archiving is not implemented). |
-| Authn / Authz | ≤ 4 hours | ≤ 24 hours | PostgreSQL restore or replica promotion; Redis reconstructs from application caches; Vault restore from rescue file. |
-| Wallet pass delivery | ≤ 4 hours | ≤ 24 hours | MinIO restore from offsite mirror or recreate passes from source data. |
-| Notifications | ≤ 4 hours | ≤ 24 hours | Redis restore from RDB snapshot or reconstruct Celery queues; notification history may be rebuilt from DB logs. |
+| Authn / Authz | ≤ 4 hours | ≤ 24 hours | PostgreSQL restore or replica promotion; Redis reconstructs from application caches; Vault restored from the archive after unsealing. |
+| Wallet pass delivery | ≤ 4 hours | ≤ 24 hours | MinIO media restored from the archive, or passes recreated from source data. |
+| Notifications | ≤ 4 hours | ≤ 24 hours | Redis restore from the RDB member of the archive or reconstruct Celery queues; notification history may be rebuilt from DB logs. |
 | Payment processing | ≤ 4 hours | ≤ 24 hours | Same as transaction processing. Raw card data is not stored; payment tokens are re-synchronizable with the payment service provider. |
 | Campaign engine | ≤ 4 hours | ≤ 24 hours | Database restoration; application restart via Docker Compose. |
 | Analytics / reporting | ≤ 4 hours | ≤ 24 hours | Rebuild from transactional DB or re-ingest from persisted data. |
-| Secrets management | ≤ 4 hours | 0 | Vault rescue-file re-import; manual unseal with age-encrypted rescue package. |
+| Secrets management | ≤ 4 hours | 0 (unseal keys) / ≤ 24 h (KV) | Unseal Vault from the provisioned `.agents/` rescue material; restore KV secrets from the archive. |
 
 ### 3.3 Dependencies
 
@@ -237,35 +239,53 @@ The following functions are classified as **Critical** (business cannot operate 
 
 - **PostgreSQL:** One asynchronous streaming replica (`postgres-replica`) is maintained via `pg_basebackup`. Failover is manual: promote the replica or restore from latest verified `pg_dump`. Automatic promotion is not implemented.
 - **Redis:** AOF (`appendfsync everysec`) + RDB persistence, monitored by Redis Sentinel (`deploy/redis/sentinel.conf`) for failure detection. If it fails, restore from RDB/AOF backup or reconstruct from application caches.
-- **MinIO:** Single MinIO node. If it fails, restore from offsite mirror or recreate objects from source.
-- **Vault:** Single Vault container. Recovery is from the encrypted rescue snapshot (`vault_init_rescue.json` + age-decrypted secrets), followed by manual unseal.
+- **MinIO:** Single MinIO node. If it fails, restore media from the backup archive or recreate objects from source.
+- **Vault:** Single Vault container. Recovery is: unseal from the provisioned `.agents/` rescue material (`vault_init_rescue.json` + age-encrypted secrets), then restore KV data from the backup archive.
 - **Application Containers:** Docker Compose restart policy (`unless-stopped`). If host fails, redeploy on replacement host using bootstrap scripts.
 
 **Reference:** See `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md` and `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`.
 
 ### 4.2 Data Center Loss (Complete Site Failure)
 
-**Strategy:** Full DR rescue-package recovery on alternate infrastructure.
+**Strategy:** Manual full recovery on alternate infrastructure. This is the
+weakest area of the plan and is an **accepted, documented gap**.
 
-1. **Pre-requisites maintained:**
-   - Daily encrypted full backups (PostgreSQL dump, Redis RDB, Vault secrets, MinIO objects) stored offsite on a secondary MinIO instance.
-   - Weekly encrypted rescue files (`vault_init_rescue.json`, runtime configs, certificates, nginx configs, and a PostgreSQL `pg_dump --format=custom`) stored offsite.
-   - Offsite sync uploads encrypted `.age` files to the secondary MinIO instance via boto3 when configured; it does not use MinIO bucket replication.
+**Known gap:** backups are stored on-server only (local MinIO). There is **no
+off-site / geographically-separate backup copy**, and there is no automated DR
+recovery script. Recovery from total site loss therefore depends entirely on the
+operator having copied the following to off-box storage **before** the disaster:
 
-2. **Recovery sequence:**
-   - Provision replacement server(s) in alternate region/cloud zone.
-   - Download rescue files from offsite MinIO using `age`-encrypted transport.
-   - Execute `deploy/disaster_recovery/production/recover.sh` (or development equivalent).
-   - Priority order: **Vault → PostgreSQL → Redis → Application tier → Nginx → Monitoring**. MinIO is restored from daily backups, not the rescue package.
+- The MinIO backup archive (the latest `verified` object).
+- The Vault unseal material (`.agents/vault_init_rescue.json.age`,
+  `vault_secrets_rescue.json.age`).
+- `certs/` and `.env`.
 
-**RTO:** ≤ 4 hours  
-**RPO:** ≤ 24 hours (object storage and transactional DB from latest verified backup), assuming the previous daily backup and offsite sync completed successfully. Near-zero RPO requires automated WAL shipping to the secondary region, which is not currently implemented.
+Closing this gap (an automated off-server mirror) is the top-priority DR action.
+
+1. **Pre-requisites (operator-maintained off-box copies, above):** confirm they
+   exist and are decryptable. Without them, recovery from site loss is not
+   possible.
+
+2. **Recovery sequence (manual):**
+   - Provision replacement server(s) in an alternate region/cloud zone.
+   - Deploy from Git (`deploy/bootstrap/`), restore `certs/` + `.env` from the
+     off-box copies.
+   - Unseal Vault from the `.agents/` rescue material.
+   - Restore data from the backup archive
+     (`LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §4).
+   - Priority order: **Vault (unseal) → PostgreSQL → Redis → Media → Application
+     tier → Nginx → Monitoring**.
+
+**RTO:** ≤ 4 hours (target, manual recovery).
+**RPO:** ≤ 24 hours (from the latest verified daily backup). Near-zero RPO would
+require automated WAL shipping to a secondary region, which is not currently
+implemented.
 
 **Reference:** See `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` and `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md`.
 
 ### 4.3 Cyber Attack / Ransomware
 
-**Strategy:** Isolate, preserve forensic evidence, and restore from clean, offline backups.
+**Strategy:** Isolate, preserve forensic evidence, and restore from the verified backup archive and off-box copies.
 
 1. **Detection & Containment:**
    - Automated alerts from Prometheus/Alertmanager flag anomalous encryption rates, file-system changes, or unauthorized network traffic.
@@ -273,8 +293,8 @@ The following functions are classified as **Critical** (business cannot operate 
    - Security Lead initiates incident response per the Information Security Incident Response Plan.
 
 2. **Eradication & Recovery:**
-   - Do not pay ransoms. Recovery is performed exclusively from verified, offline (air-gapped or immutable) backups.
-   - Rescue files and offsite backups are encrypted with `age`; WORM/object-lock lifecycle policies are not currently configured.
+   - Do not pay ransoms. Recovery is performed from verified backups (the on-server archive and the operator's off-box copies). **These are encrypted but NOT air-gapped, immutable, or WORM** — an attacker with host access could also corrupt them. Air-gapped / immutable backup is a known, tracked gap.
+   - Rescue files and the backup archive are encrypted (`age` for the rescue material, GPG optional for the archive); WORM/object-lock lifecycle policies are not currently configured.
    - Before restoring, verify backup integrity checksums and GPG/age signatures to ensure the backup predates the infection.
    - Rebuild hosts from clean base images; re-run bootstrap scripts; restore data layers.
 
@@ -287,12 +307,15 @@ The following functions are classified as **Critical** (business cannot operate 
 
 ### 4.4 Natural Disaster (Earthquake, Flood, Power Grid Failure)
 
-**Strategy:** Geographic redundancy and cold-start capability.
+**Strategy:** Cold-start into alternate infrastructure.
 
-- Loyallia production infrastructure is hosted on cloud infrastructure with availability-zone isolation. In the event of a zone or regional disaster, the DR plan assumes a cold-start into a secondary region.
-- DNS failover (manual or automated via provider) points traffic to the recovery region once health checks pass.
-- Offsite backups are stored in a geographically separate location with no shared power, cooling, or network fabric.
-- If both primary and secondary regions are impacted, recovery proceeds from the deepest offline archive (weekly rescue package containing a `pg_dump` logical dump), accepting an RPO of up to 7 days for the final fallback tier.
+- Loyallia production is hosted on cloud infrastructure with availability-zone isolation. The DR plan assumes a cold-start into a secondary region.
+- DNS failover (manual) points traffic to the recovery region once health checks pass.
+- **There is no geographically-separate backup copy.** Recovery from a regional
+  disaster depends entirely on the operator's off-box copies (§4.2). If the host
+  and its off-box copies are both lost, the data is unrecoverable. This is the
+  primary residual risk in this policy and is tracked in the risk register
+  (`LOYALLIA-DOC-02-RISK-ASSESSMENT.md`).
 
 ---
 
@@ -300,41 +323,47 @@ The following functions are classified as **Critical** (business cannot operate 
 
 ### 5.1 Backup Verification
 
-All backups must be verified automatically on a scheduled basis; manual verification is performed before and after any major infrastructure change.
+All backups are verified automatically after each run; manual verification (a
+restore drill) is performed periodically and before/after major infrastructure
+changes.
 
-Loyallia operates **two complementary backup pipelines** for defense in depth:
-- **In-application pipeline** (`backend/apps/backup/`) — a Celery-driven job (`run_full_backup`) that captures `pg_dump` (PostgreSQL), Redis RDB, a Vault secret export, and media tarballs, optionally GPG-encrypts the archive (key ID from the `backup_gpg_key_id` PlatformSetting), and uploads `.tar.gz[.gpg]` to MinIO (bucket `loyallia-backups`). Each run is tracked as a `BackupJob` (PENDING → RUNNING → COMPLETED/FAILED → VERIFIED/CORRUPTED) with an explicit verification step; retention is enforced by the `backup_retention_days` PlatformSetting (default 30 days).
-- **Host shell pipeline** (`deploy/backups/`) — systemd-timer-driven scripts producing `age`-encrypted per-component backups (PostgreSQL, Redis, Vault, MinIO) with `verify.sh` integrity checks and offsite sync of `.age` files to a secondary MinIO instance. Disaster-recovery rescue packages are produced by `deploy/disaster_recovery/*/create_rescue.sh` and validated by `verify_rescue.sh`.
+Loyallia operates **one backup pipeline**:
+
+- **In-application pipeline** (`backend/apps/backup/`) — a Celery-driven job
+  (`run_full_backup`, daily 03:00) that captures `pg_dump` (PostgreSQL), Redis
+  RDB, a Vault KV export, and media tarballs, optionally GPG-encrypts the archive
+  (key ID from the `backup_gpg_key_id` PlatformSetting), and uploads
+  `.tar.gz[.gpg]` to MinIO (bucket `loyallia-backups`). Each run is tracked as a
+  `BackupJob` with an explicit verification step (`verify_backup` checks the
+  stored archive), and retention is enforced by `backup_retention_days`
+  (default 30). There is no second pipeline.
 
 | Backup Type | Frequency | Verification Method | Owner |
 |-------------|-----------|---------------------|-------|
-| PostgreSQL `pg_dump` (daily) | Daily at 02:00 UTC (`loyallia-backup.timer`) | File existence, age, and decryption test only (`deploy/backups/production/verify.sh`). No `pg_restore --list` or table-count validation is performed. | Automated |
+| PostgreSQL `pg_dump` (in the archive) | Daily 03:00 | `verify_backup` checks the dump header / `COPY public.` / completion marker in the stored archive; restore drill (runbook §3.3) proves restorability | Automated + periodic manual drill |
 | PostgreSQL streaming replica | Continuous | Streaming lag check + `pg_isready` healthcheck | Automated |
-| Redis RDB + AOF | With AOF `appendfsync everysec` | `redis-check-rdb` + `redis-check-aof` when restoring | Manual during restore |
-| Vault rescue snapshot | Weekly at 03:00 UTC Sunday (`loyallia-rescue.timer`) | Snapshot decrypt + JSON schema validation (`deploy/disaster_recovery/production/verify_rescue.sh`) | Automated |
-| MinIO mirror | Daily as part of full backup | `mc diff` between primary and secondary when configured | Automated when offsite sync is enabled |
-| Rescue files | After every creation | `verify_rescue.sh` checksums + JSON schema validation | Automated |
-| Offsite integrity | Weekly | Download and decrypt a random sample; restore to test environment | SRE Lead |
+| Redis RDB (in the archive) | Daily 03:00 | `verify_backup` checks the `REDIS` magic; `redis-check-rdb` on restore | Automated + manual during restore |
+| Vault KV export (in the archive) | Daily 03:00 | `verify_backup` parses the JSON (values never logged) | Automated |
+| Media tar (in the archive) | Daily 03:00 | `verify_backup` confirms a readable `tar.gz` with ≥ 1 member | Automated |
+| Vault unseal material | Once, at provisioning | `age` round-trip; stored in `.agents/` | Manual |
 
-**Failure Handling:** If any automated verification fails, Alertmanager pages the Primary On-Call SRE within 5 minutes. The SRE must investigate and resolve the failure within 4 hours, or escalate to the Infrastructure Lead.
+**Failure Handling:** If verification marks a job `corrupted`, or a scheduled
+backup fails, `notify_backup_failure` alerts the on-call SRE, who must
+investigate and resolve within 4 hours or escalate to the Infrastructure Lead.
 
 **Reference:** See `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` and `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md`.
 
 ### 5.2 Recovery Procedures
 
-Recovery procedures are maintained in three layers:
+Recovery is a documented, manual sequence (there is no automated recovery
+script). It is maintained in two layers:
 
-1. **Automated Scripts:**
-   - `deploy/disaster_recovery/production/create_rescue.sh` / `.../development/create_rescue.sh` — generates a complete rescue package.
-   - `deploy/disaster_recovery/production/recover.sh` / `.../development/recover.sh` — performs full-environment recovery.
-   - `deploy/backups/restore` — component-level restore (`--postgres`, `--redis`, `--vault`, `--minio`, `--snapshot`).
-
-2. **Runbooks:**
+1. **Runbooks:**
    - `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` — step-by-step commands for every scenario matrix entry.
-   - `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` and `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md` — backup architecture, RTO/RPO justification, and per-data-layer recovery steps.
+   - `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` and `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md` — the one backup method, and per-data-layer restore steps.
 
-3. **Bootstrap Rebuild:**
-   - `deploy/bootstrap/bootstrap-production.sh` — idempotent zero-trust rebuild from scratch (used when no rescue files are viable, or for green-field DR site).
+2. **Bootstrap Rebuild:**
+   - `deploy/bootstrap/bootstrap-production.sh` — idempotent rebuild from scratch (also captures the Vault unseal rescue material to `.agents/`).
    - `deploy/bootstrap/bootstrap-development.sh` — development equivalent.
 
 All recovery procedures require two-person control for production:
@@ -347,9 +376,9 @@ All recovery procedures require two-person control for production:
 |----------|---------------|---------|-----------|
 | PostgreSQL primary failure | Manual | Primary health check fails | Promote streaming replica or restore from latest verified `pg_dump`; reconfigure PgBouncer. |
 | Redis failure | Manual | Redis health check fails | Restore from RDB/AOF backup or reconstruct from application caches. |
-| MinIO failure | Manual | MinIO health check fails | Restore from offsite mirror or recreate objects from source. |
-| Full datacenter / region | Manual | CISO or SRE Lead declares disaster | DNS cutover to secondary region after rescue-package recovery and health-check validation. |
-| Vault seal event | Manual | Vault health endpoint returns `sealed:true` | Manual unseal with rescue keys from offline safe. |
+| MinIO failure | Manual | MinIO health check fails | Restore media from the backup archive or recreate objects from source. |
+| Full datacenter / region | Manual | CISO or SRE Lead declares disaster | Cold-start in the recovery region from the operator's off-box copies (§4.2), then DNS cutover after health-check validation. |
+| Vault seal event | Manual | Vault health endpoint returns `sealed:true` | Manual unseal with the provisioned `.agents/` rescue material. |
 
 **Failback:** After a failover to a secondary region or standby system, traffic must not be returned to the primary until:
 1. Root cause is remediated.
@@ -366,9 +395,9 @@ All recovery procedures require two-person control for production:
 | Exercise | Frequency | Scope | Owner | Success Criteria |
 |----------|-----------|-------|-------|------------------|
 | **Table-top walkthrough** | Quarterly | Review scenario matrix, decision tree, and escalation paths with BCM team. | CISO | All participants can locate playbooks and state their roles without reference. |
-| **Component restore drill** | Quarterly (rotating component) | Restore PostgreSQL, Redis, Vault, or MinIO from latest backup into an isolated test environment. | SRE Lead | RTO target met; data integrity checks pass; no errors in logs. |
-| **Full environment recovery drill** | Semi-annually | Execute `deploy/disaster_recovery/production/recover.sh` on a clean VM; bring application to full health. | Infrastructure Lead | End-to-end RTO ≤ 4 hours; API health checks pass; synthetic transaction succeeds. |
-| **Offsite backup restore** | Annually | Download rescue files from offsite MinIO, decrypt, and restore on cold hardware. | SRE Lead + Security Lead | Recovery succeeds without primary-site dependencies; signatures verify. |
+| **Component restore drill** | Quarterly (rotating component) | Restore PostgreSQL, Redis, Vault, or media from the latest archive into an isolated test environment. | SRE Lead | RTO target met; data integrity checks pass; no errors in logs. |
+| **Full environment recovery drill** | Semi-annually | Execute the manual recovery sequence (DR playbook §4) on a clean VM from the off-box copies; bring application to full health. | Infrastructure Lead | End-to-end RTO ≤ 4 hours; API health checks pass; synthetic transaction succeeds. |
+| **Off-box restore** | Annually | Take the operator's off-box copies (archive, `.agents/` rescue material, `certs/`, `.env`, age key), decrypt, and restore on cold hardware. | SRE Lead + Security Lead | Recovery succeeds without primary-site dependencies; decryption verifies. |
 | **Failover / failback drill** | Annually | Perform DNS cutover to DR site, run synthetic load, cut back. | Infrastructure Lead | Zero data loss during failback; no customer-visible errors. |
 
 ### 6.2 Drill Documentation
@@ -426,15 +455,15 @@ Before declaring an incident resolved and returning to normal operations, the fo
 2. **Data Integrity:** Database row counts, audit-log timestamps, and MinIO object checksums match pre-incident baselines or secondary-replica baselines.
 3. **Security Posture:** If the incident involved a security breach, a forensic scan confirms eradication; all credentials are rotated.
 4. **Monitoring Restoration:** Prometheus, Grafana, Loki, and Alertmanager are fully operational and receiving telemetry.
-5. **Backup Resumption:** The next scheduled backup cycle has executed successfully post-recovery.
-6. **Rescue File Regeneration:** New rescue files are created and verified after any infrastructure topology change.
+5. **Backup Resumption:** The next scheduled backup cycle has executed successfully post-recovery (reaches `verified`).
+6. **Off-box Copy Refresh:** A fresh off-box copy of the archive, `.agents/` rescue material, `certs/`, and `.env` is taken after any infrastructure change.
 
 ### 8.2 Post-Incident Activities
 
 | Timeframe | Activity | Owner |
 |-----------|----------|-------|
 | Within 1 hour | Incident contained; services healthy; root cause documented. | Primary On-Call |
-| Within 24 hours | Backup integrity re-verified; offsite sync confirmed; customer impact assessed. | SRE Lead |
+| Within 24 hours | Backup integrity re-verified (a backup reaches `verified`); a fresh off-box copy taken; customer impact assessed. | SRE Lead |
 | Within 1 week | Post-mortem written; action items assigned; DR gaps remediated. | CISO |
 | Within 1 month | DR drill scheduled to validate fixes; documentation updated; on-call training refreshed. | Infrastructure Lead |
 
@@ -479,10 +508,9 @@ Any change to this policy or its subordinate procedures must follow the standard
 | Backup Operations Runbook | `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` | Day-to-day backup operations, verification, and restore drills. |
 | Disaster Recovery Playbook | `docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md` | Scenario matrix, escalation contacts, step-by-step recovery commands, post-incident checklist. |
 | Factory Reset Runbook | `docs/04-runbooks/LOYALLIA-DOC-FACTORY_RESET.md` | Idempotent environment rebuild and surgical data cleanup. |
-| Backup Scripts | `deploy/backups/` | Daily encrypted (age) backups, offsite sync, verification automation (systemd timers). |
-| DR Scripts | `deploy/disaster_recovery/` | Rescue-package creation and automated full-environment recovery. |
+| Backup Application | `backend/apps/backup/` | The single backup method: Celery job, verification, restore, retention. |
 | Factory Reset Scripts | `deploy/factory_reset/` | Production and development factory-reset automation. |
-| Bootstrap Scripts | `deploy/bootstrap/` | Zero-trust full environment rebuild from scratch. |
+| Bootstrap Scripts | `deploy/bootstrap/` | Full environment rebuild from scratch (also captures Vault unseal rescue material). |
 | Access Control Policy | `docs/05-compliance/iso27001/LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY.md` | Roles and permissions for DR execution. |
 | Risk Assessment | `docs/05-compliance/iso27001/LOYALLIA-DOC-02-RISK-ASSESSMENT.md` | Identified risks informing BIA priorities. |
 

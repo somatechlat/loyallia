@@ -1,9 +1,9 @@
 ---
 title: "Loyallia — Disaster Recovery Playbook"
 document_id: "LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.MD"
-version: "1.1"
+version: "2.0"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "ops"
 owner: "ops"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.MD |
 | **Title** | Loyallia — Disaster Recovery Playbook |
-| **Version** | 1.1 |
-| **Date** | 2026-12-08 |
+| **Version** | 2.0 |
+| **Date** | 2026-12-09 |
 | **Author** | ops |
 | **Approver** | Product Owner |
 | **Owner** | ops |
@@ -34,7 +34,8 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-| 1.1 | 2026-12-08 | ops | Corrected against code and live state: `loyallia_dev` database, real container names and health endpoints, `COMPOSE_FILE` reality, contact information now sourced from `LOYALLIA-DOC-ESCALATION.md`, offsite host documented as `<offsite-minio-host>` variable. |
+| 1.1 | 2026-12-08 | ops | Corrected against code and live state: `loyallia_dev` database, real container names and health endpoints. |
+| 2.0 | 2026-12-09 | Engineering Lead | Rewritten for the **single backup method**. Removed the weekly rescue-package system (`deploy/disaster_recovery/**`), the offsite download path, and the host restore toolkit — all deleted. Recovery is now: deploy from Git → restore `certs/` + `.env` from secure offline copies → unseal Vault from the provisioned `.agents/` rescue material → restore data from the one MinIO archive. Honest RPO set from nightly backups. |
 
 ### Distribution List
 
@@ -48,10 +49,11 @@ parent_document: "N/A"
 
 | Document ID | Title | Relationship |
 |-------------|-------|-------------|
-| LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK | Backup & Restore Runbook | Component backups and rescue creation |
+| LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK | Backup & Restore Runbook | The one backup/restore method |
 | LOYALLIA-DOC-INCIDENT_ROLLBACK | Incident & Rollback Runbook | Single-incident response |
 | LOYALLIA-DOC-ESCALATION | On-Call Escalation Matrix | Contacts and severity |
 | LOYALLIA-DOC-VAULT | Vault & Secrets Runbook | Vault restore and unseal |
+| LOYALLIA-DOC-DEPLOYMENT_GUIDE | Deployment & Release Runbook | Rebuilding the stack from Git |
 
 ### Change Control Process
 
@@ -65,120 +67,114 @@ parent_document: "N/A"
 
 | Role | Name | Signature | Date | Decision |
 |------|------|-----------|------|----------|
-| ops | — | — | 2026-12-08 | Approved |
+| ops | — | — | 2026-12-09 | Approved |
 | Product Owner | — | — | — | Pending Review |
 
 # Loyallia — Disaster Recovery Playbook
 
-> Owner: ops · Version: 1.1 · Review: 2026-12-08 · Classification: internal
+> Owner: ops · Version: 2.0 · Review: 2026-12-09 · Classification: internal
 
-## 1. Scope & RTO/RPO
+## 1. Scope & honesty about coverage
 
 Whole-environment recovery: datacenter loss, server loss, or irrecoverable
 corruption. Single-service incidents: `LOYALLIA-DOC-INCIDENT_ROLLBACK.md`.
 Escalation and contacts: `LOYALLIA-DOC-ESCALATION.md`.
 
-| Component | RTO | RPO | Recovery mechanism |
+**The one backup method** stores PostgreSQL, Redis, Vault KV secrets and media in
+a MinIO archive on the **same server** (`LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §1).
+There is **no off-server copy**. Recovery from total host loss therefore depends
+on the operator having copied the MinIO archive (and the `.agents/` rescue
+material, `certs/`, and `.env`) to off-box storage **before** the disaster. That
+manual off-box copy is the single most important — and currently the weakest —
+link in this plan. Do not assume it exists; verify it.
+
+RPO below assumes the default **nightly** backup (03:00). A planned change with
+a manual pre-change dump (runbook §3.1) has RPO ≈ 0.
+
+| Component | RTO (target) | RPO (honest) | Recovery mechanism |
 |-----------|-----|-----|--------------------|
-| PostgreSQL (`loyallia_dev`) | 2 h | 1 h | Restore from dump (local or offsite) |
-| Redis | 30 min | 6 h | Restore from RDB snapshot |
-| Vault | 1 h | 0 | Rescue package: `init.json` + Raft snapshot + KV secrets |
-| MinIO (passes/assets) | 1 h | 24 h | Restore from `minio` backup / offsite mirror |
-| Total cluster loss | 4 h | 24 h | Rescue package recovery on new hardware |
-| Configuration error | 30 min | 0 | Cluster snapshot restore |
+| PostgreSQL (`loyallia_dev`) | 2 h | ≤ 24 h | Restore from the MinIO archive (API or manual `pg_restore`) |
+| Redis | 30 min | ≤ 24 h | Restore RDB from the archive |
+| Vault (KV secrets) | 1 h | ≤ 24 h | Restore KV from the archive; **unseal** first with `.agents/` rescue material |
+| MinIO (passes/assets) | 1 h | ≤ 24 h | Restore media from the archive |
+| Total host loss | 4 h | ≤ 24 h | §4 full recovery (needs the off-box copies) |
+| Config error | 30 min | 0 | Git + `certs/` / `.env` restore |
 
 ## 2. Scenario Matrix
 
 | Failure | Severity | Immediate action | Recovery | Est. time |
 |---------|----------|------------------|----------|-----------|
 | Single container crash | P3 | `docker compose restart <service>` | Restart policy covers most cases | < 5 min |
-| PostgreSQL volume corruption | P1 | Stop api + Celery; assess | Restore dump (`BACKUP_RUNBOOK` §5) | 1–2 h |
-| Redis volume corruption | P2 | Stop writes | Restore RDB (`deploy/backups/restore --redis`) | 15–30 min |
-| Config error (nginx, `.env`) | P2 | Identify bad change | Restore config + reload (snapshot restore) | 15–30 min |
-| Server hardware failure | P1 | Provision new VPS | §4 rescue recovery on new server | 2–4 h |
-| Datacenter loss | P1 | Provision VPS elsewhere | §4 + offsite download | 3–4 h |
-| Vault sealed after restart | P2 | Check seal status | Unseal with keys from `init.json` (`VAULT` runbook §5) | 10–15 min |
-| Vault data corruption | P1 | Isolate `loyallia-vault` | Raft snapshot + secrets re-import from rescue | 45–60 min |
-| Accidental deletion | P1 | Stop writes immediately | Point-in-time restore from latest dump | 1–2 h |
+| PostgreSQL volume corruption | P1 | Stop api + Celery; assess | Restore archive (runbook §4.1) | 1–2 h |
+| Redis volume corruption | P2 | Stop writes | Restore RDB from the archive | 15–30 min |
+| Config error (nginx, `.env`) | P2 | Identify bad change | Restore from Git + `certs/` / `.env` copies | 15–30 min |
+| Server hardware failure | P1 | Provision new VPS | §4 full recovery on new server | 2–4 h |
+| Datacenter loss | P1 | Provision VPS elsewhere | §4 (needs off-box copies) | 3–4 h |
+| Vault sealed after restart | P2 | Check seal status | Unseal with keys from `.agents/` rescue (`VAULT` runbook §5) | 10–15 min |
+| Vault data corruption | P1 | Isolate `loyallia-vault` | Re-key/unseal from rescue, re-import KV from archive | 45–60 min |
+| Accidental deletion | P1 | Stop writes immediately | Restore latest verified archive | 1–2 h |
 
-Decision tree: single container → restart; data corrupt → component restore;
-config bad → snapshot restore; server gone → full rescue recovery.
+Decision tree: single container → restart; data corrupt → restore the archive;
+config bad → Git + `certs/`/`.env`; server gone → full recovery (§4).
 
-## 3. Recovery Assets
+## 3. Recovery Assets (what must survive the disaster)
 
-- **Rescue packages** (weekly, `loyallia-rescue.timer`):
-  production `/var/backups/loyallia/rescue/`, development `.agents/rescue/`.
-  Contents: `vault_init_rescue.json.age`, `vault_secrets_rescue.json.age`,
-  `vault_raft_snapshot.snap.age`, `postgres_rescue_*.dump.age`,
-  `redis_rescue_*.rdb.age`, `certs_rescue_*.tar.gz.age`,
-  `runtime_rescue_*.tar.gz.age`, `nginx_rescue_*.tar.gz.age` (production),
-  `rescue_manifest.json`.
-  Verify: `bash deploy/disaster_recovery/production/verify_rescue.sh`.
-- **Offsite copies:** MinIO bucket `backups`, prefix `loyallia/production/…`,
-  endpoint `<offsite-minio-host>` (configured in
-  `deploy/backups/lib/minio-client.sh`). Download the `rescue/` prefix of the
-  incident date.
-- **Age private key:** stored offline (password manager / USB), path on server
-  `~/.config/age/`. Without it nothing can be decrypted.
-- **Untracked `certs/` directory:** the Vault TLS/wallet certificate seed —
-  part of `certs_rescue_*.tar.gz.age`; never commit, never delete.
+Because backups are on-server, these must be copied **off-box** regularly by the
+operator (this is the documented gap — there is no automated off-site tier):
+
+- **The MinIO archive** — bucket `loyallia-backups`, keys
+  `backups/YYYY/MM/DD/loyallia_backup_*.tar.gz`. Download the latest `verified`
+  object.
+- **Vault rescue material** — `.agents/vault_init_rescue.json.age`,
+  `.agents/vault_secrets_rescue.json.age` (captured **once** at provisioning by
+  the bootstrap rescue-export). This is the only way to unseal Vault after a
+  rebuild; without it the KV restore is unreadable. Age-encrypted.
+- **`certs/` directory** — TLS/wallet certificate seed (git-ignored). Never
+  commit, never lose.
+- **`.env`** — COMPOSE_FILE selection and `VAULT_SECRET_PATH` (kept in a secure
+  offline copy).
+- **Age private key** — offline (password manager / USB). Without it nothing
+  age-encrypted can be decrypted.
 
 ## 4. Full Recovery on New Hardware (production)
 
-```bash
-# 1. Provision: Ubuntu, 4 vCPU / 31 GB RAM class, Docker + Compose v2
-apt-get update
-apt-get install -y docker.io docker-compose-plugin age postgresql-client redis-tools jq
+There is no automated `recover.sh` — recovery is a documented, manual sequence.
+Do not improvise; follow these steps.
 
-# 2. Clone the repository (branch main)
+```bash
+# 1. Provision: Ubuntu, Docker + Compose v2
+apt-get update
+apt-get install -y docker.io docker-compose-plugin age
+
+# 2. Clone the repository (branch main) — brings code, compose, nginx config
 git clone <repo-url> /opt/loyallia && cd /opt/loyallia
 
-# 3. Restore the age private key (offline storage)
-mkdir -p /root/.config/age && cp <offline-key-file> /root/.config/age/
+# 3. Restore the sensitive offline copies
+mkdir -p /root/.config/age && cp <offline-age-key> /root/.config/age/   # age key
+cp <secure-backup>/.env /opt/loyallia/.env                            # compose/vault env
+cp -r <secure-backup>/certs /opt/loyallia/certs                        # TLS/wallet seed
+mkdir -p /opt/loyallia/.agents
+cp <secure-backup>/{vault_init_rescue.json.age,vault_secrets_rescue.json.age} \
+   /opt/loyallia/.agents/                                              # Vault unseal material
 
-# 4. Restore /opt/loyallia/.env (kept in secure offline backup —
-#    contains COMPOSE_FILE selection and VAULT_SECRET_PATH)
-cp <secure-backup>/.env /opt/loyallia/.env
+# 4. Bring the stack up (Vault first), then UNSEAL Vault from the rescue material
+#    (see LOYALLIA-DOC-VAULT.md §5). Vault must be unsealed before the KV restore.
 
-# 5. Download the rescue package from offsite
-mkdir -p /var/backups/loyallia/rescue
-DATE_PREFIX="loyallia/production/YYYY/MM/DD"
-./deploy/backups/lib/minio-client.sh list "${DATE_PREFIX}/rescue/"
-# Download every object listed there into /var/backups/loyallia/rescue/
-./deploy/backups/lib/minio-client.sh download \
-    "${DATE_PREFIX}/rescue/<object-key>" /var/backups/loyallia/rescue/<file-name>
-
-# 6. Automated recovery
-bash deploy/disaster_recovery/production/recover.sh
+# 5. Restore the DATA from the one MinIO archive — see
+#    LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md §4.1 (API) or §4.2 (manual).
+#    Point it at the latest `verified` archive object.
 ```
 
-`recover.sh` performs: manifest verification + decryption → compose down →
-volume destruction (type `RECOVER`, then `DESTROY`) → Vault restore (init.json,
-Raft snapshot, unseal) → KV secrets re-import → PostgreSQL `pg_restore` →
-Redis RDB replacement → certs/runtime/nginx restoration → start all services →
-health checks (API 200, DB ready, Vault unsealed, Redis PING) and nginx reload
-test.
-
-> Note: `recover.sh` drives compose with its own `-f docker-compose.yml
-> -f docker-compose.prod.yml` flags. The live server normally runs base +
-> `docker-compose.serve.yml` (`LOYALLIA-DOC-DEPLOYMENT_GUIDE.md` §3) — after
-> recovery, confirm `/opt/loyallia/.env` selects the intended layout and re-run
-> `docker compose up -d` if the serve override should be active.
+Order matters: **deploy → restore `certs/`/`.env` → unseal Vault → restore
+data.** Restoring the Vault KV before unsealing/re-keying Vault is impossible.
 
 ## 5. Component Restore (any environment)
 
-```bash
-cd /opt/loyallia
-bash ./deploy/backups/restore --list
-bash ./deploy/backups/restore --postgres    # latest local dump
-bash ./deploy/backups/restore --redis
-bash ./deploy/backups/restore --vault
-bash ./deploy/backups/restore --minio
-bash ./deploy/backups/restore --snapshot
-```
-
-Database-specific direct procedure (live DB is `loyallia_dev`):
-`LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §5.1.
+Component-by-component restore uses the one archive —
+`LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §4. There is no per-component host
+CLI; extract the relevant member (`loyallia_pg_*`, `loyallia_redis_*`,
+`loyallia_vault_*`, `loyallia_media_*`) from the archive and restore it as
+documented there.
 
 ## 6. Post-Recovery Verification (production)
 
@@ -207,38 +203,42 @@ docker compose exec -T redis sh -c \
 curl -sfI https://rewards.loyallia.com && echo "External HTTPS: OK"
 
 # 7. Data sanity — compare with the known baseline
-#    (8 programs / 21 customers / 22 passes / 60 transactions;
-#     LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md §2)
+#    (LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md §5)
 
-# 8. Backup pipeline restored
-sudo bash deploy/backups/production/systemd/install.sh
-systemctl list-timers 'loyallia-*'
+# 8. Backup pipeline restored — trigger a backup and confirm it reaches `verified`
+curl -s -X POST https://rewards.loyallia.com/api/v1/admin/backups/trigger/ \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
 ```
 
 ## 7. DR Drill (quarterly, non-production)
 
-1. `bash deploy/disaster_recovery/development/create_rescue.sh` →
-   `verify_rescue.sh` (expected: `Verification passed`).
+Because recovery is manual, run it end-to-end on a **disposable** environment at
+least quarterly so the steps are proven and the off-box copies are confirmed
+readable:
+
+1. Confirm the off-box copies exist and decrypt: the archive, the `.agents/`
+   rescue material, `certs/`, `.env`, and the age key.
 2. Factory reset a **disposable** environment only
    (`LOYALLIA-DOC-FACTORY_RESET.md` — never production without explicit
-   authorization):
-   `bash deploy/factory_reset/development/factory_reset.sh` (type `DESTROY`).
-3. `bash deploy/disaster_recovery/development/recover.sh`.
-4. Verify health endpoints and baseline counts; record timings and issues.
+   authorization).
+3. Perform §4 recovery from the off-box copies.
+4. Verify health endpoints and baseline counts (runbook §3.3 / E2E runbook §5);
+   record timings and issues.
+
+A recovery path that has never been drilled is not proven.
 
 ## 8. Post-Disaster Checklist
 
 Within 1 hour: service healthy end-to-end; monitoring functional; root cause
-documented; rescue files valid (`verify_rescue.sh`).
+documented.
 
 Within 24 h: post-incident review scheduled; backup integrity confirmed
-(`./deploy/backups/backup --verify`); offsite sync confirmed; rotated
+(trigger a backup, reach `verified`); a fresh off-box copy taken; rotated
 credentials documented (`LOYALLIA-DOC-VAULT.md`); customer impact assessed;
 regulatory notification if required (LOPDP Ecuador — `docs/05-compliance/`).
 
-Within 1 week: post-mortem written with owners and deadlines; backup/DR gaps
-found during recovery remediated; rescue files regenerated after infrastructure
-changes; systemd timers healthy.
+Within 1 week: post-mortem written with owners and deadlines; the on-server-only
+backup gap remediated or formally accepted; DR playbook updated with lessons.
 
-Within 1 month: DR drill scheduled to validate fixes; this playbook updated;
-offsite restore tested end-to-end.
+Within 1 month: DR drill scheduled to validate fixes; off-box restore tested
+end-to-end.

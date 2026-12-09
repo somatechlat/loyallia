@@ -1,9 +1,9 @@
 ---
 title: "Database Migration Rollback Strategy"
 document_id: "LOYALLIA-DOC-MIGRATION_ROLLBACK.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-09-16"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -14,7 +14,7 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
-Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: reference · Version: 1.1 · Review: 2026-12-09 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -22,8 +22,8 @@ Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: intern
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-MIGRATION_ROLLBACK.MD |
 | **Title** | Database Migration Rollback Strategy |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -43,6 +43,7 @@ Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: intern
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
+| 1.1 | 2026-12-09 | Engineering Lead | Reconciled to single backup method; removed offsite/shell-toolkit references. |
 
 ### Distribution List
 
@@ -96,8 +97,8 @@ Owner: reference · Version: 1.0 · Review: 2026-12-08 · Classification: intern
 # Database Migration Rollback Strategy
 **LYL-M-ARCH-034**
 
-> **Standing rulebook.** Command paths verified against the codebase on 2026-12-08
-> (`deploy/backups/`, `docker-compose.yml` service names). Re-verify after infra changes.
+> **Standing rulebook.** Command paths verified against the codebase on 2026-12-09
+> (`backend/apps/backup/`, `docker-compose.yml` service names). Re-verify after infra changes.
 
 ## Overview
 
@@ -106,14 +107,11 @@ and data loss during deployments.
 
 ## Pre-Migration Checklist
 
-1. **Backup first**: Always create a point-in-time backup before running migrations
-   ```bash
-   # Local development
-   deploy/backups/development/pg_dump.sh
-
-   # Production (host pg_dump, custom format, compressed)
-   deploy/backups/production/postgres.sh
-   ```
+1. **Backup first**: Always create a backup before running migrations, using the
+   single backup method. Trigger a manual backup via
+   `POST /api/v1/admin/backups/trigger/` and confirm the job reaches
+   `verified` (`POST /api/v1/admin/backups/{backup_id}/verify/`) before
+   proceeding — see `LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md`.
 
 2. **Test on staging**: Run migration on staging environment with production-like data
 
@@ -186,8 +184,12 @@ docker compose start api celery-default celery-pass celery-push
 # 1. Stop all services
 docker compose stop api celery-default celery-pass celery-push celery-beat
 
-# 2. Restore from the latest encrypted backup (decrypts with age, restores with pg_restore)
-deploy/backups/production/restore-postgres.sh
+# 2. Restore from the latest verified backup via the single restore path:
+#    SUPER_ADMIN API POST /api/v1/admin/backups/{backup_id}/restore/ (verified
+#    jobs only) downloads the archive from MinIO and restores
+#    PostgreSQL/Redis/Vault/media. Break-glass (API unavailable): manual
+#    `docker exec` pg_restore of the archive's .sql.gz — see
+#    LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md.
 
 # 3. Apply any pending migrations up to the rollback point
 docker compose exec api python manage.py migrate <app> <safe_migration>
@@ -195,6 +197,10 @@ docker compose exec api python manage.py migrate <app> <safe_migration>
 # 4. Restart
 docker compose start api celery-default celery-pass celery-push celery-beat
 ```
+
+Note: the archive lives in the local MinIO bucket `loyallia-backups` on the same
+server — there is **no off-server copy**. Restoring after host loss depends on
+an off-box copy that the operator maintains manually.
 
 ## Monitoring After Migration
 

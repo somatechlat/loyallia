@@ -143,7 +143,7 @@ generate_or_load_secrets() {
     elif [ -f "$RESCUE_DIR/vault_secrets_rescue.json" ] || [ -f "$RESCUE_DIR/vault_secrets_rescue.json.age" ]; then
         log "No .bootstrap_secrets.json found, but rescue files exist in .agents/"
         warn "This appears to be a DISASTER RECOVERY, not a fresh bootstrap."
-        warn "Use deploy/disaster_recovery/recover_from_rescue.sh instead."
+        warn "Follow: docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md"
         exit 1
     else
         log "No existing secrets found. Running generate_secrets.sh..."
@@ -675,7 +675,7 @@ main() {
     if [ "$existing" -eq 1 ]; then
         warn "Vault data volume already exists with init.json!"
         warn "If this is a REBOOT (not first bootstrap), use: docker compose up -d"
-        warn "If you want to RECOVER from disaster, use: deploy/disaster_recovery/recover_from_rescue.sh"
+        warn "If you want to RECOVER from disaster, follow: docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md"
         echo ""
         local answer
         answer="y"  # Auto-continue for idempotent resume
@@ -696,8 +696,8 @@ main() {
             warn "║  vault_init_rescue.json and vault_secrets_rescue.json found.        ║"
             warn "║  This is a DISASTER RECOVERY scenario, not a fresh bootstrap.       ║"
             warn "║                                                                     ║"
-            warn "║  To recover, run:                                                   ║"
-            warn "║    ./deploy/bootstrap/disaster_recovery/recover_from_rescue.sh      ║"
+            warn "║  To recover, follow the Disaster Recovery Playbook:                 ║"
+            warn "║    docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md     ║"
             warn "╚══════════════════════════════════════════════════════════════════════╝"
             warn ""
             exit 1

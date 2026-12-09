@@ -9,8 +9,6 @@ Re-exports the combined router for backward compatibility.
 # is registered before the catch-all /{backup_id}/ route.
 from . import (
     jobs,  # noqa: F401
-    offsite,  # noqa: F401
-    restores,  # noqa: F401
     settings,  # noqa: F401
 )
 from .core import router

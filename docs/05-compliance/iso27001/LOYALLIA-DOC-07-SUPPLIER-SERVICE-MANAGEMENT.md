@@ -1,9 +1,9 @@
 ---
 title: "Supplier and Service Management Policy"
 document_id: "LOYALLIA-DOC-07-SUPPLIER-SERVICE-MANAGEMENT.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "compliance"
 owner: "compliance"
 approver: "Product Owner"
@@ -14,7 +14,7 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
-Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: compliance · Version: 1.1 · Review: 2026-12-09 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -22,8 +22,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-07-SUPPLIER-SERVICE-MANAGEMENT.MD |
 | **Title** | Supplier and Service Management Policy |
-| **Version** | 1.0 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-09 |
 | **Author** | compliance |
 | **Approver** | Product Owner |
 | **Owner** | compliance |
@@ -42,7 +42,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
-| 1.0 | 2026-12-08 | compliance | Initial release. Supplier register and security requirements for all third-party services in the Loyallia critical dependency chain (source control, hosting, Twilio, Mailjet, Apple/Google wallet platforms, payment service provider, offsite backup storage). |
+| 1.0 | 2026-12-08 | compliance | Initial release. Supplier register and security requirements for all third-party services in the Loyallia critical dependency chain (source control, hosting, Twilio, Mailjet, Apple/Google wallet platforms, payment service provider, offsite backup storage). (Historical: the offsite backup storage supplier no longer exists — removed 2026-12-09, see 1.1.) |
+| 1.1 | 2026-12-09 | compliance | Aligned backup/DR statements with the single-method reality; recorded on-server-only backup as a documented risk. |
 
 ### Distribution List
 
@@ -140,11 +141,12 @@ Suppliers are classified by **criticality** based on the impact of their failure
 | **Twilio (SMS / Verify OTP)** | SMS delivery and phone-based OTP verification | Important | Customer phone numbers, OTP delivery | Twilio: messaging infrastructure security. Loyallia: API credential management, phone data minimization |
 | **Mailjet (email)** | Transactional and marketing email delivery | Important | Recipient email addresses and message content | Mailjet: email infrastructure security. Loyallia: API credential management, recipient data protection |
 | **Payment service provider** | Subscription billing and tokenized card payments; signed webhooks | Critical | Payment tokens and billing state (no raw card data) | Provider: cardholder data environment (out of Loyallia scope). Loyallia: secure API integration, token handling, webhook signature verification |
-| **Offsite backup storage (secondary MinIO)** | Storage of encrypted backup archives and DR rescue packages | Critical | Encrypted backups only (client-side age/GPG encryption) | Provider: storage infrastructure security. Loyallia: client-side encryption, access-key management |
 | **WhatsApp platform (self-hosted Baileys bridge)** | WhatsApp Business messaging | Standard | Message content, recipient identifiers | Meta/WhatsApp: platform security. Loyallia: bridge hardening, webhook config, message content protection |
 | **Odoo (optional CRM)** | CRM synchronization (when enabled) | Standard | Tenant business contact data | Odoo: platform security. Loyallia: API credential management |
 | **AI service provider (ai-agent)** | AI assistant backend | Standard | Prompt/context data (minimized) | Provider: model service security. Loyallia: API key management, prompt/data minimization |
 | **Let's Encrypt (ISRG)** | TLS certificate issuance for the production domain | Important | Domain validation only | CA: certificate integrity/validation. Loyallia: key protection on host, renewal automation |
+
+> **Note:** there is no separate backup-storage supplier. Backup archives are stored in the local MinIO bucket `loyallia-backups` **on the production host** supplied by the hosting provider above; there is no off-site copy. This on-server-only storage is a documented, accepted risk (`LOYALLIA-DOC-02-RISK-ASSESSMENT.md` R-07).
 
 ---
 

@@ -1,9 +1,9 @@
 ---
 title: "Loyallia — Zero Trust Bootstrap Architecture"
 document_id: "LOYALLIA-DOC-BOOTSTRAP_ARCHITECTURE.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-BOOTSTRAP_ARCHITECTURE.MD |
 | **Title** | Loyallia — Zero Trust Bootstrap Architecture |
-| **Version** | 1.1 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -41,7 +41,8 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-| 1.1 | 2026-12-08 | Engineering Lead | Documentation audit against code: corrected the secrets-file contract (`generate_secrets.sh` output names, mode-specific `BOOTSTRAP_SECRETS_FILE`, flat `key=value` format and the `loyallia_bootstrap_tmp` → `/vault/bootstrap/secrets.env` mount chain), corrected the vault-init idempotency behaviour (skips when initialized+unsealed+app-token valid — does not abort) and the missing-secrets-file behaviour (fails, never falls back), added `ca.crt` to the runtime file list, replaced the rescue-file inventory with the real `deploy/disaster_recovery/{development,production}/{create_rescue,recover,verify_rescue}.sh` package contents (age-encrypted files + `rescue_manifest.json` in `.agents/rescue/` / `/var/backups/loyallia/rescue`), and fixed stale paths (`factory_reset/*/factory_reset.sh`, this document's own filename). |
+| 1.1 | 2026-12-08 | Engineering Lead | Documentation audit against code: corrected the secrets-file contract (`generate_secrets.sh` output names, mode-specific `BOOTSTRAP_SECRETS_FILE`, flat `key=value` format and the `loyallia_bootstrap_tmp` → `/vault/bootstrap/secrets.env` mount chain), corrected the vault-init idempotency behaviour (skips when initialized+unsealed+app-token valid — does not abort) and the missing-secrets-file behaviour (fails, never falls back), added `ca.crt` to the runtime file list, refreshed the rescue-file inventory (since superseded — see v1.2), and fixed stale paths (`factory_reset/*/factory_reset.sh`, this document's own filename). |
+| 1.2 | 2026-12-09 | Engineering Lead | Reconciled to single backup method; removed offsite/shell-toolkit references. Rescue material re-scoped to the bootstrap rescue-export (age-encrypted files in `.agents/`); the removed `deploy/disaster_recovery/` rescue-package scripts and package inventory were dropped. |
 
 ### Distribution List
 
@@ -108,7 +109,7 @@ Owner: backend · Version: 1.0 · Review: 2026-12-08 · Classification: internal
 | **No env secrets** | Secrets are NEVER exported to shell environment variables |
 | **Vault as source of truth** | All runtime secrets live in HashiCorp Vault KV v2 only |
 | **File-based injection** | Bootstrap secrets flow through a JSON file mounted as a read-only Docker volume |
-| **Auto-rescue** | `init.json` and Vault secrets are automatically exported to `.agents/` before cleanup |
+| **Auto-rescue** | `init.json` and Vault secrets are automatically exported (age-encrypted) to `.agents/` before cleanup |
 | **Secure cleanup** | Bootstrap JSON is cryptographically shredded, not just deleted |
 | **Idempotency** | Re-running bootstrap detects existing Vault and aborts safely |
 | **Zero Trust** | No container trusts another; each reads its own credentials from Vault runtime files |
@@ -372,40 +373,31 @@ Certificates in `certs/` are automatically detected and injected:
 
 ## 9. Rescue File Auto-Creation
 
-After vault-init succeeds, the bootstrap script automatically creates 2 rescue files in `.agents/`:
+After vault-init succeeds, the bootstrap rescue-export creates 2 rescue files in
+`.agents/`, **age-encrypted** (`.age` — plaintext is never written):
 
 | File | Source | Purpose |
 |------|--------|---------|
-| `.agents/vault_init_rescue.json` | `loyallia-vault:/vault/file/init.json` | Vault unseal keys + root token |
-| `.agents/vault_secrets_rescue.json` | active environment Vault path | All secrets for the active bootstrap mode |
+| `.agents/vault_init_rescue.json.age` | `loyallia-vault:/vault/file/init.json` | Vault unseal keys + root token |
+| `.agents/vault_secrets_rescue.json.age` | active environment Vault path | All secrets for the active bootstrap mode |
 
-**Additional rescue package** (created by `deploy/disaster_recovery/development/create_rescue.sh`
-or `deploy/disaster_recovery/production/create_rescue.sh`, selected by
-environment directory — there are no `--dev`/`--prod` flags). Each script
-builds an **age-encrypted rescue package** (`.age` per file, plus
-`rescue_manifest.json`) written to the environment's rescue directory —
-`.agents/rescue/` (development) or `/var/backups/loyallia/rescue`
-(production). Every payload file is age-encrypted and keeps its source name
-plus a `.age` suffix; the manifest is plaintext JSON:
+This is **Vault unseal recovery material, not a data backup**. The unseal/root
+material is NOT inside the daily backup archive; after a host rebuild, Vault
+must be unsealed/re-keyed from these files before the archive's Vault KV data
+can be read. Platform data (PostgreSQL, Redis, Vault KV secrets, media) is
+protected only by the single backup method — the daily `run_full_backup`
+archive written to the local MinIO bucket `loyallia-backups`
+(`docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md`) — and that archive
+stays on this same server (no off-server copy; recovery beyond the host depends
+on an off-box copy the operator maintains manually).
 
-| File | Content |
-|------|---------|
-| `vault_init_rescue.json.age` | Vault init.json (unseal keys + root token) |
-| `vault_secrets_rescue.json.age` | Recursive KV secrets export for the active Vault path |
-| `vault_raft_snapshot.snap.age` | Vault Raft storage snapshot |
-| `postgres_rescue_<TS>.dump.age` | PostgreSQL custom-format dump (compressed) |
-| `redis_rescue_<TS>.rdb.age` | Redis RDB snapshot |
-| `certs_rescue_<TS>.tar.gz.age` | All certificates from `certs/` |
-| `runtime_rescue_<TS>.tar.gz.age` | All runtime files from `/run/loyallia-vault` (postgres/redis/minio credentials, app-token, CA) |
-| `rescue_manifest.json` | Plaintext manifest: per-file SHA-256 checksum + size, creation timestamp, environment |
+The former `deploy/disaster_recovery/` rescue-package scripts
+(`create_rescue.sh` / `recover.sh` / `verify_rescue.sh`) and their package
+inventory are gone — there is no separate rescue package.
 
-**Scripts:**
-- `deploy/disaster_recovery/{development,production}/create_rescue.sh` — Creates the encrypted rescue package
-- `deploy/disaster_recovery/{development,production}/recover.sh` — Full stack recovery from the rescue package (decrypts against the manifest)
-- `deploy/disaster_recovery/{development,production}/verify_rescue.sh` — Validates rescue package integrity
-
-**Permissions:** `0600` on all rescue files
-**Failure behavior:** If `.agents/` is not writable, bootstrap warns but does NOT abort.
+**Permissions:** staged plaintext is `0600` and removed after encryption; only
+the age-encrypted files remain in `.agents/`
+**Failure behavior:** If `age` is not installed or `.age_keys/` is missing, or `.agents/` is not writable, bootstrap warns but does NOT abort.
 
 ## 10. Secure Cleanup
 
@@ -429,8 +421,8 @@ secure_delete() {
 **What is PRESERVED:**
 - `.bootstrap_secrets.development.env` / `.bootstrap_secrets.production.env` — the active mode secrets file (flat `key=value`), required for re-bootstrap and CI/CD
 - `.bootstrap_secrets.env` — mirror of the active mode file kept at the canonical path by the orchestrators
-- `.agents/vault_init_rescue.json` — disaster recovery
-- `.agents/vault_secrets_rescue.json` — disaster recovery
+- `.agents/vault_init_rescue.json.age` — disaster recovery (Vault unseal material)
+- `.agents/vault_secrets_rescue.json.age` — disaster recovery (Vault KV export)
 
 ## 11. Idempotency & Safety
 
@@ -454,7 +446,7 @@ secure_delete() {
 | S-06 | No plaintext logs | Log key names only, never values |
 | S-07 | File permissions | `.bootstrap_secrets.json` created with `0600` |
 | S-08 | Temp volume cleanup | `loyallia_bootstrap_tmp` removed after bootstrap |
-| S-09 | Rescue permissions | `.agents/*rescue*.json` set to `0600` |
+| S-09 | Rescue permissions | Rescue exports are age-encrypted in `.agents/`; staged plaintext is `0600` and removed after encryption |
 | S-10 | No shell eval | JSON parsed with Python `json.load()` |
 | S-11 | Certificate auto-detect | Reads from `certs/` automatically |
 | S-12 | Feature auto-enable | Apple/Google Wallet auto-enabled if certificates present |
@@ -490,11 +482,8 @@ docker run --rm -v loyallia_bootstrap_tmp:/bootstrap alpine cat /bootstrap/secre
 **Fix:** The idempotent bootstrap scripts auto-detect this and skip Vault initialization. Simply re-run the script. If you truly need a fresh start, run `deploy/factory_reset/development/factory_reset.sh` (or `deploy/factory_reset/production/factory_reset.sh`) first.
 
 ### Rescue files not created
-**Cause:** `.agents/` directory is not writable.
-**Fix:** Create `.agents/` manually and re-run, or copy manually:
-```bash
-docker cp loyallia-vault:/vault/file/init.json .agents/vault_init_rescue.json
-```
+**Cause:** `age` is not installed, the age public key is missing at `.age_keys/`, or `.agents/` is not writable — the bootstrap warns and skips the encrypted export (it never writes plaintext).
+**Fix:** Install `age`, restore `.age_keys/loyallia_age_public_key.txt`, make `.agents/` writable and re-run the bootstrap (step 5/10).
 
 ### Certificates not detected
 **Cause:** Files missing from `certs/` or wrong naming.

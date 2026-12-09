@@ -298,8 +298,8 @@ step_00_validate_prerequisites() {
         warn "║  vault_init_rescue.json and vault_secrets_rescue.json found.        ║"
         warn "║  This looks like a DISASTER RECOVERY scenario.                      ║"
         warn "║                                                                     ║"
-        warn "║  To recover, run instead:                                           ║"
-        warn "║    ./deploy/disaster_recovery/recover_from_rescue.sh                ║"
+        warn "║  To recover, follow the Disaster Recovery Playbook:                 ║"
+        warn "║    docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md     ║"
         warn "╚══════════════════════════════════════════════════════════════════════╝"
         warn ""
         if [ "$DEPLOY_ENV" = "production" ]; then
@@ -420,7 +420,7 @@ step_02_destroy_old() {
 
 rollback_step_02() {
     info "Rollback: containers were destroyed — restore from backup if needed"
-    info "  Run: ./deploy/backups/restore.sh"
+    info "  Follow: docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md"
 }
 
 # =============================================================================

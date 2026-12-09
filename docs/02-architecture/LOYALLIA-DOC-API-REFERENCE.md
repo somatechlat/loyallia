@@ -1,12 +1,12 @@
 # Loyallia — API Reference
 
-Owner: backend · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: backend · Version: 1.1 · Review: 2026-12-09 · Classification: internal
 
 Generated from the live OpenAPI schema (`/api/v1/openapi.json`) — every
 endpoint below is registered in code. Base URL: `/api/v1` unless the path
 shown starts with `/wallet/` (Apple Wallet Web Service).
 
-Totals: **228 operations** across **193 paths**, **159 schemas**.
+Totals: **224 operations** across **189 paths**, **153 schemas**.
 
 ## Contents
 
@@ -15,7 +15,7 @@ Totals: **228 operations** across **193 paths**, **159 schemas**.
 - [Audit](#audit) (3)
 - [Authentication](#authentication) (19)
 - [Automation](#automation) (9)
-- [Backup & Restore](#backup-&-restore) (13)
+- [Backup & Restore](#backup-&-restore) (9)
 - [Billing](#billing) (7)
 - [Billing - Payments](#billing---payments) (7)
 - [Customer Export](#customer-export) (1)
@@ -827,51 +827,6 @@ Run backup cleanup
 | Status | Description | Schema |
 |---|---|---|
 | 200 | OK | `BackupActionOut` |
-
-### `GET /api/v1/admin/backups/offsite/`
-
-List offsite backups on MinIO
-
-- **Auth**: JWTAuth
-- **Operation ID**: `apps_backup_api_offsite_list_offsite_backups`
-
-| Status | Description | Schema |
-|---|---|---|
-| 200 | OK | `OffsiteBackupListOut` |
-
-### `POST /api/v1/admin/backups/restore/`
-
-Restore from local or offsite backup
-
-- **Auth**: JWTAuth
-- **Operation ID**: `apps_backup_api_restores_restore_shell`
-- **Body** (`application/json`): `RestoreShellIn`
-
-| Status | Description | Schema |
-|---|---|---|
-| 200 | OK | `BackupActionOut` |
-
-### `GET /api/v1/admin/backups/restore/options/`
-
-List available restore options
-
-- **Auth**: JWTAuth
-- **Operation ID**: `apps_backup_api_restores_get_restore_options_endpoint`
-
-| Status | Description | Schema |
-|---|---|---|
-| 200 | OK | `RestoreOptionsOut` |
-
-### `GET /api/v1/admin/backups/restore/status/`
-
-Current restore job status
-
-- **Auth**: JWTAuth
-- **Operation ID**: `apps_backup_api_restores_get_restore_status`
-
-| Status | Description | Schema |
-|---|---|---|
-| 200 | OK | `RestoreStatusOut` |
 
 ### `GET /api/v1/admin/backups/settings/`
 

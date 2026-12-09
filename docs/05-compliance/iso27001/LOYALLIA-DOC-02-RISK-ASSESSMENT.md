@@ -1,9 +1,9 @@
 ---
 title: "Loyallia — Risk Assessment and Risk Treatment Plan"
 document_id: "LOYALLIA-DOC-02-RISK-ASSESSMENT.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "compliance"
 owner: "compliance"
 approver: "Product Owner"
@@ -14,7 +14,7 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
-Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: compliance · Version: 1.2 · Review: 2026-12-09 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -22,8 +22,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-02-RISK-ASSESSMENT.MD |
 | **Title** | Loyallia — Risk Assessment and Risk Treatment Plan |
-| **Version** | 1.1 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-09 |
 | **Author** | compliance |
 | **Approver** | Product Owner |
 | **Owner** | compliance |
@@ -44,6 +44,7 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-12-08 | compliance | Rebuilt asset register and risk register against the production system (Vault and wallet signing credentials, PostgreSQL data, GitHub repository, production server, MinIO objects, JWT keys); corrected Annex A references to ISO/IEC 27001:2022 numbering; residual risk recalculated |
+| 1.2 | 2026-12-09 | compliance | Aligned backup/DR statements with the single-method reality; recorded on-server-only backup as a documented risk. |
 
 ### Distribution List
 
@@ -126,7 +127,7 @@ This document defines the **information security risk assessment and risk treatm
 | **Assets** | Customer PII and transaction data (PostgreSQL), secrets and signing credentials (HashiCorp Vault), JWT signing keys, Apple/Google wallet signing credentials, application source code (GitHub), production server, MinIO objects (wallet passes, media, backup archives), audit logs |
 | **Systems** | Django Ninja API (Gunicorn), Next.js frontend, PostgreSQL 17.4 (primary + streaming replica) with PgBouncer, Redis 7.4 + Sentinel, MinIO, HashiCorp Vault 1.19, Celery workers, nginx TLS proxy, Prometheus/Grafana/Loki/Alertmanager |
 | **Processes** | Tenant onboarding, customer enrollment, campaign management, subscription billing, pass issuance, data export, backup/DR, incident response |
-| **Locations** | Production host (hosting provider, Ubuntu server), offsite backup storage (secondary MinIO), development environments on local machines |
+| **Locations** | Production host (hosting provider, Ubuntu server) — including on-server backup storage (local MinIO bucket `loyallia-backups`; no off-site copy), development environments on local machines |
 | **Personnel** | Engineering team, operations, customer support, business tenants, end customers |
 | **Legal Frameworks** | LOPDP (Ecuador), GDPR (where EU data subjects apply), ISO 27001:2022 |
 
@@ -149,11 +150,11 @@ Assets are the basis of the risk register in Section 4. The inventory is maintai
 | **AST-03** | JWT signing keys | `jwt_secret_key` (HS256) and optional `jwt_private_key`/`jwt_public_key` (RS256) | Vault | Restricted |
 | **AST-04** | Source code repository | Platform source, infrastructure definitions, deployment scripts | GitHub private repository `somatechlat/loyallia` (deployment source) | Confidential |
 | **AST-05** | Production server | Single Ubuntu host (4 vCPU / 31 GB RAM) running the Docker Compose stack behind nginx | Hosting provider (rented infrastructure) | Confidential |
-| **AST-06** | MinIO objects | Wallet passes (PKPass), media assets, backup archives | MinIO node on production host; encrypted copies offsite (secondary MinIO) | Confidential |
+| **AST-06** | MinIO objects | Wallet passes (PKPass), media assets, backup archives | MinIO node on production host (bucket `loyallia-backups` holds the backup archives) | Confidential |
 | **AST-07** | Audit log | Immutable security event trail (`backend/apps/audit/`) | PostgreSQL (production) | Confidential |
 | **AST-08** | Wallet signing credentials | Apple pass signing certificate chain (`apple_cert_pem`, `apple_cert_key_pem`, `apple_wwdr_cert_pem`), Google service account (`google_service_account_json`), pass QR HMAC secret (`pass_hmac_secret`) | Vault only | Restricted |
 | **AST-09** | Application code and container images | Django/Next.js applications and service images | Built from AST-04; deployed via Docker Compose | Internal |
-| **AST-10** | Backup archives and rescue packages | Encrypted PostgreSQL dumps, Redis RDB, Vault exports, media tarballs, DR rescue packages | Local backup directories + offsite MinIO | Confidential |
+| **AST-10** | Backup archives and Vault rescue material | Daily `tar.gz` backup archives (PostgreSQL dump, Redis RDB, Vault KV export, MinIO media) plus age-encrypted Vault unseal/rescue material (`.agents/`, held outside the archive) | Backup archives: local MinIO bucket `loyallia-backups` on the production host (on-server only — no off-site copy); rescue material: `.agents/` | Confidential |
 
 ---
 
@@ -216,7 +217,7 @@ The following risks were identified through:
 - Review of the production compliance checklist findings (`LOYALLIA-DOC-COMPLIANCE_CHECKLIST.md`)
 - Architecture review of the actual production stack (single-host Docker Compose, PostgreSQL streaming replica, Redis + Sentinel, MinIO, Vault, nginx TLS)
 - Threat modeling of the loyalty platform data flows (enrollment, redemption, pass issuance, exports)
-- Analysis of third-party dependencies and the supply chain (GitHub, hosting, Twilio, Mailjet, Apple, Google, payment gateway, offsite storage)
+- Analysis of third-party dependencies and the supply chain (GitHub, hosting, Twilio, Mailjet, Apple, Google, payment gateway)
 - Review of the security hardening history (credential rotation and git history rewrite after leaked test keys)
 
 ### Risk Register
@@ -229,8 +230,8 @@ The following risks were identified through:
 | **R-04** | Data Breach | Tenant isolation failure (ORM filter omission, middleware bypass) exposes cross-tenant customer data. | AST-01 | 2 | 5 | **10** | **High** | `TenantMiddleware` resolves tenant from JWT user FK (never client input); tenant-scoped queries; `require_role` decorators; cross-tenant isolation test suites (`backend/tests/security/test_cross_tenant_isolation.py`, `test_api_security.py`) |
 | **R-05** | Intrusion | Production server compromise (exploited service, weak SSH, container breakout) gives access to all data and secrets on the host. | AST-05, AST-01, AST-02 | 2 | 5 | **10** | **High** | All service ports bound to loopback; nginx as sole entry point (HTTPS only, TLS 1.2/1.3); key-based SSH; deploys via git from private repository; secret rotation + git history rewrite after past test-key leak; `DEBUG=False`; security headers |
 | **R-06** | Supply Chain | Source code repository compromise (stolen maintainer credentials, malicious commit) injects backdoors or re-exposes secrets in history. | AST-04 | 2 | 4 | **8** | **Medium** | Private repository; SSH key auth; PR review required; no-secret-in-git policy + `.gitignore`; automated secret scans not yet in place (see treatment) |
-| **R-07** | Data Loss | Data loss or corruption of PostgreSQL/MinIO (failed backup, buggy migration, ransomware) without a verified recovery path. | AST-01, AST-06, AST-10 | 3 | 4 | **12** | **High** | In-app backup pipeline (`backend/apps/backup`: pg_dump, Redis RDB, Vault export, media tarball → GPG-encrypted archive → MinIO, with `BackupJob` tracking and `verify_backup`); shell pipeline (`deploy/backups/`) producing age-encrypted component backups with offsite sync; streaming replica; rescue packages (`deploy/disaster_recovery/`) |
-| **R-08** | Availability | Extended outage of the single production host (hardware failure, provider outage, regional event) stops all tenants. | AST-05 | 3 | 4 | **12** | **High** | BCP/DR policy with RTO ≤ 4 h / RPO ≤ 24 h; compose-based recovery; PostgreSQL replica; Redis Sentinel; offsite encrypted backups; DR recovery runbook (`docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`) |
+| **R-07** | Data Loss | Data loss or corruption of PostgreSQL/MinIO (failed backup, buggy migration, ransomware, or loss of the production host) without a verified recovery path. Backups are stored only on the same server (local MinIO bucket `loyallia-backups`), so host/disk loss can destroy data and backups together. | AST-01, AST-06, AST-10 | 3 | 4 | **12** | **High** | Single backup method: Celery `run_full_backup` (daily 03:00) → one `tar.gz` (PostgreSQL dump, Redis RDB, Vault KV export, MinIO media) → local MinIO bucket `loyallia-backups`; `verify_backup` proves the stored archive structurally sound (job `verified` only if all components pass; `BackupJob.s3_key` persisted); SUPER_ADMIN restore API (`POST /api/v1/admin/backups/{id}/restore/`, verified jobs) plus documented manual break-glass restore; streaming replica. **Gap:** on-server-only storage — no off-site copy |
+| **R-08** | Availability | Extended outage of the single production host (hardware failure, provider outage, regional event) stops all tenants. | AST-05 | 3 | 4 | **12** | **High** | BCP/DR policy with RTO ≤ 4 h / RPO ≤ 24 h; compose-based recovery; PostgreSQL replica; Redis Sentinel; daily backup archive on-server (local MinIO `loyallia-backups`; no off-site copy — see R-07); DR recovery runbook (`docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`) |
 | **R-09** | Insider Threat | Privileged user (superadmin or engineer) abuses production, Vault, or database access to exfiltrate tenant data or alter records. | AST-01, AST-02, AST-07 | 2 | 4 | **8** | **Medium** | RBAC with platform-scoped superadmin; impersonation gated by owner security PIN (3-attempt lockout) + written justification + audit logging; immutable audit log (`apps/audit`); Vault write allowlist and audit; quarterly access reviews defined |
 | **R-10** | Supply Chain | Vulnerable or malicious dependency in Python/Node packages exploited in production; no automated dependency scanning in the pipeline. | AST-09 | 3 | 3 | **9** | **Medium** | ruff + pyright static analysis; broad automated test batteries (pytest, Vitest, Playwright incl. security suites); manual dependency updates; **Gap:** `pip-audit` / `npm audit` and container image scanning not yet automated (checklist OWASP-06) |
 | **R-11** | Availability | Prolonged outage or security incident at a critical supplier (Twilio, Mailjet, Apple, Google, payment gateway, GitHub, hosting) degrades or halts product functions. | Third-party services | 3 | 3 | **9** | **Medium** | Supplier register and criticality classification (doc 07); retry/backoff in notification workers; multi-channel notification (email/SMS/WhatsApp); incident procedure covers third-party incidents |
@@ -263,7 +264,7 @@ The following risks were identified through:
 | **R-04** | Backend Lead | 🔽 Reduce | Maintain tenant-scoped query discipline and `TenantMiddleware`; extend cross-tenant test coverage with every new endpoint (security test gate in doc 08); evaluate PostgreSQL row-level security as defense-in-depth. | A.5.15, A.8.3, A.8.29 | 1 | 5 | 5 | Medium | 2027-06-30 |
 | **R-05** | SRE Lead | 🔽 Reduce | Keep all service ports loopback-bound and nginx as the single entry point; enforce SSH key-only access and OS patching cadence; add host-level intrusion detection review to monthly ops checklist; retain the lesson from the 2026 credential rotation: never reuse leaked keys, rewrite exposed history. | A.8.7, A.8.9, A.8.20, A.8.22 | 1 | 5 | 5 | Medium | 2027-03-31 |
 | **R-06** | Engineering Lead | 🔽 Reduce | Enforce branch protection and mandatory PR review on `main`; add secret scanning to CI (gitleaks or equivalent); require 2FA for all GitHub accounts with repository access. | A.8.4, A.8.28, A.5.21 | 1 | 4 | 4 | Low | 2027-03-31 |
-| **R-07** | SRE Lead | 🔽 Reduce | Keep dual backup pipelines (in-app `apps/backup` + `deploy/backups/` age-encrypted) with offsite sync; run quarterly restore drills into an isolated environment (per doc 06 §6); verify `BackupJob` verification status weekly; test rescue-package recovery annually. | A.8.13, A.5.30, A.5.37 | 2 | 4 | 8 | Medium | 2027-03-31 |
+| **R-07** | SRE Lead | 🔽 Reduce | Operate the single backup method (Celery `run_full_backup` → local MinIO `loyallia-backups`): confirm every daily job reaches `verified`; run quarterly restore-recovery tests into an isolated environment (`LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §3.3); keep retention active (`backup_retention_days`). **Open gap / accepted risk:** there is no off-site copy — pursue an off-server copy of the archives and keep the `.agents/` Vault rescue material off-box until one exists. | A.8.13, A.5.30, A.5.37 | 2 | 4 | 8 | Medium | 2027-03-31 |
 | **R-08** | SRE Lead | 🔽 Reduce | Maintain and exercise DR runbook (compose-based recovery on a replacement host); semi-annual full-environment recovery drill measuring RTO/RPO; monitor replication lag and Sentinel health; re-evaluate warm standby annually as tenant base grows. | A.5.29, A.5.30, A.8.14 | 2 | 4 | 8 | Medium | 2027-06-30 |
 | **R-09** | Security Lead | 🔽 Reduce | Execute quarterly access reviews (doc 04 §6) with archived evidence; keep impersonation PIN + justification + audit trail; add alerting on anomalous bulk exports and superadmin actions; maintain two-person control for destructive operations (restore, factory reset). | A.5.3, A.5.18, A.8.2, A.8.12 | 1 | 4 | 4 | Low | 2027-03-31 |
 | **R-10** | Engineering Lead | 🔽 Reduce | Add `pip-audit` / `npm audit` (and container image scanning) to the quality gate; enable automated dependency update PRs; keep security test suites in the mandatory gate (doc 08). | A.8.8, A.8.29, A.5.21 | 2 | 3 | 6 | Medium | 2027-03-31 |
@@ -303,7 +304,7 @@ After application of the risk treatment plan, the residual risk profile is as fo
 | ID | Residual Level | Justification for Acceptance |
 |----|---------------|------------------------------|
 | **R-01** | High (10) | Vault compromise remains high-impact by construction (it holds every secret). Likelihood is reduced by Vault-only handling, token-file auth, allowlisted writes, and rotation, but impact cannot be reduced below major without splitting secret domains across separate stores, which is not proportionate at current scale. Re-evaluated annually. |
-| **R-07** | Medium (8) | Dual backup pipelines with offsite encrypted copies bound data-loss exposure to the daily RPO; residual is accepted pending quarterly restore-drill evidence and possible future WAL shipping for tighter RPO. |
+| **R-07** | Medium (8) | Backups are a single daily archive stored on the production server itself (local MinIO `loyallia-backups`); there is **no off-site / off-server / geographically separate copy**, so host or site loss can destroy data and backups together. On-server-only storage is an accepted, documented risk and an open gap (treatment R-07); residual is accepted pending quarterly restore-recovery test evidence and a future off-server copy. |
 | **R-08** | Medium (8) | Single-host architecture is a business decision at current scale; DR restores on replacement hardware within RTO ≤ 4 h. Warm standby re-evaluated as the tenant base grows. |
 
 ### Management Approval of Residual Risk

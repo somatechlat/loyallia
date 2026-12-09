@@ -8,10 +8,10 @@ happens. The durable artefact is the uploaded archive, so that is what gets
 fetched and inspected: a backup is only "verified" when the stored bytes can be
 opened and are proven to contain the expected components and data.
 
-Nothing here shells out to `deploy/backups/backup`: that CLI targets the host
-toolchain (pg_dump, mc, age, docker compose, a repo-root .env) and cannot run
-inside the worker container. Shelling out to it is what marked every healthy
-backup "corrupted".
+Nothing here shells out to a host backup CLI. Verification is pure in-process
+inspection of the stored archive. (Earlier versions shelled out to a host CLI
+that needs a host toolchain and cannot run inside the worker container; doing so
+marked every healthy backup "corrupted". That path is gone.)
 """
 
 from __future__ import annotations

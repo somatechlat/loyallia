@@ -1,9 +1,9 @@
 ---
 title: "Incident Management Procedure"
 document_id: "LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.MD"
-version: "1.2"
+version: "1.3"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "compliance"
 owner: "compliance"
 approver: "Product Owner"
@@ -14,7 +14,7 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
-Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: compliance · Version: 1.3 · Review: 2026-12-09 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -22,8 +22,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-05-INCIDENT-MANAGEMENT.MD |
 | **Title** | Incident Management Procedure |
-| **Version** | 1.2 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.3 |
+| **Date** | 2026-12-09 |
 | **Author** | compliance |
 | **Approver** | Product Owner |
 | **Owner** | compliance |
@@ -45,6 +45,7 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-09-30 | Engineering Lead | Removed marketing filler wording; tightened technical prose |
 | 1.2 | 2026-12-08 | compliance | Re-baseline: replaced stale tooling narrative (Slack, PagerDuty, Jira, Signal, Zoom) with the real operational stack (Alertmanager routing, email/phone, WhatsApp bridge, Prometheus/Grafana/Loki, documented incident register); corrected PCI DSS scope (tokenized payments only); fixed stale `deploy/alerting/` path references; added controlled-document header |
+| 1.3 | 2026-12-09 | compliance | Aligned backup/DR statements with the single-method reality; recorded on-server-only backup as a documented risk. |
 
 ### Distribution List
 
@@ -461,12 +462,12 @@ Recovery restores normal operations using validated, clean systems.
 
 | System | Recovery Procedure | Responsible Role |
 |--------|--------------------|------------------|
-| **PostgreSQL** | Restore from latest verified backup (`deploy/backups/production/restore-postgres.sh`) or failover to replica | Lead Platform Engineer |
-| **Redis** | Restore RDB from backup (`deploy/backups/production/restore-redis.sh`) or reconstruct from application caches | Lead Platform Engineer |
-| **MinIO / Object Storage** | Restore from off-site mirror (`deploy/backups/production/restore-minio.sh`) | Lead Platform Engineer |
-| **Vault** | Restore from encrypted rescue snapshot (`deploy/disaster_recovery/production/recover.sh`) | Lead Platform Engineer + ISO |
+| **PostgreSQL** | Restore from the latest `verified` backup archive (SUPER_ADMIN API `POST /api/v1/admin/backups/{id}/restore/`) or documented manual break-glass restore; or failover to the streaming replica | Lead Platform Engineer |
+| **Redis** | Restore Redis from the backup archive via the restore API (or break-glass procedure) or reconstruct from application caches | Lead Platform Engineer |
+| **MinIO / Object Storage** | Restore media from the backup archive via the restore API (or break-glass procedure). No off-site mirror exists — archives are stored on the same server (documented risk, `LOYALLIA-DOC-02-RISK-ASSESSMENT.md` R-07) | Lead Platform Engineer |
+| **Vault** | Unseal from the age-encrypted rescue material captured at provisioning (`.agents/`), then restore KV secrets from the backup archive (`vault.json`) via the restore API | Lead Platform Engineer + ISO |
 | **Application Containers** | Redeploy from verified CI/CD pipeline with rotated secrets | On-Call Engineer |
-| **Full Stack DR** | Execute `deploy/disaster_recovery/production/recover.sh` with rescue manifest verification | Lead Platform Engineer |
+| **Full Stack DR** | Rebuild the host per the deployment guide, unseal Vault from the `.agents/` rescue material, then restore the latest `verified` backup archive (`docs/04-runbooks/LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`) | Lead Platform Engineer |
 
 **Recovery checklist:**
 - [ ] All systems restored from known-good backups or clean builds
@@ -541,13 +542,13 @@ All external communications must be reviewed and approved by the Incident Comman
 
 | Type | Source | Retention Period | Storage Location |
 |------|--------|------------------|------------------|
-| **System Snapshots** | Affected VMs, containers, volumes | 7 years | Encrypted off-site MinIO bucket (`forensics/`) |
+| **System Snapshots** | Affected VMs, containers, volumes | 7 years | MinIO object storage on the production host (`forensics/`); no off-site copy (documented gap) |
 | **Audit Logs** | `backend/apps/audit/` (immutable PostgreSQL records) | 7 years | Production PostgreSQL + annual encrypted archive |
 | **Application Logs** | Loki aggregated logs | 1 year active, 7 years archive | MinIO object storage |
 | **Network Logs** | Nginx access logs, firewall logs | 1 year | Log aggregation system |
 | **Alert History** | Prometheus / Alertmanager | 1 year | Prometheus TSDB |
 | **Communications** | Email threads, meeting recordings | 7 years | Encrypted archive |
-| **Forensic Images** | Disk images, memory dumps | 7 years | Encrypted off-site storage |
+| **Forensic Images** | Disk images, memory dumps | 7 years | Encrypted archive storage (on-server only; no off-site copy — documented gap) |
 
 ### 9.2 Chain of Custody
 
@@ -693,7 +694,7 @@ CAPA tracking is maintained in the incident register (a controlled document owne
 | LOYALLIA-DOC-02-RISK-ASSESSMENT | Risk Assessment and Risk Treatment Plan | Risk identification informing incident scenarios |
 | LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY | Statement of Applicability | Controls (A.5.24–A.5.28) selected for incident management |
 | LOYALLIA-DOC-04-ACCESS-CONTROL-POLICY | Access Control Policy | Controls for unauthorized access incidents |
-| LOYALLIA-DOC-06-BCP-DR-POLICY | Business Continuity and Disaster Recovery Policy | `deploy/disaster_recovery/` full-stack recovery; `deploy/backups/` restoration |
+| LOYALLIA-DOC-06-BCP-DR-POLICY | Business Continuity and Disaster Recovery Policy | Continuity objectives and recovery procedures for the single backup/restore method |
 | LOYALLIA-DOC-09-LOGGING-MONITORING-POLICY | Logging and Monitoring Policy | Detection, alert routing, and log retention |
 | backend/apps/audit/ | Audit log (immutable) | Evidence preservation and 7-year retention |
 | deploy/alerts/ | Prometheus alert rules | Alert names mapped in §6.2 |

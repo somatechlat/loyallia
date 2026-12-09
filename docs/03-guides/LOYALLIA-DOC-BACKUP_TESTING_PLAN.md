@@ -1,9 +1,9 @@
 ---
 title: "Backup System Testing Plan — Local Development Environment"
 document_id: "LOYALLIA-DOC-BACKUP_TESTING_PLAN.MD"
-version: "2.0"
+version: "3.0"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -16,12 +16,13 @@ parent_document: "N/A"
 
 # Backup System Testing Plan — Local Development Environment
 
-> Owner: Engineering Lead · Version: 2.0 · Review: 2026-12-08 · Classification: internal
+> Owner: Engineering Lead · Version: 3.0 · Review: 2026-12-09 · Classification: internal
 
-> **Purpose:** Validate that all backup, verification, and disaster-recovery scripts work correctly on a developer's machine before they are trusted in production.
-> **Scope:** `deploy/backups/` (development + production trees, `lib/`) and `deploy/disaster_recovery/`.
-> **Environment:** macOS / Linux with the Docker Compose stack running (`docker compose up -d`).
-> **Estimated time:** 20–30 minutes (full suite).
+> **Purpose:** Validate the single backup method (in-app Celery → MinIO archive)
+> — backup, verification, restore and retention — before it is trusted.
+> **Scope:** `backend/apps/backup/` (the only backup system).
+> **Environment:** the Docker Compose stack (`docker compose up -d`).
+> **Estimated time:** 20–30 minutes (automated suite + one end-to-end restore).
 
 ---
 
@@ -31,8 +32,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-BACKUP_TESTING_PLAN.MD |
 | **Title** | Backup System Testing Plan — Local Development Environment |
-| **Version** | 2.0 |
-| **Date** | 2026-12-08 |
+| **Version** | 3.0 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -42,7 +43,7 @@ parent_document: "N/A"
 | **Status** | approved |
 | **Standard** | ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011|
 | **Parent Document** | N/A |
-| **Supersedes** | 1.0 (2026-09-16) |
+| **Supersedes** | 2.0 (2026-12-08) |
 | **Language** | English |
 | **Format** | Markdown (.md) |
 | **Location** | `docs/03-guides/LOYALLIA-DOC-BACKUP_TESTING_PLAN.md` |
@@ -52,7 +53,8 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
-| 2.0 | 2026-12-08 | Engineering Lead | Rewritten against the current `age`-encrypted backup implementation: real script names, CLIs, output layout, and the `test_backups.sh` / `test.sh` harnesses. Removed all commands referencing the retired `bak_*` / `backup_verify.sh` script set and `.enc` archives. |
+| 2.0 | 2026-12-08 | Engineering Lead | Rewritten against the `age`-encrypted shell scripts. |
+| 3.0 | 2026-12-09 | Engineering Lead | Rewritten for the **single backup method**. The shell toolkit (`deploy/backups/**`, `deploy/disaster_recovery/**`) and offsite sync are gone. Testing is now: the pytest suite for `apps.backup` (verification + retention) inside the API container, plus one end-to-end archive restore drill. |
 
 ### Distribution List
 
@@ -67,197 +69,105 @@ parent_document: "N/A"
 
 | Document ID | Title | Relationship |
 |-------------|-------|-------------|
-| LOYALLIA-RULES-001 | Loyallia Agent Rules And Coding Standards | Reference |
-| LOYALLIA-AGENTS-001 | Loyallia Agent Instructions | Reference |
-| LOYALLIA-DOC-ARCHITECTURE.MD | Loyallia Architecture, Sequence & Flowchart Diagrams | Reference |
+| LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK | Backup & Restore Runbook | The system under test |
+| LOYALLIA-DOC-BACKUP_ARCHITECTURE | Backup Architecture | What is being validated |
+| LOYALLIA-DOC-E2E_TESTING_RUNBOOK | Test Battery & Baseline Restore Runbook | Baseline counts for restore verification |
 
 ### Change Control Process
 
 1. All changes to this document MUST be recorded in the Revision History table above.
 2. Status transitions: `draft` → `review` → `approved` → `active` → `deprecated` → `archived`.
 3. Changes after `approved` status require a new version number and re-approval.
-4. Minor corrections (typos, formatting) increment the minor version (e.g., 1.0 → 1.1).
-5. Major changes (new requirements, scope changes) increment the major version (e.g., 1.0 → 2.0).
-6. Deprecated documents are hard-deleted; git history is the audit trail.
-7. All dates in this document use ISO 8601 format (`YYYY-MM-DD`).
+4. Minor corrections increment the minor version; major changes increment the major version.
+5. Deprecated documents are hard-deleted; git history is the audit trail.
+6. All dates use ISO 8601 format (`YYYY-MM-DD`).
 
 ## DOCUMENT APPROVAL
 
 | Role | Name | Signature | Date | Decision |
 |------|------|-----------|------|----------|
-| Engineering Lead | — | — | 2026-09-16 | Approved |
-| Product Owner | — | — | 2026-09-16 | Approved |
-| Security Officer | — | — | — | Pending Review |
+| Engineering Lead | — | — | 2026-12-09 | Approved |
+| Product Owner | — | — | — | Pending Review |
 
-### Document Lifecycle
+## 1. What is under test
 
-| State | Date | Actor | Notes |
-|-------|------|-------|-------|
-| Draft | 2026-09-16 | Engineering Lead | Initial ISO controls added |
-| Approved | 2026-09-16 | Engineering Lead | Document approved for use |
-| Approved | 2026-12-08 | Engineering Lead | Version 2.0 — realigned with current scripts |
+The one backup method lives in `backend/apps/backup/`. Its behaviours are:
 
-### Next Review Date
+| Behaviour | Code | How it is tested |
+|-----------|------|------------------|
+| Archive integrity checks | `services/verification.py` | `backend/tests/test_backup_verification.py` |
+| Retention cleanup | `services/cleanup.py` | `backend/tests/test_backup_cleanup.py` |
+| End-to-end backup → verify → restore | `tasks.py`, `services/restore.py` | Manual drill (§4) |
 
-| Trigger | Date | Notes |
-|---------|------|-------|
-| Annual review | 2027-12-08 | Annual review cycle |
-| Major release | — | Triggered by major platform release |
+There are no shell scripts to test. The former `test_backups.sh` / `test.sh` /
+`verify_rescue.sh` harnesses were deleted with the toolkit they exercised.
 
----
-
-## 1. Script Inventory (source of truth)
-
-All scripts are plain Bash, run from the repository root, and require the Docker Compose stack to be up. Backups are **`age`-encrypted** (via `lib/encrypt.sh`); plaintext is removed immediately after encryption. The `age` key material is supplied by the operator (e.g. via `AGE_PUBLIC_KEY_FILE`) and is never committed.
-
-| Script | Role |
-|--------|------|
-| `deploy/backups/backup` | **Unified CLI.** `--full`, `--snapshot`, `--postgres`, `--redis`, `--vault`, `--minio`, `--offsite`, `--verify`, `--dry-run` |
-| `deploy/backups/development/postgres.sh` | `pg_dump` (custom format) via `docker compose exec`, `age`-encrypt |
-| `deploy/backups/development/redis.sh` | `BGSAVE` inside Redis, wait, copy RDB out, `age`-encrypt |
-| `deploy/backups/development/minio.sh` | Mirror `passes` + `assets` buckets to `tar.gz`, `age`-encrypt |
-| `deploy/backups/development/vault.sh` | Export KV secrets recursively + `init.json`, archive, `age`-encrypt |
-| `deploy/backups/development/snapshot.sh` | Full cluster snapshot (wraps `_snapshot_core` in `lib/common.sh`) |
-| `deploy/backups/development/orchestrator.sh` | Sequential run of all component backups |
-| `deploy/backups/development/verify.sh` | Freshness + non-empty `.age` checks, decrypt-at-least-one; exit 0/1 |
-| `deploy/backups/development/test.sh` | Script sanity (exists/executable), dry-run each backup, encryption roundtrip, offsite connectivity; exit 0/1 |
-| `deploy/backups/development/test_backups.sh` | **Full validation harness** (see §3); exit 0/1 |
-| `deploy/backups/development/offsite-sync.sh` | Upload all local `.age` files to the configured offsite MinIO server; connectivity check + HEAD verification |
-| `deploy/backups/development/restore-*.sh` | Restore postgres / redis / minio / vault / snapshot; interactive confirmation unless `--force` |
-| `deploy/backups/development/pg_dump.sh` | Standalone logical dump helper (writes `.dump` to `.agents/backups/`) |
-| `deploy/backups/production/*` | Production variants (same shape). **Must reject non-production environments.** |
-| `deploy/disaster_recovery/development/{create_rescue,verify_rescue,recover}.sh` | Encrypted rescue package: Vault `init.json` + secrets export + Raft snapshot + PostgreSQL dump |
-| `deploy/disaster_recovery/production/*` | Production rescue/restore |
-
-Output layout: component scripts write `.age` files under `backups/<component>/` (see `deploy/backups/development/env.sh`: `BACKUP_DIR=$PROJECT_ROOT/backups`, with `logs/` and `.tmp/`). The `test_backups.sh` and `pg_dump.sh` helpers use `.agents/backups/`; `recover.sh` reads rescue files from `./.agents/rescue/`.
-
----
-
-## 2. Pre-flight Checklist
-
-Run these once before starting any test phase.
+## 2. Pre-flight
 
 ```bash
-# 2.1 Docker daemon is responsive
-docker info >/dev/null 2>&1 && echo "Docker OK" || echo "Docker not running"
-
-# 2.2 Compose stack is up
-docker compose ps
-
-# 2.3 Health check — polls until `200 OK`
+docker info >/dev/null 2>&1 && echo "Docker OK"
+docker compose ps                      # stack up
 until curl -sf http://localhost:33905/api/v1/health/ >/dev/null; do sleep 2; done
 echo "API healthy"
-
-# 2.4 Vault initialized and unsealed (503 = sealed)
-curl -sk https://localhost:33908/v1/sys/health | head -c 200
-
-# 2.5 age is installed (required by lib/encrypt.sh)
-age --version
 ```
 
-Stop here and fix the environment if any check fails. Restore tests (Phase 5) are destructive to the local database — run them only against a disposable development stack.
-
----
-
-## 3. Automated Suite (preferred first pass)
+## 3. Automated suite (run inside the API container)
 
 ```bash
-# Full validation harness: backup + verify + DR + content integrity
-bash deploy/backups/development/test_backups.sh
-# Covers: PostgreSQL logical backup, Redis BGSAVE, Vault secrets+init.json,
-# orchestrator run, verify freshness, production --env=development rejection,
-# DR rescue creation, and content integrity (pg_restore --list, JSON validity,
-# RDB header). Exit 0 = all critical tests passed.
+# Backup-specific tests (verification + retention)
+docker exec -e DJANGO_SETTINGS_MODULE=loyallia.settings.test loyallia-api \
+  pytest --reuse-db -q tests/test_backup_verification.py tests/test_backup_cleanup.py
 
-# Script sanity + encryption roundtrip + offsite connectivity
-bash deploy/backups/development/test.sh
+# Full backend suite (must stay green after any backup change)
+docker exec -e DJANGO_SETTINGS_MODULE=loyallia.settings.test loyallia-api \
+  pytest --reuse-db -q
 ```
 
-Requirements for `test_backups.sh`: compose stack running, Vault initialized and unsealed, `python3` on the host.
+Also run the static gates:
 
----
-
-## 4. Manual Test Phases
-
-Use the unified CLI where possible: `./deploy/backups/backup --<component>`.
-
-### Phase 1 — PostgreSQL
 ```bash
-./deploy/backups/backup --postgres
-./deploy/backups/backup --verify
+cd backend && python -m ruff check apps/backup/          # 0 errors
+docker exec loyallia-api python manage.py makemigrations --check --dry-run   # no drift
 ```
-Expected: `.age` archive under `backups/postgres/`, non-empty, decryptable; `verify.sh` exits 0.
 
-### Phase 2 — Redis
-```bash
-./deploy/backups/backup --redis
-```
-Expected: RDB copied out, `age`-encrypted, plaintext removed.
+**Expected:** all tests pass; ruff clean on `apps/backup/`; no pending
+migrations. Tests never touch production data — they run against the test
+database (`loyallia.settings.test`).
 
-### Phase 3 — MinIO
-```bash
-./deploy/backups/backup --minio
-```
-Expected: `passes` and `assets` buckets mirrored to an encrypted `tar.gz` under `backups/minio/`.
+## 4. End-to-end restore drill (the test that actually matters)
 
-### Phase 4 — Vault
-```bash
-./deploy/backups/backup --vault
-```
-Expected: encrypted archive under `backups/vault/` containing the recursive KV export and `init.json`.
+A backup that has never been restored is not proven. On a **disposable**
+environment:
 
-### Phase 5 — Full snapshot + restore (destructive — disposable stack only)
-```bash
-./deploy/backups/backup --snapshot
-./deploy/backups/development/restore-snapshot.sh    # interactive confirmation
-# Component restores:
-./deploy/backups/development/restore-postgres.sh    # or --force for non-interactive
-```
-Expected: restore completes; `docker compose ps` healthy; spot-check a known record after restore.
+1. **Trigger** a backup:
+   `POST /api/v1/admin/backups/trigger/` (or `run_full_backup`).
+2. **Confirm** the job reaches `verified` (§ runbook 2.3) and `s3_key` is set.
+3. **Download** the object at `s3_key` from MinIO bucket `loyallia-backups`.
+4. **Extract** the `tar.gz` and confirm the four members are present and
+   non-empty: `loyallia_pg_*.sql.gz`, `loyallia_redis_*.rdb`,
+   `loyallia_vault_*.json`, `loyallia_media_*.tar.gz`.
+5. **Restore** the `.sql.gz` into a scratch database (`createdb` +
+   `pg_restore`/`psql`).
+6. **Compare** row counts to the known baseline
+   (`LOYALLIA-DOC-E2E_TESTING_RUNBOOK.md` §5).
+7. **Drop** the scratch database.
 
-### Phase 6 — Verification behaviour
-```bash
-./deploy/backups/development/verify.sh
-```
-Expected: exit 0 with recent backups present. Negative check: move one component's `.age` files away and re-run — expect exit 1.
+## 5. Retention drill
 
-### Phase 7 — Offsite sync (optional; requires offsite credentials in Vault)
-```bash
-./deploy/backups/backup --full --offsite
-# or connectivity only:
-./deploy/backups/development/offsite-sync.sh
-```
-Expected: connectivity check passes, every upload HEAD-verified.
+1. Set `backup_retention_days` low via `PUT /api/v1/admin/backups/settings/`.
+2. Run `POST /api/v1/admin/backups/cleanup/`.
+3. **Confirm** expired `BackupJob` rows are gone **and** their MinIO objects are
+   deleted (list the bucket). Neither should be left behind.
 
-### Phase 8 — Disaster recovery
-```bash
-./deploy/disaster_recovery/development/create_rescue.sh
-./deploy/disaster_recovery/development/verify_rescue.sh
-# Full recovery — disposable environments only:
-./deploy/disaster_recovery/development/recover.sh
-```
-Expected: encrypted rescue package created (Vault `init.json` + secrets export + Raft snapshot + PostgreSQL dump); `verify_rescue.sh` exits 0; `recover.sh` aborts on any failed step and cleans up temp files.
+## 6. Acceptance Criteria
 
-### Phase 9 — Production safety
-```bash
-# Production scripts must refuse to run against the development environment.
-bash deploy/backups/development/test_backups.sh   # includes the rejection check
-```
-Expected: production scripts reject non-production invocations; `production/env.sh` paths never touch development compose files.
-
----
-
-## 5. Acceptance Criteria
-
-- [ ] All pre-flight checks green (including the API health poll returning `200 OK`).
-- [ ] `test_backups.sh` exits 0.
-- [ ] `test.sh` exits 0.
-- [ ] Every component produces a recent, non-empty, decryptable `.age` archive.
-- [ ] `verify.sh` passes on good backups and fails (exit 1) when an archive is missing.
-- [ ] Restore round-trip succeeds on the disposable stack.
-- [ ] `verify_rescue.sh` exits 0 on a fresh rescue package.
-- [ ] Production scripts reject development-environment invocations.
-- [ ] No plaintext secret material left on disk after any phase.
+- [ ] `test_backup_verification.py` passes (good archives verify; corrupt/missing components are caught).
+- [ ] `test_backup_cleanup.py` passes (expired jobs + MinIO objects both deleted).
+- [ ] Full backend suite passes; ruff clean on `apps/backup/`; no migration drift.
+- [ ] A triggered backup reaches `verified` with `s3_key` persisted.
+- [ ] Restore drill (§4) round-trips the archive and matches the baseline.
+- [ ] Retention drill (§5) deletes both the job row and the S3 object.
+- [ ] No secret material is written to a file or log during any phase.
 
 ---
 

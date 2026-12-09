@@ -1,9 +1,9 @@
 ---
 title: "Cryptography and Key Management Policy"
 document_id: "LOYALLIA-DOC-10-CRYPTOGRAPHY-KEY-MANAGEMENT.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "compliance"
 owner: "compliance"
 approver: "Product Owner"
@@ -14,7 +14,7 @@ standard: "ISO/IEC 27001:2022, ISO 9001:2015, ISO/IEC 42010:2011"
 parent_document: "N/A"
 ---
 
-Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: internal
+Owner: compliance · Version: 1.1 · Review: 2026-12-09 · Classification: internal
 
 ## DOCUMENT CONTROL
 
@@ -22,8 +22,8 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-10-CRYPTOGRAPHY-KEY-MANAGEMENT.MD |
 | **Title** | Cryptography and Key Management Policy |
-| **Version** | 1.0 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-09 |
 | **Author** | compliance |
 | **Approver** | Product Owner |
 | **Owner** | compliance |
@@ -43,6 +43,7 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-12-08 | compliance | Initial release. Documents cryptographic use (A.8.24) and key/secret management via HashiCorp Vault. References Vault key names only — no secret material, key contents, or certificates are recorded in this document. |
+| 1.1 | 2026-12-09 | compliance | Aligned backup/DR statements with the single-method reality; recorded on-server-only backup as a documented risk. |
 
 ### Distribution List
 
@@ -62,7 +63,7 @@ Owner: compliance · Version: 1.0 · Review: 2026-12-08 · Classification: inter
 | LOYALLIA-DOC-03-STATEMENT-OF-APPLICABILITY | Statement of Applicability | Control A.8.24 selected here |
 | LOYALLIA-DOC-07-SUPPLIER-SERVICE-MANAGEMENT | Supplier and Service Management Policy | Supplier credential handling |
 | LOYALLIA-DOC-08-SECURE-DEVELOPMENT-POLICY | Secure Development Policy | No secrets in code; crypto in development |
-| LOYALLIA-DOC-06-BCP-DR-POLICY | Business Continuity and Disaster Recovery Policy | Encrypted backups and rescue packages |
+| LOYALLIA-DOC-06-BCP-DR-POLICY | Business Continuity and Disaster Recovery Policy | Backup/restore continuity and Vault rescue material handling |
 
 ### Change Control Process
 
@@ -131,8 +132,8 @@ This policy covers all cryptography used by the Loyallia platform, including:
 | Apple Wallet pass signing | PKCS#7 signature over the pass | Pass authenticity for Apple Wallet | Vault: `apple_cert_pem`, `apple_cert_key_pem`, `apple_wwdr_cert_pem` |
 | Google Wallet passes | Service-account-signed JWT | Pass authenticity for Google Wallet | Vault: `google_service_account_json`, `google_wallet_issuer_id` |
 | Pass QR token signing | HMAC-SHA256 (truncated to 16 hex chars) | QR token integrity/authenticity | Vault: `pass_hmac_secret` |
-| Backup encryption (host shell pipeline) | `age` | Encrypt per-component backups (`.age`) | `deploy/backups/lib/encrypt.sh`; rescue packages (0600) |
-| Backup encryption (in-app pipeline) | GPG | Encrypt backup archives before upload | PlatformSetting `backup_gpg_key_id` |
+| Vault rescue material encryption | `age` | Encrypt Vault unseal/rescue material captured at provisioning | `.agents/` (`vault_init_rescue.json`, `vault_secrets_rescue.json`, `.age`) |
+| Backup archive encryption (in-app pipeline) | GPG (optional) | Encrypt the backup archive before upload to MinIO when a key is configured | PlatformSetting `backup_gpg_key_id` |
 | Refresh token storage | SHA-256 hash | Store revocable refresh tokens | N/A (hash only; raw token not stored) |
 
 ---
@@ -160,7 +161,7 @@ Vault writes (`put_secret`) are:
 - **Allowlisted and validated** (only known integration keys may be written — `backend/apps/tenants/super_admin_api/integration_config.py`);
 - **Audited** (recorded in the audit log).
 
-Root tokens are revoked after initial setup; break-glass/recovery material is handled offline.
+Root tokens are revoked after initial setup. Vault's unseal keys / root token (`init.json`) are **not** stored in backup archives: they are captured once at provisioning as age-encrypted rescue files under `.agents/` (`vault_init_rescue.json`, `vault_secrets_rescue.json`) and must be kept available off-box so Vault can be unsealed after a rebuild (`LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §5). Treat `.agents/` as the most sensitive recovery material in the estate.
 
 ---
 
@@ -199,7 +200,7 @@ Root tokens are revoked after initial setup; break-glass/recovery material is ha
 |-------|---------|
 | **In transit** | HTTPS only via nginx (TLS 1.2/1.3, modern cipher suites, OCSP stapling, HSTS); passwords/tokens never sent over plaintext |
 | **At rest — application data** | PostgreSQL on the production host; MinIO for objects; secrets in Vault |
-| **At rest — backups** | Encrypted before storage: `age` (host shell pipeline, `.age`, file mode 0600) and GPG (in-app pipeline); offsite copies remain encrypted (client-side) |
+| **At rest — backups** | Backup archives in the local MinIO bucket `loyallia-backups` (optional GPG archive encryption via PlatformSetting `backup_gpg_key_id`); Vault unseal/rescue material under `.agents/` is age-encrypted. **No off-site copy exists** — archives are stored on the same server (documented, accepted risk, `LOYALLIA-DOC-02-RISK-ASSESSMENT.md` R-07) |
 
 ---
 
@@ -248,7 +249,8 @@ Root tokens are revoked after initial setup; break-glass/recovery material is ha
 | JWT token handling | `backend/apps/authentication/tokens.py` |
 | Apple pass signing | `backend/apps/customers/pass_engine/apple_pass.py` |
 | Pass QR HMAC | `backend/apps/customers/pass_engine/qr_generator.py` |
-| Backup encryption | `deploy/backups/lib/encrypt.sh`, `backend/apps/backup/` |
+| Backup archive encryption | `backend/apps/backup/` |
+| Vault rescue material (age) | `.agents/` (provisioning rescue-export; see `docs/04-runbooks/LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md` §5) |
 | TLS / security headers | `deploy/rewards.loyallia.com.conf` |
 | Vault runbook | `docs/04-runbooks/LOYALLIA-DOC-VAULT.md` |
 

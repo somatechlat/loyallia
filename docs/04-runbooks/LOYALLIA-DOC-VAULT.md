@@ -1,9 +1,9 @@
 ---
 title: "Loyallia Vault & Secrets Runbook"
 document_id: "LOYALLIA-DOC-VAULT.MD"
-version: "1.0"
+version: "1.1"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "ops"
 owner: "ops"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-VAULT.MD |
 | **Title** | Loyallia Vault & Secrets Runbook |
-| **Version** | 1.0 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-09 |
 | **Author** | ops |
 | **Approver** | Product Owner |
 | **Owner** | ops |
@@ -34,6 +34,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-12-08 | ops | Rewritten by documentation audit. Adds the full secret rotation procedure (script + manual composite-key steps, no secret values), runtime file injection model, live KV path (`secret/data/loyallia/development`, 52 keys), and the `certs/` seeding rule. Supersedes prior 1.x content. |
+| 1.1 | 2026-12-09 | ops | Reconciled to single backup method; removed offsite/shell-toolkit references. |
 
 ### Distribution List
 
@@ -243,10 +244,14 @@ Then run one real user flow (login + one wallet operation). Log the rotation
   never paste them into chat, tickets or docs.
 - After bootstrap, revoke the root token and use the app token
   (`vault token revoke <root-token>`).
-- Full Vault restore (init.json + Raft snapshot + KV re-import) is part of the
-  rescue recovery: `LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`. DR injection
+- Vault KV secrets restore is part of the single backup restore path
+  (SUPER_ADMIN API `POST /api/v1/admin/backups/{backup_id}/restore/`, verified
+  jobs only — see `LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md`). Unseal/root
+  material (`init.json`) is NOT in the backup archive: after a host rebuild,
+  unseal/re-key Vault from the bootstrap rescue-export
+  (`.agents/vault_init_rescue.json.age`) before KV data can be read. Injection
   hook in `init.sh`: set `VAULT_RESCUE_INIT_JSON` to a previously saved
-  `init.json`.
+  `init.json`. Host-rebuild sequence: `LOYALLIA-DOC-DISASTER_RECOVERY_PLAYBOOK.md`.
 - Seal status after restarts: if sealed, dependent services fail auth (login
   503) — unseal, then `docker compose restart api celery-default celery-push
   celery-pass celery-beat`.

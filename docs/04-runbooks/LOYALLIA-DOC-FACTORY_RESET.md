@@ -1,9 +1,9 @@
 ---
 title: "Factory Reset"
 document_id: "LOYALLIA-DOC-FACTORY_RESET.MD"
-version: "1.1"
+version: "1.2"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-FACTORY_RESET.MD |
 | **Title** | Factory Reset |
-| **Version** | 1.0 |
-| **Date** | 2026-09-16 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -43,6 +43,7 @@ parent_document: "N/A"
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-12-08 | ops | Documentation audit fixes: correct API routes (`/api/v1/admin/reset/platform/...`), real volume names (`loyallia_*`), compose flags of the production script, explicit never-on-production safety rule. |
 | 1.1 | 2026-10-08 | Engineering Lead | Canonical factory-reset runbook. Duplicate procedure archived. |
+| 1.2 | 2026-12-09 | ops | Reconciled to single backup method; removed offsite/shell-toolkit references. |
 
 ### Distribution List
 
@@ -226,6 +227,6 @@ Authorization: Bearer <SUPER_ADMIN_JWT>
 ## Related Docs
 
 - `deploy/bootstrap/` — Re-bootstrap after reset
-- `deploy/disaster_recovery/` — Recover from encrypted rescue files
-- `deploy/backups/` — Backup before reset
-- `docs/02-architecture/BACKUP_ARCHITECTURE.md` — Backup policies
+- `.agents/vault_init_rescue.json.age` — Age-encrypted Vault unseal material (bootstrap rescue-export), required to unseal Vault after a rebuild
+- `backend/apps/backup/` — The single backup system: take and verify a backup via `POST /api/v1/admin/backups/trigger/` before reset
+- `docs/02-architecture/LOYALLIA-DOC-BACKUP_ARCHITECTURE.md` — Backup policies

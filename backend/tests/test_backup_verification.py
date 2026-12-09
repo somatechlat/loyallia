@@ -5,10 +5,10 @@ proven to contain the data. These tests drive the real integrity checkers over
 real PostgreSQL dumps, Redis RDB snapshots, Vault exports and media bundles,
 and assert that `verify_backup` records the outcome on the BackupJob.
 
-Why this exists: verification used to shell out to `deploy/backups/backup`,
-which needs host tooling the worker container does not have, so every healthy
-backup was marked `corrupted`. The S3 transport is the only thing replaced
-here, using the same minimal-fake pattern as `test_vault_put_secret.py`.
+Why this exists: verification used to shell out to a host backup CLI that needs
+host tooling the worker container does not have, so every healthy backup was
+marked `corrupted`. The S3 transport is the only thing replaced here, using the
+same minimal-fake pattern as `test_vault_put_secret.py`.
 """
 
 from __future__ import annotations

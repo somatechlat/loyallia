@@ -1,9 +1,9 @@
 ---
 title: "LOYALLIA — SYSTEM ARCHITECTURE"
 document_id: "LOYALLIA-DOC-ARCHITECTURE"
-version: "2.0"
+version: "2.1"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-ARCHITECTURE |
 | **Title** | LOYALLIA — System Architecture |
-| **Version** | 2.0 |
-| **Date** | 2026-12-08 |
+| **Version** | 2.1 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -42,6 +42,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 2.0 | 2026-12-08 | Engineering Lead | Full rewrite against code truth: real stack (Django 5 + Django Ninja on Gunicorn, Next.js 14 standalone, PostgreSQL 17 + PgBouncer, Redis, Celery queues, Vault, MinIO, monitoring, host nginx TLS), accurate container/service map from docker-compose, request-flow diagrams, corrected domains and endpoints. Removed stale ERD (superseded by LOYALLIA-DOC-DATA-MODEL) and the dated change-log appendix (facts folded into body). |
+| 2.1 | 2026-12-09 | Engineering Lead | Reconciled to single backup method; removed offsite/shell-toolkit references. |
 
 ### Distribution List
 
@@ -308,7 +309,7 @@ pipeline then refreshes the wallet pass (≤ 30 s target).
 | `pass_generation` | `celery-pass` | QR generation, `.pkpass`/Google object rebuilds, wallet class/object sync, Apple/Google pass pushes, analytics rollups (`apps/customers/tasks.py`) |
 | `push_delivery` | `celery-push` | Campaign wallet pushes (APNs/FCM) |
 | `default`, `email`, `billing`, `whatsapp_delivery`, `sms_delivery` | `celery-default` | Email (Mailjet/SMTP), billing jobs, WhatsApp/SMS campaigns, automations |
-| (scheduling) | `celery-beat` | Periodic automations, expiries, win-back, backup jobs (`apps/backup/tasks.py` runs the `deploy/backups/backup` CLI) |
+| (scheduling) | `celery-beat` | Periodic automations, expiries, win-back, backup jobs (`apps/backup/tasks.py` — `run_full_backup` daily 03:00 writes the PostgreSQL/Redis/Vault/media `tar.gz` archive to MinIO) |
 
 All workers read secrets from Vault at runtime (including Apple/Google wallet
 certificates for pass generation and push auth). `celery-beat` persists its
