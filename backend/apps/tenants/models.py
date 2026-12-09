@@ -14,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
+from apps.authentication.models import UserRole
 from common.models import TimestampedModel
 
 from .enums import EcuadorProvince, EntityType, IndustryType, Plan
@@ -542,3 +543,34 @@ class PlatformSetting(models.Model):
     def get_bool(cls, key: str, default: bool = False) -> bool:
         val = cls.get(key, str(default)).lower().strip()
         return val in ("true", "1", "yes", "on")
+
+
+class RoleAISetting(TimestampedModel):
+    """Per-tenant AI mode for a role. Missing row == AI disabled (default off).
+
+    The granted mode is additionally capped by the plan's ``ai_level`` ceiling
+    and, for STAFF, at ``restricted`` — resolution in ``common/ai_access.py``.
+    """
+
+    class AIMode(models.TextChoices):
+        OFF = "off", "Sin IA"
+        RESTRICTED = "restricted", "IA restringida"
+        FULL = "full", "IA completa"
+
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        related_name="role_ai_settings",
+    )
+    role = models.CharField(max_length=20, choices=UserRole.choices)
+    ai_mode = models.CharField(max_length=16, choices=AIMode.choices, default=AIMode.OFF)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "role"], name="uniq_role_ai_setting_per_tenant"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"RoleAISetting({self.tenant_id} {self.role}={self.ai_mode})"
