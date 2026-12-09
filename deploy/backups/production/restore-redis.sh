@@ -18,7 +18,7 @@ if [ "${1:-}" = "--force" ]; then
 fi
 
 BACKUP_DIR_REDIS="$BACKUP_DIR/redis"
-LATEST_AGE=$(find_latest_backup "$BACKUP_DIR_REDIS" "*.age")
+LATEST_AGE=$(select_backup "$BACKUP_DIR_REDIS" "*.age")
 
 if [ -z "$LATEST_AGE" ]; then
     die "No encrypted Redis backup found in $BACKUP_DIR_REDIS"

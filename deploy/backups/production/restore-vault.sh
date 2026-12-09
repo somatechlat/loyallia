@@ -18,7 +18,7 @@ if [ "${1:-}" = "--force" ]; then
 fi
 
 BACKUP_DIR_VAULT="$BACKUP_DIR/vault"
-LATEST_AGE=$(find_latest_backup "$BACKUP_DIR_VAULT" "*.tar.age")
+LATEST_AGE=$(select_backup "$BACKUP_DIR_VAULT" "*.tar.age")
 
 if [ -z "$LATEST_AGE" ]; then
     die "No encrypted Vault backup found in $BACKUP_DIR_VAULT"

@@ -16,7 +16,7 @@ source "$SCRIPT_DIR/../lib/encrypt.sh"
 step "MinIO Restore"
 
 # --- Find latest encrypted backup -------------------------------------------
-LATEST=$(find_latest_backup "$BACKUP_DIR/minio" "*.age")
+LATEST=$(select_backup "$BACKUP_DIR/minio" "*.age")
 
 if [ -z "$LATEST" ]; then
     die "No encrypted MinIO backup found in $BACKUP_DIR/minio/"

@@ -16,7 +16,7 @@ source "$SCRIPT_DIR/../lib/encrypt.sh"
 step "Redis Restore"
 
 # --- Find latest encrypted backup -------------------------------------------
-LATEST=$(find_latest_backup "$BACKUP_DIR/redis" "*.age")
+LATEST=$(select_backup "$BACKUP_DIR/redis" "*.age")
 
 if [ -z "$LATEST" ]; then
     die "No encrypted Redis backup found in $BACKUP_DIR/redis/"

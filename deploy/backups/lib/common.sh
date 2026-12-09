@@ -112,6 +112,45 @@ find_latest_backup() {
     echo "$latest"
 }
 
+# --- Select the backup a restore should use ----------------------------------
+# Honours RESTORE_DATE=YYYY-MM-DD when set: picks the newest artefact whose name
+# embeds that date (artefacts are stamped loyallia_<component>_YYYYMMDD_HHMMSS).
+# With no date requested, falls back to the newest artefact.
+#
+# A date that matches nothing is a hard failure: silently restoring a different
+# point in time than the one asked for is worse than refusing to restore.
+select_backup() {
+    local dir="$1"
+    local pattern="${2:-*.age}"
+    local want="${RESTORE_DATE:-}"
+
+    if [ -z "$want" ]; then
+        find_latest_backup "$dir" "$pattern"
+        return
+    fi
+
+    local stamp
+    stamp=$(printf '%s' "$want" | tr -d '-')
+
+    local match=""
+    for f in "$dir"/$pattern; do
+        [ -e "$f" ] || continue
+        case "$(basename "$f")" in
+            *"$stamp"*)
+                if [ -z "$match" ] || [ "$f" -nt "$match" ]; then
+                    match="$f"
+                fi
+                ;;
+        esac
+    done
+
+    if [ -z "$match" ]; then
+        err "No backup matching date $want in $dir"
+        return 1
+    fi
+    echo "$match"
+}
+
 # --- Interactive restore confirmation ----------------------------------------
 confirm_restore() {
     local warning_message="$1"

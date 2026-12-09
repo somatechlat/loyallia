@@ -18,7 +18,7 @@ if [ "${1:-}" = "--force" ]; then
 fi
 
 BACKUP_DIR_POSTGRES="$BACKUP_DIR/postgres"
-LATEST_AGE=$(find_latest_backup "$BACKUP_DIR_POSTGRES" "*.age")
+LATEST_AGE=$(select_backup "$BACKUP_DIR_POSTGRES" "*.age")
 
 if [ -z "$LATEST_AGE" ]; then
     die "No encrypted PostgreSQL backup found in $BACKUP_DIR_POSTGRES"

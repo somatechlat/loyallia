@@ -16,7 +16,7 @@ source "$SCRIPT_DIR/../lib/encrypt.sh"
 step "Vault Restore"
 
 # --- Find latest encrypted backup -------------------------------------------
-LATEST=$(find_latest_backup "$BACKUP_DIR/vault" "*.age")
+LATEST=$(select_backup "$BACKUP_DIR/vault" "*.age")
 
 if [ -z "$LATEST" ]; then
     die "No encrypted Vault backup found in $BACKUP_DIR/vault/"

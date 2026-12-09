@@ -17,7 +17,7 @@ if [ "${1:-}" = "--force" ]; then
 fi
 
 BACKUP_DIR_MINIO="$BACKUP_DIR/minio"
-LATEST_AGE=$(find_latest_backup "$BACKUP_DIR_MINIO" "*.tar.age")
+LATEST_AGE=$(select_backup "$BACKUP_DIR_MINIO" "*.tar.age")
 
 if [ -z "$LATEST_AGE" ]; then
     die "No encrypted MinIO backup found in $BACKUP_DIR_MINIO"

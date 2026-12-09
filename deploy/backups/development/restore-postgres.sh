@@ -25,7 +25,7 @@ done
 step "PostgreSQL Restore"
 
 # --- Find latest encrypted backup -------------------------------------------
-LATEST=$(find_latest_backup "$BACKUP_DIR/postgres" "*.age")
+LATEST=$(select_backup "$BACKUP_DIR/postgres" "*.age")
 
 if [ -z "$LATEST" ]; then
     die "No encrypted PostgreSQL backup found in $BACKUP_DIR/postgres/"
