@@ -592,7 +592,7 @@ step_05_start_infrastructure() {
     timeout=60
     elapsed=0
     while [ "$elapsed" -lt "$timeout" ]; do
-        if docker compose exec -T postgres pg_isready -U loyallia -d loyallia &>/dev/null; then
+        if docker compose exec -T postgres pg_isready -U loyallia -d loyallia_dev &>/dev/null; then
             log "  PostgreSQL is ready ✓"
             break
         fi

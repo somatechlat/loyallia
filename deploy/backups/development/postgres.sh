@@ -23,7 +23,7 @@ step "PostgreSQL Backup"
 log "Running pg_dump → $OUTFILE ..."
 
 $COMPOSE_CMD exec -T postgres pg_dump \
-    -U loyallia -d loyallia --no-owner --no-privileges \
+    -U loyallia -d "$DB_NAME" --no-owner --no-privileges \
     > "$OUTFILE"
 
 if [ ! -s "$OUTFILE" ]; then

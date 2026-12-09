@@ -192,7 +192,7 @@ $COMPOSE_CMD up -d postgres || die "Failed to start PostgreSQL"
 MAX_WAIT=60
 WAITED=0
 while [ "$WAITED" -lt "$MAX_WAIT" ]; do
-    if $COMPOSE_CMD exec -T postgres pg_isready -U loyallia -d loyallia >/dev/null 2>&1; then
+    if $COMPOSE_CMD exec -T postgres pg_isready -U loyallia -d "$DB_NAME" >/dev/null 2>&1; then
         break
     fi
     sleep 1
@@ -203,11 +203,11 @@ if [ "$WAITED" -ge "$MAX_WAIT" ]; then
 fi
 
 log "Dropping and recreating database ..."
-$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "DROP DATABASE IF EXISTS loyallia;" >/dev/null
-$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "CREATE DATABASE loyallia;" >/dev/null
+$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "DROP DATABASE IF EXISTS $DB_NAME;" >/dev/null
+$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "CREATE DATABASE $DB_NAME;" >/dev/null
 
 log "Restoring from dump ..."
-$COMPOSE_CMD exec -T postgres pg_restore -U loyallia -d loyallia --clean --if-exists < "$PG_DUMP" || {
+$COMPOSE_CMD exec -T postgres pg_restore -U loyallia -d "$DB_NAME" --clean --if-exists < "$PG_DUMP" || {
     warn "pg_restore exited with errors (non-fatal for some object conflicts)"
 }
 log "PostgreSQL restored"
@@ -287,7 +287,7 @@ if [ "$WAITED" -ge "$MAX_WAIT" ]; then
 fi
 
 # DB connect
-if $COMPOSE_CMD exec -T postgres pg_isready -U loyallia -d loyallia >/dev/null 2>&1; then
+if $COMPOSE_CMD exec -T postgres pg_isready -U loyallia -d "$DB_NAME" >/dev/null 2>&1; then
     log "DB connect: OK"
 else
     die "DB connect failed"

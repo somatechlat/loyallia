@@ -30,7 +30,7 @@ export PGPASSWORD
 step "POSTGRESQL BACKUP"
 log "Dumping database to $OUTFILE ..."
 
-pg_dump -h 127.0.0.1 -p 33900 -U loyallia -d loyallia \
+pg_dump -h 127.0.0.1 -p 33900 -U loyallia -d "$DB_NAME" \
     --format=custom --compress=9 \
     --file="$OUTFILE" || die "pg_dump failed"
 

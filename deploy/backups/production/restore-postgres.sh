@@ -53,7 +53,7 @@ PGPASSWORD=$(cat /run/loyallia-vault/postgres_password)
 export PGPASSWORD
 
 log "Restoring database with pg_restore ..."
-pg_restore -h 127.0.0.1 -p 33900 -U loyallia -d loyallia --clean --if-exists --no-owner --no-privileges "$TMPFILE" || {
+pg_restore -h 127.0.0.1 -p 33900 -U loyallia -d "$DB_NAME" --clean --if-exists --no-owner --no-privileges "$TMPFILE" || {
     warn "pg_restore completed with warnings (common for privilege differences)"
 }
 

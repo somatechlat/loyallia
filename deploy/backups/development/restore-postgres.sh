@@ -46,11 +46,11 @@ decrypt_file "$LATEST" "$TMPFILE"
 
 # --- Drop and recreate database ---------------------------------------------
 log "Dropping and recreating database ..."
-$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "DROP DATABASE IF EXISTS loyallia;" >/dev/null
-$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "CREATE DATABASE loyallia;" >/dev/null
+$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "DROP DATABASE IF EXISTS $DB_NAME;" >/dev/null
+$COMPOSE_CMD exec -T postgres psql -U loyallia -d postgres -c "CREATE DATABASE $DB_NAME;" >/dev/null
 
 # --- Restore ----------------------------------------------------------------
 log "Restoring database ..."
-$COMPOSE_CMD exec -T postgres psql -U loyallia -d loyallia < "$TMPFILE"
+$COMPOSE_CMD exec -T postgres psql -U loyallia -d "$DB_NAME" < "$TMPFILE"
 
 log "PostgreSQL restore complete."

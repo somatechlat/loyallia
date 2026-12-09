@@ -101,7 +101,7 @@ fi
 PGPASSWORD=$(cat /run/loyallia-vault/postgres_password)
 export PGPASSWORD
 
-pg_dump -h 127.0.0.1 -p 33900 -U loyallia -d loyallia \
+pg_dump -h 127.0.0.1 -p 33900 -U loyallia -d "$DB_NAME" \
     --format=custom --compress=9 \
     --file="$TMPDIR/postgres_rescue_${TS}.dump" || die "pg_dump failed"
 

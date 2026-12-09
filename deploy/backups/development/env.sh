@@ -22,6 +22,11 @@ TEMP_DIR="$BACKUP_DIR/.tmp"
 # --- Offsite prefix ----------------------------------------------------------
 OFFSITE_PREFIX="loyallia/development"
 
+# --- Database ----------------------------------------------------------------
+# The application database is loyallia_dev (docker-compose.yml DATABASE_URL).
+# The "loyallia" name is only the POSTGRES_DB bootstrap default, not app data.
+DB_NAME="loyallia_dev"
+
 # --- Vault path --------------------------------------------------------------
 VAULT_SECRET_PATH="secret/data/loyallia/development"
 

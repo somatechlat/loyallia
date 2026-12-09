@@ -102,7 +102,7 @@ $COMPOSE_CMD exec -T vault rm -f /tmp/vault_raft_snapshot.snap
 
 # d. postgres_rescue_$(timestamp).dump
 log "Dumping PostgreSQL ..."
-$COMPOSE_CMD exec -T postgres pg_dump -U loyallia -d loyallia \
+$COMPOSE_CMD exec -T postgres pg_dump -U loyallia -d "$DB_NAME" \
     --format=custom --compress=9 > "$TMPDIR/postgres_rescue_${TS}.dump"
 [ -s "$TMPDIR/postgres_rescue_${TS}.dump" ] || die "PostgreSQL dump is empty"
 
