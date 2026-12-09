@@ -1,12 +1,12 @@
 # Loyallia — API Reference
 
-Owner: backend · Version: 1.1 · Review: 2026-12-09 · Classification: internal
+Owner: backend · Version: 1.2 · Review: 2026-12-09 · Classification: internal
 
 Generated from the live OpenAPI schema (`/api/v1/openapi.json`) — every
 endpoint below is registered in code. Base URL: `/api/v1` unless the path
 shown starts with `/wallet/` (Apple Wallet Web Service).
 
-Totals: **224 operations** across **189 paths**, **153 schemas**.
+Totals: **226 operations** across **190 paths**, **157 schemas**.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Totals: **224 operations** across **189 paths**, **153 schemas**.
 - [Super Admin](#super-admin) (34)
 - [System](#system) (3)
 - [Tenant Privacy](#tenant-privacy) (3)
-- [Tenants](#tenants) (16)
+- [Tenants](#tenants) (18)
 - [Transactions](#transactions) (3)
 - [Uploads](#uploads) (2)
 - [Wallet](#wallet) (7)
@@ -2790,6 +2790,29 @@ Sesión de chat de IA activa
 |---|---|---|
 | 200 | OK | `AIChatSessionOut` |
 | 204 | No Content | — |
+
+### `GET /api/v1/tenants/me/ai-settings/`
+
+Configuración de IA por rol
+
+- **Auth**: JWTAuth
+- **Operation ID**: `apps_tenants_api_get_ai_settings`
+
+| Status | Description | Schema |
+|---|---|---|
+| 200 | OK | `RoleAISettingsOut` |
+
+### `PUT /api/v1/tenants/me/ai-settings/`
+
+Configurar el modo de IA por rol
+
+- **Auth**: JWTAuth
+- **Operation ID**: `apps_tenants_api_update_ai_settings`
+- **Body** (`application/json`): `RoleAISettingsUpdateIn`
+
+| Status | Description | Schema |
+|---|---|---|
+| 200 | OK | `RoleAISettingsOut` |
 
 ### `GET /api/v1/tenants/me/plan-features/`
 
