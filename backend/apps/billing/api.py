@@ -58,6 +58,7 @@ from apps.billing.services import (
     reactivate_subscription as reactivate_subscription_service,
 )
 from apps.tenants.models import PlatformSetting
+from common.ai_access import effective_ai_mode, plan_ai_level
 from common.messages import get_message, get_message_for_request
 from common.permissions import jwt_auth, require_role
 from common.plan_enforcement import get_current_usage, resolve_limit, usage_pct
@@ -185,6 +186,9 @@ def get_subscription(request: HttpRequest):
         ),
         "cancel_at_period_end": subscription.cancel_at_period_end,
         "features": plan.features if plan else [],
+        # AI gating state: plan ceiling + the requesting user's effective mode.
+        "ai_level": plan_ai_level(tenant),
+        "ai_mode": effective_ai_mode(tenant, request.user),
         "payment_method": (
             {
                 "id": str(default_pm.id),

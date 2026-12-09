@@ -7,6 +7,14 @@ export interface UsePlanReturn {
   features: string[];
   limits: Record<string, number>;
   usage: Record<string, number>;
+  /** Plan AI ceiling: 'off' | 'restricted' | 'full'. */
+  aiLevel: string;
+  /** Effective AI mode for the current user: 'off' | 'restricted' | 'full'. */
+  aiMode: string;
+  /** Chat assistant is available (aiMode is 'restricted' or 'full'). */
+  canUseAIChat: boolean;
+  /** AI generation tools are available (aiMode is 'full'). */
+  canUseAIGeneration: boolean;
   hasFeature: (feature: string) => boolean;
   getLimit: (resource: string) => number;
   getUsage: (resource: string) => number;
@@ -36,6 +44,10 @@ export function usePlan(): UsePlanReturn {
     features: ctx.features,
     limits: ctx.limits,
     usage: ctx.usage,
+    aiLevel: ctx.aiLevel,
+    aiMode: ctx.aiMode,
+    canUseAIChat: ctx.aiMode !== 'off',
+    canUseAIGeneration: ctx.aiMode === 'full',
     hasFeature,
     getLimit,
     getUsage,

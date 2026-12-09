@@ -44,7 +44,7 @@ from apps.tenants.services.ai_proxy import (
 )
 from apps.tenants.services.email import send_team_member_welcome_email
 from common.messages import get_message  # noqa: E402
-from common.ai_access import LEVELS, resolve_ai_access
+from common.ai_access import LEVELS, effective_ai_mode, plan_ai_level, resolve_ai_access
 from common.permissions import is_manager_or_owner, is_owner, jwt_auth  # noqa: E402
 from common.request import require_tenant
 from common.plan_enforcement import (  # noqa: E402
@@ -120,6 +120,10 @@ def get_plan_features(request):
         "features": features,
         "limits": limits,
         "usage": usage,
+        # AI gating state for the frontend: plan ceiling + the requesting
+        # user's effective mode (default off).
+        "ai_level": plan_ai_level(tenant),
+        "ai_mode": effective_ai_mode(tenant, request.user),
     }
 
 

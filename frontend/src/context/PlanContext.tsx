@@ -7,6 +7,10 @@ export interface PlanData {
   features: string[];
   limits: Record<string, number>;
   usage: Record<string, number>;
+  /** Plan AI ceiling: 'off' | 'restricted' | 'full'. */
+  aiLevel: string;
+  /** Requesting user's effective AI mode: 'off' | 'restricted' | 'full'. */
+  aiMode: string;
 }
 
 export interface PlanContextValue extends PlanData {
@@ -22,6 +26,8 @@ const EMPTY_PLAN: PlanData = {
   features: [],
   limits: {},
   usage: {},
+  aiLevel: 'off',
+  aiMode: 'off',
 };
 
 /** Props for the {@link PlanProvider} component. */
@@ -45,6 +51,8 @@ export function PlanProvider({ children }: PlanProviderProps) {
         features: Array.isArray(res.features) ? res.features : [],
         limits: typeof res.limits === 'object' && res.limits !== null ? res.limits : {},
         usage: typeof res.usage === 'object' && res.usage !== null ? res.usage : {},
+        aiLevel: res.ai_level ?? 'off',
+        aiMode: res.ai_mode ?? 'off',
       });
     } catch (err) {
       setError(err instanceof Error ? err : new Error('Error loading plan'));

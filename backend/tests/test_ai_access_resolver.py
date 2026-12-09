@@ -136,3 +136,33 @@ class ResolveAIAccessTest(TestCase):
         self.assertEqual(effective_ai_mode(self.tenant, self.owner), "off")
         self.grant("OWNER", "full")
         self.assertEqual(effective_ai_mode(self.tenant, self.owner), "full")
+
+    # legacy trial rows (FK NULL, plan="trial") --------------------------------
+
+    def test_legacy_trial_row_resolves_ceiling_from_catalog(self):
+        # Subscription.has_feature grants every feature on an active trial;
+        # the AI ceiling must follow the trial catalog row, not read "off"
+        # from the NULL FK.
+        from django.utils import timezone
+
+        from apps.billing.models import Subscription, SubscriptionPlan
+
+        SubscriptionPlan.objects.create(
+            name="Trial",
+            slug="trial",
+            features=["ai_assistant"],
+            max_ai_queries_month=200,
+            ai_level="full",
+        )
+        tenant = make_tenant()
+        Subscription.objects.create(
+            tenant=tenant,
+            plan="trial",
+            subscription_plan=None,
+            status="trialing",
+            trial_start=timezone.now(),
+            trial_end=timezone.now() + timezone.timedelta(days=14),
+        )
+        user = make_user(tenant=tenant, role="OWNER")
+        RoleAISetting.objects.create(tenant=tenant, role="OWNER", ai_mode="full")
+        self.assertEqual(resolve_ai_access(tenant, user), "full")

@@ -36,6 +36,35 @@ def _level(mode: str | None) -> int:
     return LEVELS.get(mode or "off", 0)
 
 
+def _plan_ai_level(subscription) -> int:
+    """Numeric AI ceiling of the subscription's plan.
+
+    Mirrors ``Subscription.has_feature`` for legacy trial rows (FK NULL with
+    the legacy ``plan="trial"`` string): the ceiling comes from the trial
+    catalog row, not from the missing FK.
+    """
+    plan = subscription.subscription_plan
+    if plan is None and subscription.plan:
+        from apps.billing.models import SubscriptionPlan
+
+        plan = SubscriptionPlan.objects.filter(slug=subscription.plan).first()
+    return _level(getattr(plan, "ai_level", "off"))
+
+
+def plan_ai_level(tenant) -> str:
+    """The tenant's plan AI ceiling as a mode string (UI payloads)."""
+    from apps.billing.models import Subscription
+
+    subscription = (
+        Subscription.objects.filter(tenant=tenant)
+        .select_related("subscription_plan")
+        .first()
+    )
+    if subscription is None:
+        return "off"
+    return LEVEL_NAMES[_plan_ai_level(subscription)]
+
+
 def resolve_ai_access(tenant, user) -> str:
     """Return the effective AI mode ("restricted" | "full") or raise HttpError.
 
@@ -63,7 +92,7 @@ def resolve_ai_access(tenant, user) -> str:
     if not subscription.has_feature("ai_assistant"):
         raise HttpError(403, get_message("PLAN_FEATURE_UNAVAILABLE"))
 
-    plan_level = _level(getattr(subscription.subscription_plan, "ai_level", "off"))
+    plan_level = _plan_ai_level(subscription)
 
     if user.role == UserRole.SUPER_ADMIN:
         mode = get_platform_config("ai_superadmin_mode", "off")
