@@ -12,7 +12,7 @@ from django.test import TestCase
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from apps.billing.models import SubscriptionStatus
+from apps.billing.models import SubscriptionPlan, SubscriptionStatus
 from apps.billing.payment_models import Invoice, PaymentMethod, WebhookEvent
 from common.plan_enforcement import check_plan_limit
 from tests.factories import (
@@ -365,3 +365,56 @@ class TrialPeriodTest(TestCase):
         sub.activate_trial()
         self.assertEqual(sub.status, SubscriptionStatus.TRIALING)
         self.assertIsNotNone(sub.trial_end)
+
+
+# Plan AI Level Tests (ai_level ceiling - owner decision 2026-12-08)
+
+
+class PlanAILevelTest(TestCase):
+    """The plan's ai_level is the ceiling for per-role AI modes."""
+
+    def test_ai_level_default_off(self):
+        plan = make_plan(slug="plain-ai")
+        self.assertEqual(plan.ai_level, SubscriptionPlan.AILevel.OFF)
+
+    def test_ai_level_choices(self):
+        self.assertEqual(
+            {c.value for c in SubscriptionPlan.AILevel}, {"off", "restricted", "full"}
+        )
+
+
+class PlanCatalogAILevelTest(TestCase):
+    """Canonical catalog: approved ai_level matrix (2026-12-08)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.core.management import call_command
+
+        call_command("seed_subscription_plans")
+
+    def test_fixture_ai_levels(self):
+        expected = {
+            "trial": "full",
+            "starter": "off",
+            "professional": "restricted",
+            "enterprise": "full",
+        }
+        for slug, level in expected.items():
+            plan = SubscriptionPlan.objects.get(slug=slug)
+            self.assertEqual(plan.ai_level, level, slug)
+
+    def test_fixture_professional_has_ai_assistant(self):
+        plan = SubscriptionPlan.objects.get(slug="professional")
+        self.assertIn("ai_assistant", plan.features or [])
+
+    def test_fixture_trial_ai_quota_capped(self):
+        plan = SubscriptionPlan.objects.get(slug="trial")
+        self.assertEqual(plan.max_ai_queries_month, 200)
+
+    def test_trial_limits_match_catalog(self):
+        # TRIAL_LIMITS is the enforcement source for trialing subscriptions;
+        # it must not drift from the canonical catalog row.
+        from apps.billing.constants import TRIAL_LIMITS
+
+        plan = SubscriptionPlan.objects.get(slug="trial")
+        self.assertEqual(TRIAL_LIMITS["ai_queries_month"], plan.max_ai_queries_month)

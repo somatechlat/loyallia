@@ -19,7 +19,7 @@ TRIAL_LIMITS = {
     "wallet_pushes_month": 200,
     "automations": 10,
     "automation_executions_day": 100,
-    "ai_queries_month": 500,
+    "ai_queries_month": 200,
     "api_calls_day": 1000,
     "exports_month": 10,
     "wallet_templates": 5,

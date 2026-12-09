@@ -161,6 +161,25 @@ class SubscriptionPlan(TimestampedModel):
         help_text="List of PlanFeature flags: geo_fencing, automation, ai_assistant, etc.",
     )
 
+    # AI ceiling (owner decision 2026-12-08): the maximum AI mode any role on
+    # this plan may be granted. Resolution: common/ai_access.py.
+    class AILevel(models.TextChoices):
+        OFF = "off", "Sin IA"
+        RESTRICTED = "restricted", "IA restringida"
+        FULL = "full", "IA completa"
+
+    ai_level = models.CharField(
+        max_length=16,
+        choices=AILevel.choices,
+        default=AILevel.OFF,
+        verbose_name="Nivel de IA del plan",
+        help_text=(
+            "Ceiling for the per-role AI mode: no role may be granted a mode above "
+            "this level. 'restricted' = chat assistant only; 'full' = chat + "
+            "generation tools + agent_api (where included)."
+        ),
+    )
+
     # Status workflow
     class Status(models.TextChoices):
         DRAFT = "draft", "Borrador"

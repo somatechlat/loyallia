@@ -19,7 +19,8 @@
       "max_wallet_pushes_month": 10000,
       "max_automations": 999999,
       "max_automation_executions_day": 999999,
-      "max_ai_queries_month": 999999,
+      "max_ai_queries_month": 200,
+      "ai_level": "full",
       "max_api_calls_day": 999999,
       "max_exports_month": 999999,
       "features": [
@@ -64,9 +65,12 @@
       "max_automations": 3,
       "max_automation_executions_day": 100,
       "max_ai_queries_month": 0,
+      "ai_level": "off",
       "max_api_calls_day": 0,
       "max_exports_month": 5,
-      "features": ["data_export"],
+      "features": [
+        "data_export"
+      ],
       "status": "published",
       "is_active": true,
       "is_featured": false,
@@ -95,12 +99,14 @@
       "max_automations": 10,
       "max_automation_executions_day": 500,
       "max_ai_queries_month": 500,
+      "ai_level": "restricted",
       "max_api_calls_day": 100,
       "max_exports_month": 20,
       "features": [
         "geo_fencing",
         "automation",
         "advanced_analytics",
+        "ai_assistant",
         "priority_support",
         "custom_branding",
         "data_export",
@@ -137,6 +143,7 @@
       "max_automations": 50,
       "max_automation_executions_day": 1000,
       "max_ai_queries_month": 2000,
+      "ai_level": "full",
       "max_api_calls_day": 500,
       "max_exports_month": 50,
       "features": [
