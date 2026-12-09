@@ -52,3 +52,8 @@
 - Claiming: whole repo (backend/, frontend/, scripts/, deploy/, docs/, root configs) for credential/secret removal from tracked files.
 - Rule: "no password on files" — every literal credential goes; behavior preserved via env/Vault. Never touch .env, .bootstrap_secrets*, .age_keys/, certs/, services/agent-zero/, migrations, docs/plans/a2a/.
 - 2026-12-08 | agent: opencode-ses_a8a8fb2f | status: DONE | note: commit a922df90 + history rewrite — MinIO offsite creds moved to Vault (offsite_minio_* keys), keys/IP redacted from all history (0 residuals), prod re-synced to 9dd60c3f.
+
+## task-ai-plan-role-gating (ACTIVE, 2026-12-08)
+- 2026-12-08 | agent: opencode-ses_a8a8fb2f | scope: backend/apps/billing (ai_level + fixture + migration), backend/apps/tenants (RoleAISetting + ai-settings API), backend/common/ai_access.py, backend/apps/ai gate wiring, frontend AI gating + team panel + superadmin plan modal, docs | status: ACTIVE | note: plan+role AI gating per owner-approved matrix (docs/plans/2026-12-08-ai-plan-role-gating.md)
+- Rule: AI = plan ai_level ceiling x per-role mode (default off) x kill switch. No shims. Tests per module in api container. Never touch .env, .bootstrap_secrets*, .age_keys/, certs/, services/agent-zero/, migrations history, docs/plans/a2a/ (append-only).
+- 2026-12-08 | agent: opencode-ses_a8a8fb2f | status: DONE | note: commits fac46720..6bbfa02f — plan ai_level ceiling x per-role mode (default off) x kill switch shipped; 351 backend + 1181 frontend green; prod deployed and verified (12/12 smoke, 0 errors), migration self-deadlock incident found and fixed (49d4c9a3).
