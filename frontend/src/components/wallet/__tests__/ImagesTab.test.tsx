@@ -219,7 +219,9 @@ describe('ImagesTab', () => {
     expect(screen.getByText('Full size')).toBeDefined();
     expect(screen.getByText('Eliminar')).toBeDefined();
     expect(screen.getByText('Reemplazar')).toBeDefined();
-    expect(screen.getByTestId('image-enhance-ai')).toBeDefined();
+    // AI enhance button only exists when the launcher is wired (plan+role
+    // gate: generation tools need the effective AI mode "full").
+    expect(screen.queryByTestId('image-enhance-ai')).toBeNull();
   });
 
   it('calls onUpdateImages with undefined when logo deleted', () => {

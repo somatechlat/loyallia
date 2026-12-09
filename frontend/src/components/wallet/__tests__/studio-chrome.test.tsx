@@ -8,6 +8,25 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n';
 import { StudioToolbar } from '@/components/wallet/studio/StudioToolbar';
+// Plan+role AI gate: the AI launcher needs the effective AI mode "full".
+const planState = vi.hoisted(() => ({
+  planName: '',
+  features: [] as string[],
+  limits: {} as Record<string, number>,
+  usage: {} as Record<string, number>,
+  aiLevel: 'full',
+  aiMode: 'full',
+  canUseAIChat: true,
+  canUseAIGeneration: true,
+  hasFeature: () => true,
+  getLimit: () => 0,
+  getUsage: () => 0,
+  isAtLimit: () => false,
+  isLoading: false,
+  error: null,
+  refetch: () => {},
+}));
+vi.mock('@/hooks/usePlan', () => ({ usePlan: () => planState }));
 import { PropertiesPanel } from '@/components/wallet/studio/PropertiesPanel';
 import { DesignScore } from '@/components/wallet/studio/DesignScore';
 import { SaveTemplateModal } from '@/components/wallet/studio/SaveTemplateModal';
@@ -75,6 +94,8 @@ function createState(overrides: Partial<WalletPassStudioState> = {}): WalletPass
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  planState.canUseAIChat = true;
+  planState.canUseAIGeneration = true;
 });
 
 // ── StudioToolbar ───────────────────────────────────────────────────────────
@@ -103,6 +124,17 @@ describe('StudioToolbar', () => {
     const redo = screen.getByTitle(/rehacer|redo/i);
     expect(undo.hasAttribute('disabled')).toBe(false);
     expect(redo.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('gates the AI launcher on the effective AI mode', () => {
+    planState.canUseAIGeneration = false;
+    renderUI(<StudioToolbar {...base} />);
+    expect(screen.getByTestId('ai-launcher').hasAttribute('disabled')).toBe(true);
+
+    cleanup();
+    planState.canUseAIGeneration = true;
+    renderUI(<StudioToolbar {...base} />);
+    expect(screen.getByTestId('ai-launcher').hasAttribute('disabled')).toBe(false);
   });
 
   it('clamps zoom between 50% and 200%', () => {

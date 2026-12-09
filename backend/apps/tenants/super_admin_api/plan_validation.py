@@ -37,6 +37,30 @@ def validate_plan_config(data: dict, changed_fields: set[str] | None = None) -> 
 
     validate_all = changed_fields is None
     changed = changed_fields or set()
+
+    # ai_assistant and a non-off ai_level are two halves of the same switch:
+    # one without the other is dead config (feature with no ceiling is
+    # unreachable; ceiling with no feature grants nothing).
+    if validate_all or "features" in changed or "ai_level" in changed:
+        ai_enabled = PlanFeature.AI_ASSISTANT in features
+        ai_level = data.get("ai_level") or SubscriptionPlan.AILevel.OFF
+        if ai_enabled and ai_level == SubscriptionPlan.AILevel.OFF:
+            raise HttpError(
+                400,
+                get_message(
+                    "VALIDATION_ERROR",
+                    detail="ai_level must not be 'off' when ai_assistant is enabled",
+                ),
+            )
+        if not ai_enabled and ai_level != SubscriptionPlan.AILevel.OFF:
+            raise HttpError(
+                400,
+                get_message(
+                    "VALIDATION_ERROR",
+                    detail="ai_level must be 'off' when ai_assistant is disabled",
+                ),
+            )
+
     for feature, limit_fields in _FEATURE_LIMIT_RULES.items():
         has_feature = feature in features
         for field in limit_fields:
@@ -87,6 +111,7 @@ def plan_to_config(plan: SubscriptionPlan) -> dict:
     """Build a validation dict from a persisted plan."""
     return {
         "features": plan.features or [],
+        "ai_level": plan.ai_level,
         "max_whatsapp_accounts": plan.max_whatsapp_accounts,
         "max_whatsapp_day": plan.max_whatsapp_day,
         "max_emails_month": plan.max_emails_month,

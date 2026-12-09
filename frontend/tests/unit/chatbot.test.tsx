@@ -15,6 +15,25 @@ vi.mock('@/lib/auth', () => ({
     user: { full_name: 'Ana Test', role: 'OWNER', tenant_name: 'Negocio Test' },
   }),
 }));
+// Plan+role AI gate: the chatbot needs the effective AI mode "restricted"+.
+const planState = vi.hoisted(() => ({
+  planName: '',
+  features: [] as string[],
+  limits: {} as Record<string, number>,
+  usage: {} as Record<string, number>,
+  aiLevel: 'full',
+  aiMode: 'full',
+  canUseAIChat: true,
+  canUseAIGeneration: true,
+  hasFeature: () => true,
+  getLimit: () => 0,
+  getUsage: () => 0,
+  isAtLimit: () => false,
+  isLoading: false,
+  error: null,
+  refetch: () => {},
+}));
+vi.mock('@/hooks/usePlan', () => ({ usePlan: () => planState }));
 
 import { I18nProvider } from '@/lib/i18n';
 import Chatbot from '@/components/chat/Chatbot';
@@ -44,6 +63,8 @@ function lastBodyFor(urlPart: string): Record<string, unknown> {
 
 beforeEach(() => {
   fetchCalls.length = 0;
+  planState.canUseAIChat = true;
+  planState.canUseAIGeneration = true;
   sessionResponse = { status: 204 };
   endResponse = { status: 200, body: { success: true, ended: true } };
   chatResponse = { status: 200, body: { response: 'hola', context_id: 'ctx-active' } };
@@ -157,5 +178,22 @@ describe('Chatbot conversation lifecycle', () => {
     });
     // Lifecycle bar is gone — the chat is back to a fresh conversation.
     expect(screen.queryByText('Continuar')).toBeNull();
+  });
+});
+
+describe('Chatbot plan+role AI gate', () => {
+  it('renders nothing when the effective AI mode is off', () => {
+    planState.canUseAIChat = false;
+    const { container } = renderChatbot();
+    expect(container.innerHTML).toBe('');
+    // Hidden surface must not talk to the AI session endpoints either.
+    const sessionCalls = fetchCalls.filter((c) => c.url.includes('/ai-chat/session/'));
+    expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('renders the launcher when the chat mode is granted', () => {
+    planState.canUseAIChat = true;
+    const { container } = renderChatbot();
+    expect(container.querySelector('#chatbot-toggle')).not.toBeNull();
   });
 });

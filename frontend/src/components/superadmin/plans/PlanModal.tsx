@@ -135,6 +135,7 @@ export default function PlanModal({ selected, showCreate, onClose, onSaved }: Pl
         max_ai_queries_month: selected.max_ai_queries_month || 0,
         max_api_calls_day: selected.max_api_calls_day || 0,
         max_exports_month: selected.max_exports_month || 5,
+        ai_level: selected.ai_level || 'off',
         features: selected.features || [],
         status: selected.status || 'published',
         is_active: selected.is_active,
@@ -307,6 +308,18 @@ export default function PlanModal({ selected, showCreate, onClose, onSaved }: Pl
                   <p className="text-[10px] font-semibold text-indigo-600 uppercase">{t('superadmin.plans.modal.apiCallsPerDay')}</p>
                   <p className="text-lg font-black text-surface-900 dark:text-surface-100">
                     {selected.max_api_calls_day > 0 ? selected.max_api_calls_day.toLocaleString() : <span className="text-surface-300 dark:text-surface-500">{t('superadmin.plans.modal.off')}</span>}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold text-purple-600 uppercase">{t('superadmin.plans.modal.aiLevel')}</p>
+                  <p className="text-sm font-bold text-surface-900 dark:text-surface-100" data-testid="plan-ai-level-view">
+                    {t(
+                      selected.ai_level === 'full'
+                        ? 'superadmin.plans.modal.aiLevelFull'
+                        : selected.ai_level === 'restricted'
+                          ? 'superadmin.plans.modal.aiLevelRestricted'
+                          : 'superadmin.plans.modal.aiLevelOff',
+                    )}
                   </p>
                 </div>
               </div>
@@ -563,6 +576,19 @@ export default function PlanModal({ selected, showCreate, onClose, onSaved }: Pl
                       value={form.max_api_calls_day}
                       onChange={(v) => setForm((f) => ({ ...f, max_api_calls_day: v ?? 0 }))}
                     />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-surface-500 mb-1 block">{t('superadmin.plans.modal.aiLevel')}</label>
+                    <select
+                      value={form.ai_level}
+                      onChange={(e) => setForm((f) => ({ ...f, ai_level: e.target.value as PlanData['ai_level'] }))}
+                      data-testid="plan-ai-level"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-surface-200 dark:border-white/[0.08] bg-white dark:bg-surface-800 text-surface-800 dark:text-surface-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    >
+                      <option value="off">{t('superadmin.plans.modal.aiLevelOff')}</option>
+                      <option value="restricted">{t('superadmin.plans.modal.aiLevelRestricted')}</option>
+                      <option value="full">{t('superadmin.plans.modal.aiLevelFull')}</option>
+                    </select>
                   </div>
                   <p className="text-[10px] text-surface-400">{t('superadmin.plans.modal.aiApiNote')}</p>
                 </div>

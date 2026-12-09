@@ -17,6 +17,7 @@ import { bindStudioEscapeFallback } from '@/hooks/useModalStack';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useSessionRecovery, persistSessionState } from '@/hooks/useSessionRecovery';
 import { useI18n } from '@/lib/i18n';
+import { usePlan } from '@/hooks/usePlan';
 import { useDesignScore } from '@/hooks/useDesignScore';
 import { generatePreviewPass, triggerDownload, openGoogleSaveUrl } from '@/components/wallet/services/export';
 
@@ -168,6 +169,11 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = React.useState(false);
   const [isSaveTemplateModalOpen, setIsSaveTemplateModalOpen] = React.useState(false);
   const [isAIModalOpen, setIsAIModalOpen] = React.useState(false);
+  // Plan+role AI gate: generation tools need the effective mode "full".
+  // When it is missing, no launcher is wired (undefined onOpenAI hides the
+  // entry points) and the modal cannot open.
+  const { canUseAIGeneration } = usePlan();
+  const handleOpenAI = canUseAIGeneration ? () => setIsAIModalOpen(true) : undefined;
   const [isBottomSheetOpen, setIsBottomSheetOpen] = React.useState(false);
   const [isScorePanelOpen, setIsScorePanelOpen] = React.useState(false);
   const scoreDialogRef = React.useRef<HTMLDivElement>(null);
@@ -512,7 +518,7 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
                 updateAppleConfig={wrappedUpdateAppleConfig}
                 updateGoogleConfig={wrappedUpdateGoogleConfig}
                 updateProgramNotifications={wrappedUpdateProgramNotifications}
-                onOpenAI={() => setIsAIModalOpen(true)}
+                onOpenAI={handleOpenAI}
               />
             </div>
           )}
@@ -600,7 +606,7 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
               updateAppleConfig={wrappedUpdateAppleConfig}
               updateGoogleConfig={wrappedUpdateGoogleConfig}
               updateProgramNotifications={wrappedUpdateProgramNotifications}
-              onOpenAI={() => setIsAIModalOpen(true)}
+              onOpenAI={handleOpenAI}
             />
           </MobileBottomSheet>
         )}
@@ -656,7 +662,7 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
 
         {/* AI Design Assistant Modal */}
         <AIChatModal
-          isOpen={isAIModalOpen}
+          isOpen={isAIModalOpen && canUseAIGeneration}
           onClose={handleCloseAIModal}
           onApplyTemplate={handleApplyTemplate}
           initialCardType={displayState.cardType}

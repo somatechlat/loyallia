@@ -16,6 +16,26 @@ import es from '@/lib/i18n/locales/es.json';
 import { WalletStudio } from '@/components/wallet/studio/WalletStudio';
 import type { WalletPassStudioState } from '@/components/wallet/types/unified-state';
 
+// Plan+role AI gate: studio AI surfaces need the effective AI mode "full".
+const planState = vi.hoisted(() => ({
+  planName: '',
+  features: [] as string[],
+  limits: {} as Record<string, number>,
+  usage: {} as Record<string, number>,
+  aiLevel: 'full',
+  aiMode: 'full',
+  canUseAIChat: true,
+  canUseAIGeneration: true,
+  hasFeature: () => true,
+  getLimit: () => 0,
+  getUsage: () => 0,
+  isAtLimit: () => false,
+  isLoading: false,
+  error: null,
+  refetch: () => {},
+}));
+vi.mock('@/hooks/usePlan', () => ({ usePlan: () => planState }));
+
 vi.mock('@/components/wallet/services/export', () => ({
   generatePreviewPass: vi.fn(),
   triggerDownload: vi.fn(),

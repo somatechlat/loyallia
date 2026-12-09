@@ -11,7 +11,7 @@
 
 import React from 'react';
 import { useI18n } from '@/lib/i18n';
-import { usePlanFeatures } from '@/hooks/usePlanFeatures';
+import { usePlan } from '@/hooks/usePlan';
 import type { PlatformView } from '@/components/wallet/types/unified-state';
 
 export interface StudioToolbarProps {
@@ -198,7 +198,8 @@ export function StudioToolbar({
   hasSuggestions,
 }: StudioToolbarProps) {
   const { t } = useI18n();
-  const planFeatures = usePlanFeatures();
+  // Plan+role AI gate: generation tools need the effective mode "full".
+  const { canUseAIGeneration: aiEnabled } = usePlan();
   const scoreColorClass = typeof designScore === 'number' ? getScoreColorClass(designScore) : null;
 
   const PLATFORM_OPTIONS: Array<{ value: PlatformView; labelKey: string; icon: React.FC<{ className?: string }> }> = [
@@ -365,15 +366,15 @@ export function StudioToolbar({
           <button
             type="button"
             onClick={onAIGenerate}
-            disabled={!planFeatures.hasAIAssistant}
+            disabled={!aiEnabled}
             data-testid="ai-launcher"
             className="bg-gradient-to-r from-violet-600 to-indigo-400 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none shrink-0"
-            title={planFeatures.hasAIAssistant ? t('wallet.studio.toolbar.aiDesign') : t('wallet.studio.toolbar.proBadge')}
+            title={aiEnabled ? t('wallet.studio.toolbar.aiDesign') : t('wallet.studio.toolbar.aiLocked')}
           >
             <SparklesIcon className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">{t('wallet.studio.toolbar.aiDesign')}</span>
-            {!planFeatures.hasAIAssistant && (
-              <span className="text-[10px] bg-white/20 px-1 py-0.5 rounded">{t('wallet.studio.toolbar.proBadge')}</span>
+            {!aiEnabled && (
+              <span className="text-[10px] bg-white/20 px-1 py-0.5 rounded">{t('wallet.studio.toolbar.aiLocked')}</span>
             )}
           </button>
         </div>

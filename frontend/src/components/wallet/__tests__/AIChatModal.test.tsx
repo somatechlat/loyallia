@@ -54,6 +54,28 @@ vi.mock('@/hooks/usePlanFeatures', () => ({
     hasCustomBranding: true,
   })),
 }));
+// LockedFeature's upgrade button navigates to /billing.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+// Plan+role AI gate: generation tools need the effective AI mode "full".
+const planState = vi.hoisted(() => ({
+  planName: '',
+  features: [] as string[],
+  limits: {} as Record<string, number>,
+  usage: {} as Record<string, number>,
+  aiLevel: 'full',
+  aiMode: 'full',
+  canUseAIChat: true,
+  canUseAIGeneration: true,
+  hasFeature: () => true,
+  getLimit: () => 0,
+  getUsage: () => 0,
+  isAtLimit: () => false,
+  isLoading: false,
+  error: null,
+  refetch: () => {},
+}));
+vi.mock('@/hooks/usePlan', () => ({ usePlan: () => planState }));
 
 describe('AIChatModal', () => {
   const baseProps = {
@@ -66,6 +88,8 @@ describe('AIChatModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    planState.canUseAIChat = true;
+    planState.canUseAIGeneration = true;
   });
 
   afterEach(() => {
@@ -235,5 +259,43 @@ describe('AIChatModal', () => {
     const industrySelect = screen.getByLabelText(/industria/i) as HTMLSelectElement;
     expect(cardTypeSelect.value).toBe('coupon');
     expect(industrySelect.value).toBe('retail');
+  });
+});
+
+describe('AIChatModal plan+role gate', () => {
+  const baseProps = {
+    isOpen: true,
+    onClose: vi.fn(),
+    onApplyTemplate: vi.fn(),
+    initialCardType: 'stamp' as const,
+    initialIndustry: 'food' as const,
+  };
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('locks the form when the effective AI mode is not full', () => {
+    planState.canUseAIGeneration = false;
+    render(
+      <I18nProvider>
+        <AIChatModal {...baseProps} />
+      </I18nProvider>
+    );
+    const description = screen.getByLabelText(/describe/i) as HTMLTextAreaElement;
+    expect(description.disabled).toBe(true);
+    expect(screen.getByTestId('locked-upgrade-plan-btn')).toBeInTheDocument();
+  });
+
+  it('keeps the form usable when the mode is full', () => {
+    planState.canUseAIGeneration = true;
+    render(
+      <I18nProvider>
+        <AIChatModal {...baseProps} />
+      </I18nProvider>
+    );
+    const description = screen.getByLabelText(/describe/i) as HTMLTextAreaElement;
+    expect(description.disabled).toBe(false);
+    expect(screen.queryByTestId('locked-upgrade-plan-btn')).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import { UserRole } from '@/types';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useI18n } from '@/lib/i18n';
+import { AIRolesSettings } from '@/components/team/AIRolesSettings';
 
 interface TeamMember {
   id: string; email: string; first_name: string; last_name: string;
@@ -291,6 +292,9 @@ export default function TeamPage() {
           </tbody>
         </table>
       </div>
+
+      {/* AI access-by-role settings (OWNER only): default off per role */}
+      {isOwner && <AIRolesSettings />}
     </div>
   );
 }

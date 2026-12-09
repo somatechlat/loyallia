@@ -29,6 +29,8 @@ export interface PlanData {
   max_ai_queries_month: number;
   max_api_calls_day: number;
   max_exports_month: number;
+  /** AI ceiling: no role may be granted a mode above this. */
+  ai_level: 'off' | 'restricted' | 'full';
   features: string[];
   status: 'draft' | 'published' | 'archived';
   is_active: boolean;
@@ -81,6 +83,7 @@ export const emptyPlan: PlanData = {
   max_ai_queries_month: 0,
   max_api_calls_day: 0,
   max_exports_month: 0,
+  ai_level: 'off',
   features: [],
   status: 'draft',
   is_active: true,

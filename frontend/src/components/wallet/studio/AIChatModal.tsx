@@ -13,7 +13,7 @@
 
 import React, { useState, useCallback, useRef } from 'react';
 import { useAI } from '@/hooks/useAI';
-import { usePlanFeatures } from '@/hooks/usePlanFeatures';
+import { usePlan } from '@/hooks/usePlan';
 import { useI18n } from '@/lib/i18n';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { LockedFeature } from './LockedFeature';
@@ -158,8 +158,9 @@ export function AIChatModal({
   initialIndustry = 'food',
 }: AIChatModalProps) {
   const { t } = useI18n();
-  const planFeatures = usePlanFeatures();
-  const { isLoading, error, quota, generateTemplate, reset } = useAI({ enabled: planFeatures.hasAIAssistant });
+  // Plan+role AI gate: generation tools need the effective mode "full".
+  const { canUseAIGeneration: aiEnabled } = usePlan();
+  const { isLoading, error, quota, generateTemplate, reset } = useAI({ enabled: aiEnabled });
   const [description, setDescription] = useState('');
   const [cardType, setCardType] = useState<CardType>(initialCardType);
   const [industry, setIndustry] = useState<Industry>(initialIndustry);
@@ -211,7 +212,7 @@ export function AIChatModal({
     label: meta.label,
   }));
 
-  const canGenerate = description.trim().length > 0 && !isLoading && planFeatures.hasAIAssistant;
+  const canGenerate = description.trim().length > 0 && !isLoading && aiEnabled;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -254,11 +255,11 @@ export function AIChatModal({
         {/* Body */}
         <div className="px-6 py-5 space-y-5">
           {/* Plan lock overlay */}
-          {!planFeatures.hasAIAssistant && (
+          {!aiEnabled && (
             <LockedFeature
               featureName={t('wallet.studio.ai.featureName')}
-              requiredPlan="Profesional"
-              isLocked={!planFeatures.hasAIAssistant}
+              requiredPlan={t('wallet.studio.locked.enterprise')}
+              isLocked={!aiEnabled}
             >
               <div className="space-y-5" />
             </LockedFeature>
@@ -275,7 +276,7 @@ export function AIChatModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('wallet.studio.ai.descriptionPlaceholder')}
-              disabled={!planFeatures.hasAIAssistant}
+              disabled={!aiEnabled}
               className="w-full px-3 py-2 text-sm rounded-lg border bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-purple-500 border-neutral-300 dark:border-neutral-700 resize-none disabled:opacity-50 disabled:cursor-not-allowed"
             />
           </div>
@@ -291,7 +292,7 @@ export function AIChatModal({
                   key={suggestion}
                   type="button"
                   onClick={() => handleSuggestionClick(suggestion)}
-                  disabled={!planFeatures.hasAIAssistant}
+                  disabled={!aiEnabled}
                   className="px-3 py-1.5 text-xs font-medium rounded-full border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-purple-50 dark:hover:bg-purple-900/20 hover:border-purple-200 dark:hover:border-purple-800 hover:text-purple-700 dark:hover:text-purple-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   &ldquo;{suggestion}&rdquo;
@@ -310,7 +311,7 @@ export function AIChatModal({
                 id="ai-card-type"
                 value={cardType}
                 onChange={(e) => setCardType(e.target.value as CardType)}
-                disabled={!planFeatures.hasAIAssistant}
+                disabled={!aiEnabled}
                 className="w-full px-3 py-2 text-sm rounded-lg border bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-purple-500 border-neutral-300 dark:border-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {cardTypeOptions.map((opt) => (
@@ -329,7 +330,7 @@ export function AIChatModal({
                 id="ai-industry"
                 value={industry}
                 onChange={(e) => setIndustry(e.target.value as Industry)}
-                disabled={!planFeatures.hasAIAssistant}
+                disabled={!aiEnabled}
                 className="w-full px-3 py-2 text-sm rounded-lg border bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-purple-500 border-neutral-300 dark:border-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {industryOptions.map((opt) => (

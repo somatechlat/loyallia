@@ -290,6 +290,7 @@ class PlanOut(BaseModel):
     max_ai_queries_month: int
     max_api_calls_day: int
     max_exports_month: int
+    ai_level: str
     features: list
     is_active: bool
     is_featured: bool
@@ -323,6 +324,7 @@ class PlanOut(BaseModel):
             max_ai_queries_month=p.max_ai_queries_month,
             max_api_calls_day=p.max_api_calls_day,
             max_exports_month=p.max_exports_month,
+            ai_level=p.ai_level,
             features=p.features if isinstance(p.features, list) else [],
             is_active=p.is_active,
             is_featured=p.is_featured,
@@ -356,6 +358,7 @@ class PlanCreateIn(BaseModel):
     max_ai_queries_month: int = 0
     max_api_calls_day: int = 0
     max_exports_month: int = 0
+    ai_level: str = "off"
     features: list[str] = Field(default_factory=list)
     status: str = "published"
     is_featured: bool = False
@@ -371,6 +374,14 @@ class PlanCreateIn(BaseModel):
         if unknown:
             raise ValueError(f"Unknown plan feature(s): {', '.join(unknown)}")
         return list(dict.fromkeys(value))
+
+    @field_validator("ai_level")
+    @classmethod
+    def ai_level_must_be_known(cls, value: str) -> str:
+        """Reject unknown AI ceiling values during plan creation."""
+        if value not in SubscriptionPlan.AILevel.values:
+            raise ValueError(f"Invalid ai_level: {value}")
+        return value
 
 
 class PlanUpdateIn(BaseModel):
@@ -396,6 +407,7 @@ class PlanUpdateIn(BaseModel):
     max_ai_queries_month: int | None = None
     max_api_calls_day: int | None = None
     max_exports_month: int | None = None
+    ai_level: str | None = None
     features: list[str] | None = None
     status: str | None = None
     is_featured: bool | None = None
@@ -414,6 +426,16 @@ class PlanUpdateIn(BaseModel):
         if unknown:
             raise ValueError(f"Unknown plan feature(s): {', '.join(unknown)}")
         return list(dict.fromkeys(value))
+
+    @field_validator("ai_level")
+    @classmethod
+    def ai_level_must_be_known(cls, value: str | None) -> str | None:
+        """Reject unknown AI ceiling values during plan updates (allows None)."""
+        if value is None:
+            return None
+        if value not in SubscriptionPlan.AILevel.values:
+            raise ValueError(f"Invalid ai_level: {value}")
+        return value
 
 
 # WHATSAPP OVERRIDE

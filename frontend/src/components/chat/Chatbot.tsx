@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Cookies from 'js-cookie';
 import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
+import { usePlan } from '@/hooks/usePlan';
 
 /**
  * Represents a single chat message.
@@ -52,7 +53,8 @@ function getHints(p: string, t: (key: string, vars?: Record<string, string | num
 
 /**
  * Bearer auth headers using the same JWT cookie pattern as the axios client
- * (lib/api.ts) — the Django AI chat endpoints require MANAGER+ authentication.
+ * (lib/api.ts) — the Django AI chat endpoints require the plan+role AI gate
+ * (granted AI mode, default off).
  */
 function authHeaders(): Record<string, string> {
   return { Authorization: `Bearer ${Cookies.get('access_token') || ''}` };
@@ -197,6 +199,9 @@ export default function Chatbot() {
   const pathname = usePathname();
   const { user } = useAuth();
   const { t } = useI18n();
+  // Plan+role AI gate (default off): the chat surface needs the effective
+  // AI mode "restricted" or better. Hidden entirely otherwise.
+  const { canUseAIChat } = usePlan();
   const pageLabel = getLabel(pathname, t);
   const hints = getHints(pathname, t);
 
@@ -245,7 +250,7 @@ export default function Chatbot() {
   // the chat instead of silently starting a new one. The session endpoint
   // answers 204 when there is nothing to restore.
   useEffect(() => {
-    if (!user || sessionRestoreRef.current === user.id) return;
+    if (!canUseAIChat || !user || sessionRestoreRef.current === user.id) return;
     sessionRestoreRef.current = user.id;
     // A previous user's restore must never leak into the next session.
     setRestoredContextId(null);
@@ -266,7 +271,7 @@ export default function Chatbot() {
       }
     };
     restoreSession();
-  }, [user]);
+  }, [user, canUseAIChat]);
 
   /** Best-effort server-side teardown of the given conversation. */
   const endServerSession = async (targetContextId: string | null): Promise<boolean> => {
@@ -405,6 +410,9 @@ export default function Chatbot() {
       setIsLoading(false);
     }
   };
+
+  // Default-off AI gate: no granted mode, no chat surface.
+  if (!canUseAIChat) return null;
 
   return (
     <>
