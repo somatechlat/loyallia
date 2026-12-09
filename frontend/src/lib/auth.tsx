@@ -120,3 +120,13 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
+
+/**
+ * Optional auth accessor for preview surfaces rendered outside the dashboard
+ * (designer unit tests, public previews). Returns null instead of throwing.
+ *
+ * @returns Auth context or null when no provider is present
+ */
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}

@@ -137,19 +137,28 @@ export function buildContext(
   form: { name: string; description: string; card_type: string },
   cardTypeConfig: CardTypeConfig | undefined,
   customerName: string | undefined,
-  t: (key: string) => string
+  t: (key: string) => string,
+  businessName?: string
 ): Record<string, string | undefined> {
-  // Default fallback values — synced with backend _resolve_v2_dynamic_value tokens
+  // Default fallback values — synced with backend _resolve_v2_dynamic_value tokens.
+  // DATA-BINDING RULE (WD-5): every rendered value comes from the designer input
+  // (form.*, cardTypeConfig) or real system data (businessName, customerName).
+  // Invented placeholder identity ("Loyallia Rewards", "0000 0000 0000", fake
+  // branches) is forbidden; demo metrics follow the approved mockup standard.
+  const brand = (form.name || '').trim();
+  const business = (businessName || '').trim() || t('wallet.preview.company');
   const defaults: Record<string, string | undefined> = {
-    customer_name: customerName || t('wallet.preview.customer'),
+    // A named customer (system data) wins; otherwise the designer's program
+    // name (user input) is the face of the card — as in the approved mockups.
+    customer_name: customerName || brand || t('wallet.preview.customer'),
     first_name: customerName?.split(' ')[0] || '',
     last_name: customerName?.split(' ').slice(1).join(' ') || '',
     email: '',
-    program_name: form.name || t('wallet.preview.programName'),
-    card_name: form.name || '',
-    business_name: t('wallet.preview.company'),
-    tenant_name: t('wallet.preview.company'),
-    merchant_name: t('wallet.preview.company'),
+    program_name: brand || t('wallet.preview.programName'),
+    card_name: brand || '',
+    business_name: business,
+    tenant_name: business,
+    merchant_name: business,
     description: form.description || '',
     stamp_count: '0',
     stamps_required: '10',
@@ -157,7 +166,7 @@ export function buildContext(
     cashback_balance: '0.00',
     cashback_percentage: '5',
     membership_tier: t('wallet.studio.vip.defaultName'),
-    referral_code: 'REF-XXXX',
+    referral_code: '',
     referral_count: '0',
     referrals_made: '0',
     discount_percentage: '5',
@@ -174,7 +183,7 @@ export function buildContext(
     coupon_usage: '0 / 1',
     coupon_redemption_count: '0',
     coupon_end_date: t('wallet.preview.validUntilDate'),
-    coupon_terms: t('wallet.preview.terms'),
+    coupon_terms: (form as { terms_conditions?: string }).terms_conditions || '',
     usage_limit: '1',
     referrer_reward: t('wallet.preview.reward'),
     multipass_remaining: '10',
@@ -185,23 +194,23 @@ export function buildContext(
     perks: t('wallet.studio.vip.perks'),
     expiry_days: '365',
     tiers_list: `${t('wallet.studio.vip.badgeBronze')} 5%, ${t('wallet.studio.vip.badgeSilver')} 10%, ${t('wallet.studio.vip.badgeGold')} 15%`,
-    qr_code: '0000 0000 0000',
-    account_id: '00000000',
+    qr_code: '',
+    account_id: '',
     last_message: '',
     phone_number: '',
     visit_count: '0',
     purchase_total: '',
-    membership_id: '00000000',
+    membership_id: '',
     loyalty_points: '0',
     remaining_uses: '0',
     session_count: '0',
     friend_name: '',
     expiration_date: '',
     current_date: new Date().toISOString().slice(0, 10),
-    barcode_data: '0000 0000 0000',
-    // Card-info runtime fields (INF-01/INF-02) — sample values so the previews
-    // render illustrative content instead of blanking the tokens.
-    terms: t('wallet.preview.terms'),
+    barcode_data: '',
+    // Card-info runtime fields (INF-01/INF-02) — bound to designer input or
+    // real system data; demo metrics follow the approved mockup standard.
+    terms: (form as { terms_conditions?: string }).terms_conditions || t('wallet.preview.terms'),
     expiry: t('wallet.preview.validUntilDate'),
     next_reward: t('wallet.preview.reward'),
     points_to_next_reward: '3',
@@ -209,10 +218,10 @@ export function buildContext(
     total_visits: '12',
     reward_levels: `${t('wallet.studio.vip.badgeBronze')} 5%, ${t('wallet.studio.vip.badgeSilver')} 10%, ${t('wallet.studio.vip.badgeGold')} 15%`,
     reward_level_descriptions: `${t('wallet.studio.vip.badgeBronze')}: 5%, ${t('wallet.studio.vip.badgeSilver')}: 10%, ${t('wallet.studio.vip.badgeGold')}: 15%`,
-    locations: 'Sucursal Centro',
-    issuer_info: 'Loyallia',
-    serial_number: '0000 0000 0000',
-    created_by: 'Loyallia',
+    locations: '',
+    issuer_info: business,
+    serial_number: '',
+    created_by: business,
     last_updated: new Date().toISOString().slice(0, 10),
     referral_share: 'https://rewards.loyallia.com/enroll/demo',
   };
