@@ -391,10 +391,10 @@ export default function ScannerPage() {
             </div>
             <p className="font-bold text-surface-900 dark:text-white text-lg mb-1">{t('scanner.scan.scannedTitle')}</p>
             <p className="text-surface-500 text-sm mb-2 font-mono text-xs break-all">{pendingQr.slice(0, 32)}...</p>
-            <div className="text-left mb-4 p-3 bg-surface-50 rounded-xl">
-              <p className="text-sm"><span className="text-surface-500">{t('scanner.scan.confirm.amountLabel')}</span> <strong>${!isNaN(parseFloat(amount)) && parseFloat(amount) >= 0 ? parseFloat(amount).toFixed(2) : '0.00'}</strong></p>
-              <p className="text-sm"><span className="text-surface-500">{t('scanner.form.intentLabel')}</span> {intent === 'earn' ? t('scanner.form.intent.earn') : intent === 'redeem' ? t('scanner.form.intent.redeem') : t('scanner.form.intent.auto')}</p>
-              {notes && <p className="text-sm"><span className="text-surface-500">{t('scanner.scan.confirm.notesLabel')}</span> {notes}</p>}
+            <div className="text-left mb-4 p-3 bg-white/5 border border-white/10 rounded-xl">
+              <p className="text-sm"><span className="text-white/60">{t('scanner.scan.confirm.amountLabel')}</span> <strong className="text-white">${!isNaN(parseFloat(amount)) && parseFloat(amount) >= 0 ? parseFloat(amount).toFixed(2) : '0.00'}</strong></p>
+              <p className="text-sm"><span className="text-white/60">{t('scanner.form.intentLabel')}</span> <span className="text-white">{intent === 'earn' ? t('scanner.form.intent.earn') : intent === 'redeem' ? t('scanner.form.intent.redeem') : t('scanner.form.intent.auto')}</span></p>
+              {notes && <p className="text-sm"><span className="text-white/60">{t('scanner.scan.confirm.notesLabel')}</span> <span className="text-white">{notes}</span></p>}
             </div>
             <div className="flex gap-3">
               <button onClick={reset} className="btn-secondary flex-1" id="cancel-scan-btn">{t('scanner.scan.confirm.cancel')}</button>
@@ -409,7 +409,7 @@ export default function ScannerPage() {
         {status === 'scanning' && (
           <div className="card p-10 text-center w-full">
             <div className="spinner w-12 h-12 mx-auto mb-4" />
-            <p className="text-surface-600">{t('scanner.scan.processing')}</p>
+            <p className="text-white/70">{t('scanner.scan.processing')}</p>
           </div>
         )}
 
@@ -421,9 +421,9 @@ export default function ScannerPage() {
             </div>
             <h3 className="font-bold text-emerald-700 text-xl mb-2">{t('scanner.success.title')}</h3>
             {result.customer_name && (
-              <p className="text-surface-700 font-medium mb-1">{result.customer_name}</p>
+              <p className="text-white font-medium mb-1">{result.customer_name}</p>
             )}
-            <p className="text-surface-500 text-sm mb-3">{result.message}</p>
+            <p className="text-white/70 text-sm mb-3">{result.message}</p>
             {result.new_balance && (
               <p className="text-brand-600 font-semibold text-sm mb-3">{t('scanner.success.newBalance')} {result.new_balance}</p>
             )}
@@ -436,11 +436,11 @@ export default function ScannerPage() {
               </div>
             )}
             {result.intent_resolved && result.intent_resolved !== 'none' && (
-              <p className="text-xs text-surface-400 uppercase tracking-wide mb-2">
+              <p className="text-xs text-white/50 uppercase tracking-wide mb-2">
                 {t('scanner.success.actionLabel')} {result.intent_resolved === 'earn' ? t('scanner.success.action.earn') : result.intent_resolved === 'redeem' ? t('scanner.success.action.redeem') : result.intent_resolved === 'validate' ? t('scanner.success.action.validate') : result.intent_resolved === 'track' ? t('scanner.success.action.track') : result.intent_resolved}
               </p>
             )}
-            <p className="text-xs text-surface-400 font-mono">{t('scanner.success.txPrefix')} {result.transaction_id.slice(0, 16)}...</p>
+            <p className="text-xs text-white/50 font-mono">{t('scanner.success.txPrefix')} {result.transaction_id.slice(0, 16)}...</p>
             <button onClick={reset} className="btn-primary w-full mt-5" id="scan-again-btn">
               {t('scanner.success.scanAgain')}
             </button>
@@ -454,7 +454,7 @@ export default function ScannerPage() {
               <svg className="w-8 h-8 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
             </div>
             <h3 className="font-bold text-red-700 text-xl mb-2">{t('scanner.error.title')}</h3>
-            <p className="text-surface-500 text-sm mb-4">{result.message}</p>
+            <p className="text-white/70 text-sm mb-4">{result.message}</p>
 
             {/* Rule evaluation details (v2 engine) */}
             {result.rules_evaluated && result.rules_evaluated.length > 0 && (

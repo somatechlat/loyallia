@@ -5,6 +5,12 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useWalletStudio } from '@/hooks/useWalletStudio';
+import { getCardPalette } from '@/components/wallet/design-system';
+
+// The default studio state seeds from the stamp palette (see
+// makeDefaultStateFor / getStudioSeedColors) — derive expectations from it
+// rather than pinning design constants.
+const stampPalette = getCardPalette('stamp');
 
 describe('useWalletStudio', () => {
   it('default state has version 2', () => {
@@ -38,7 +44,7 @@ describe('useWalletStudio', () => {
     });
 
     expect(result.current.state.colors.accent).toBe('#FF0000');
-    expect(result.current.state.colors.background).toBe('#1A1A1A');
+    expect(result.current.state.colors.background).toBe(stampPalette.base);
     expect(result.current.state.ui.isModified).toBe(true);
   });
 
@@ -140,7 +146,7 @@ describe('useWalletStudio', () => {
       result.current.resetState();
     });
 
-    expect(result.current.state.colors.accent).toBe('#3B82F6');
+    expect(result.current.state.colors.accent).toBe(stampPalette.accent);
     expect(result.current.isModified).toBe(false);
   });
 

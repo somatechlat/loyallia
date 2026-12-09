@@ -2,9 +2,8 @@
  * Read-only location map (Leaflet / OpenStreetMap).
  *
  * Renders tenant locations as pins with an info popup (status, primary badge,
- * address, Google-Maps directions link). Used by the Locations screen and the
+ * address, OpenStreetMap directions link). Used by the Locations screen and the
  * dashboard; a sibling `LocationPicker` provides the editable variant.
- * Shows a localized configuration error when the maps env config is missing.
  */
 
 'use client';
@@ -13,7 +12,7 @@ import { useI18n } from '@/lib/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect } from 'react';
-import { LEAFLET_ICON_URL, getMapsConfigError } from '@/lib/constants';
+import { LEAFLET_ICON_URL } from '@/lib/constants';
 
 // Fix Leaflet default icon issue in Next.js/Webpack
 // (Leaflet resolves marker assets relative to the bundle URL otherwise.)
@@ -68,21 +67,6 @@ function LocationMapInner({ locations, center, zoom }: Props) {
     L.Marker.prototype.options.icon = DefaultIcon;
   }, []);
 
-  const configError = getMapsConfigError();
-  if (configError) {
-    return (
-      <div className="h-full flex items-center justify-center bg-surface-50 p-6">
-        <div
-          role="alert"
-          data-testid="maps-config-error"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 text-center"
-        >
-          {t('maps.configError')}
-        </div>
-      </div>
-    );
-  }
-
   if (!locations || locations.length === 0) {
     return (
       <div className="h-full flex items-center justify-center bg-surface-50 text-surface-400">
@@ -123,7 +107,7 @@ function LocationMapInner({ locations, center, zoom }: Props) {
               {loc.phone && <p style={{ fontSize: '11px', color: '#6b7280', margin: '0 0 4px 0' }}>Tel: {loc.phone}</p>}
               <div style={{ display: 'flex', gap: '6px', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #f3f4f6' }}>
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}`}
+                  href={`https://www.openstreetmap.org/directions?to=${loc.lat},${loc.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ fontSize: '10px', color: '#6366f1', textDecoration: 'none', fontWeight: 600 }}

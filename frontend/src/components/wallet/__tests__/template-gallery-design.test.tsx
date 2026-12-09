@@ -175,8 +175,10 @@ describe('TemplateCard live preview', () => {
     );
     const preview = screen.getByTestId(`template-preview-${template.id}`) as HTMLElement;
     const palette = getCardPalette(template.paletteKey);
+    const normalized = document.createElement('div');
+    normalized.style.backgroundColor = palette.base;
     // jsdom normalises hex to rgb() in cssText
-    expect(preview.style.backgroundColor.replace(/\s/g, '')).toBe('rgb(180,83,9)');
+    expect(preview.style.backgroundColor.replace(/\s/g, '')).toBe(normalized.style.backgroundColor.replace(/\s/g, ''));
     expect(preview.style.backgroundImage).toContain('linear-gradient');
     expect(preview.className).toContain('rounded-[18px]');
     // Stamp slots present

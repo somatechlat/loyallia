@@ -653,6 +653,7 @@
         "saveAsTemplate": "Save as template",
         "front": "Front",
         "back": "Back",
+        "deviceFrame": "Phone frame",
         "aiDesign": "Design with AI",
         "export": "Export",
         "passView": "Pass view",
@@ -4480,7 +4481,6 @@
   "maps": {
     "searchAddress": "Search address in Ecuador...",
     "primaryBadge": "Primary",
-    "configError": "Map configuration incomplete. Set NEXT_PUBLIC_NOMINATIM_URL, NEXT_PUBLIC_NOMINATIM_REVERSE_URL and NEXT_PUBLIC_LEAFLET_ICON_URL to enable the map.",
     "searchError": "Could not search the address. Check your connection and try again.",
     "noResults": "No results found for the search.",
     "reverseError": "Could not get the address automatically; the location was saved without an address.",

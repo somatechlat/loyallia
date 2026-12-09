@@ -41,94 +41,114 @@ export interface CardPalette {
 }
 
 const CARD_PALETTES: Record<CardTypeKey, CardPalette> = {
+  /* ── Warm luxury — espresso depths into honey gold ────────────── */
   stamp: {
-    gradient: 'linear-gradient(135deg, #F59E0B 0%, #F43F5E 100%)',
-    base: '#B45309',
-    accent: '#FBBF24',
-    accentSoft: 'rgba(251, 191, 36, 0.22)',
-    text: '#FFFBEB',
-    textMuted: 'rgba(255, 251, 235, 0.82)',
+    gradient:
+      'linear-gradient(155deg, #2B1A10 0%, #6B3F20 48%, #B07838 82%, #D9A055 100%)',
+    base: '#2B1A10',
+    accent: '#F2CD8B',
+    accentSoft: 'rgba(242, 205, 139, 0.22)',
+    text: '#FBF3E4',
+    textMuted: 'rgba(251, 243, 228, 0.85)',
     glass: 'rgba(255, 255, 255, 0.14)',
   },
+  /* ─ Fintech emerald — midnight into deep mint ──────────────────── */
   cashback: {
-    gradient: 'linear-gradient(135deg, #10B981 0%, #0D9488 100%)',
-    base: '#047857',
-    accent: '#34D399',
-    accentSoft: 'rgba(52, 211, 153, 0.22)',
-    text: '#ECFDF5',
-    textMuted: 'rgba(236, 253, 245, 0.82)',
+    gradient:
+      'linear-gradient(155deg, #04231C 0%, #0B5540 50%, #12805C 84%, #1DA97B 100%)',
+    base: '#04231C',
+    accent: '#4BE3A8',
+    accentSoft: 'rgba(75, 227, 168, 0.22)',
+    text: '#E9FBF3',
+    textMuted: 'rgba(233, 251, 243, 0.85)',
     glass: 'rgba(255, 255, 255, 0.14)',
   },
+  /* ── Vibrant consumer — violet into magenta into coral ──────────── */
   coupon: {
-    gradient: 'linear-gradient(135deg, #D946EF 0%, #F97316 100%)',
-    base: '#A21CAF',
-    accent: '#F0ABFC',
-    accentSoft: 'rgba(240, 171, 252, 0.24)',
-    text: '#FDF4FF',
-    textMuted: 'rgba(253, 244, 255, 0.82)',
+    gradient:
+      'linear-gradient(155deg, #3E1560 0%, #8E2A87 46%, #C93D7C 78%, #F0576F 100%)',
+    base: '#3E1560',
+    accent: '#FFC9E4',
+    accentSoft: 'rgba(255, 201, 228, 0.24)',
+    text: '#FDF1F8',
+    textMuted: 'rgba(253, 241, 248, 0.85)',
     glass: 'rgba(255, 255, 255, 0.14)',
   },
+  /* ── Luxury navy + brushed gold — the VIP face ──────────────────── */
   vip_membership: {
-    gradient: 'linear-gradient(135deg, #8B5CF6 0%, #4F46E5 100%)',
-    base: '#5B21B6',
-    accent: '#C4B5FD',
-    accentSoft: 'rgba(196, 181, 253, 0.24)',
-    text: '#F5F3FF',
-    textMuted: 'rgba(245, 243, 255, 0.82)',
-    glass: 'rgba(255, 255, 255, 0.14)',
-  },
-  gift_certificate: {
-    gradient: 'linear-gradient(135deg, #0EA5E9 0%, #06B6D4 100%)',
-    base: '#0369A1',
-    accent: '#7DD3FC',
-    accentSoft: 'rgba(125, 211, 252, 0.24)',
-    text: '#F0F9FF',
-    textMuted: 'rgba(240, 249, 255, 0.82)',
-    glass: 'rgba(255, 255, 255, 0.14)',
-  },
-  discount: {
-    gradient: 'linear-gradient(135deg, #84CC16 0%, #10B981 100%)',
-    base: '#4D7C0F',
-    accent: '#BEF264',
-    accentSoft: 'rgba(190, 242, 100, 0.22)',
-    text: '#F7FEE7',
-    textMuted: 'rgba(247, 254, 231, 0.82)',
-    glass: 'rgba(255, 255, 255, 0.14)',
-  },
-  affiliate: {
-    gradient: 'linear-gradient(135deg, #3B82F6 0%, #6366F1 100%)',
-    base: '#1D4ED8',
-    accent: '#93C5FD',
-    accentSoft: 'rgba(147, 197, 253, 0.24)',
-    text: '#EFF6FF',
-    textMuted: 'rgba(239, 246, 255, 0.82)',
-    glass: 'rgba(255, 255, 255, 0.14)',
-  },
-  corporate_discount: {
-    gradient: 'linear-gradient(135deg, #475569 0%, #1E293B 100%)',
-    base: '#0F172A',
-    accent: '#94A3B8',
-    accentSoft: 'rgba(148, 163, 184, 0.24)',
-    text: '#F1F5F9',
-    textMuted: 'rgba(241, 245, 249, 0.82)',
+    gradient:
+      'linear-gradient(155deg, #0A0F1C 0%, #131C2E 52%, #22304D 84%, #2F4166 100%)',
+    base: '#0A0F1C',
+    accent: '#E8C877',
+    accentSoft: 'rgba(232, 200, 119, 0.22)',
+    text: '#F4EEDC',
+    textMuted: 'rgba(244, 238, 220, 0.85)',
     glass: 'rgba(255, 255, 255, 0.12)',
   },
-  referral_pass: {
-    gradient: 'linear-gradient(135deg, #EC4899 0%, #F43F5E 100%)',
-    base: '#BE185D',
-    accent: '#F9A8D4',
-    accentSoft: 'rgba(249, 168, 212, 0.24)',
-    text: '#FDF2F8',
-    textMuted: 'rgba(253, 242, 248, 0.82)',
+  /* ── Gift warmth — ember into amber ────────────────────────────── */
+  gift_certificate: {
+    gradient:
+      'linear-gradient(155deg, #5E2308 0%, #A85216 48%, #D8842C 82%, #F0B05A 100%)',
+    base: '#5E2308',
+    accent: '#FFE0B0',
+    accentSoft: 'rgba(255, 224, 176, 0.24)',
+    text: '#FFF4E2',
+    textMuted: 'rgba(255, 244, 226, 0.85)',
     glass: 'rgba(255, 255, 255, 0.14)',
   },
+  /* ── Bold crimson — confident discount energy ──────────────────── */
+  discount: {
+    gradient:
+      'linear-gradient(155deg, #46091A 0%, #8E1B31 50%, #C23B4E 84%, #E46570 100%)',
+    base: '#46091A',
+    accent: '#FFC7C2',
+    accentSoft: 'rgba(255, 199, 194, 0.24)',
+    text: '#FDEEEC',
+    textMuted: 'rgba(253, 238, 236, 0.85)',
+    glass: 'rgba(255, 255, 255, 0.14)',
+  },
+  /* ── Clean modern fintech — ice white + emerald (light face) ────── */
+  affiliate: {
+    gradient:
+      'linear-gradient(155deg, #FFFFFF 0%, #F1F7F4 52%, #E2EFE9 84%, #D3E8DF 100%)',
+    base: '#F1F7F4',
+    accent: '#0D9470',
+    accentSoft: 'rgba(13, 148, 112, 0.14)',
+    text: '#0B1220',
+    textMuted: 'rgba(11, 18, 32, 0.72)',
+    glass: 'rgba(255, 255, 255, 0.55)',
+  },
+  /* ── Graphite steel — quiet corporate authority ─────────────────── */
+  corporate_discount: {
+    gradient:
+      'linear-gradient(155deg, #101418 0%, #222A34 52%, #35414F 84%, #46576A 100%)',
+    base: '#101418',
+    accent: '#A8BCCF',
+    accentSoft: 'rgba(168, 188, 207, 0.22)',
+    text: '#EFF3F7',
+    textMuted: 'rgba(239, 243, 247, 0.85)',
+    glass: 'rgba(255, 255, 255, 0.12)',
+  },
+  /* ── Teal lagoon — fresh referral energy ────────────────────────── */
+  referral_pass: {
+    gradient:
+      'linear-gradient(155deg, #08262E 0%, #0F4A52 50%, #1A7A7E 84%, #2FB3AD 100%)',
+    base: '#08262E',
+    accent: '#9BE8DC',
+    accentSoft: 'rgba(155, 232, 220, 0.22)',
+    text: '#EAFBF8',
+    textMuted: 'rgba(234, 251, 248, 0.85)',
+    glass: 'rgba(255, 255, 255, 0.14)',
+  },
+  /* ── Electric violet — the anything-pass ───────────────────────── */
   multipass: {
-    gradient: 'linear-gradient(135deg, #F97316 0%, #EAB308 100%)',
-    base: '#C2410C',
-    accent: '#FDBA74',
-    accentSoft: 'rgba(253, 186, 116, 0.24)',
-    text: '#FFF7ED',
-    textMuted: 'rgba(255, 247, 237, 0.82)',
+    gradient:
+      'linear-gradient(155deg, #190E33 0%, #2E1364 50%, #4A1D9E 84%, #6D34CE 100%)',
+    base: '#190E33',
+    accent: '#C9B2FF',
+    accentSoft: 'rgba(201, 178, 255, 0.22)',
+    text: '#F2EDFF',
+    textMuted: 'rgba(242, 237, 255, 0.85)',
     glass: 'rgba(255, 255, 255, 0.14)',
   },
 };
@@ -140,6 +160,32 @@ const CARD_PALETTES: Record<CardTypeKey, CardPalette> = {
 export function getCardPalette(cardType: string | undefined): CardPalette {
   const key = (cardType ?? '') as CardTypeKey;
   return CARD_PALETTES[key] ?? CARD_PALETTES.stamp;
+}
+
+/**
+ * Studio working-colour seed for a card type: the palette mapped onto the
+ * studio's colour channels. `makeDefaultStateFor` seeds from this so an
+ * uncustomized design renders at template quality, and the previews treat a
+ * colour set still equal to this seed as "untouched" (palette gradient face
+ * instead of a flat surface).
+ */
+export function getStudioSeedColors(cardType: string | undefined): {
+  background: string;
+  foreground: string;
+  label: string;
+  accent: string;
+  centralBackground: string;
+  stampAreaBackground: string;
+} {
+  const palette = getCardPalette(cardType);
+  return {
+    background: palette.base,
+    foreground: palette.text,
+    label: palette.textMuted,
+    accent: palette.accent,
+    centralBackground: '',
+    stampAreaBackground: '',
+  };
 }
 
 export const CARD_PALETTES_ALL = CARD_PALETTES;

@@ -198,7 +198,9 @@ export default function NewProgramPage() {
 
   // True once the user has touched colors/images/fields beyond the factory default.
   const hasCustomDesign = (() => {
-    const d = createDefaultState();
+    // Compare against the same card type's defaults — each type seeds its own
+    // palette, so the stamp factory would misread other types as customized.
+    const d = makeDefaultStateFor(walletDesign.cardType);
     return (
       walletDesign.colors.background !== d.colors.background ||
       walletDesign.colors.foreground !== d.colors.foreground ||

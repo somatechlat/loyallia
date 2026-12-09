@@ -25,6 +25,8 @@ export interface StudioToolbarProps {
   onZoomChange: (zoom: number) => void;
   showBack: boolean;
   onToggleBack: () => void;
+  showDeviceFrame: boolean;
+  onToggleDeviceFrame: () => void;
   designScore?: number;
   onScoreClick?: () => void;
   onOpenTemplates: () => void;
@@ -71,6 +73,15 @@ function PlusIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 12h14" />
       <path d="M12 5v14" />
+    </svg>
+  );
+}
+
+function DeviceFrameIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="7" y="2" width="10" height="20" rx="2.5" />
+      <path d="M11 18.5h2" />
     </svg>
   );
 }
@@ -185,6 +196,8 @@ export function StudioToolbar({
   onZoomChange,
   showBack,
   onToggleBack,
+  showDeviceFrame,
+  onToggleDeviceFrame,
   designScore,
   onScoreClick,
   onOpenTemplates,
@@ -334,6 +347,24 @@ export function StudioToolbar({
               {t('wallet.studio.toolbar.back')}
             </button>
           </div>
+
+          {/* Device frame toggle — phone shell on/off */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showDeviceFrame}
+            onClick={onToggleDeviceFrame}
+            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border transition-colors ${
+              showDeviceFrame
+                ? 'bg-neutral-100 dark:bg-surface-600 text-neutral-900 dark:text-white border-neutral-200 dark:border-surface-500 shadow-sm'
+                : 'bg-transparent text-neutral-500 dark:text-neutral-400 border-neutral-200 dark:border-neutral-700 hover:text-neutral-700 dark:hover:text-neutral-200'
+            }`}
+            data-testid="toolbar-device-frame"
+            title={t('wallet.studio.toolbar.deviceFrame')}
+          >
+            <DeviceFrameIcon className="w-4 h-4" />
+            <span className="hidden sm:inline">{t('wallet.studio.toolbar.deviceFrame')}</span>
+          </button>
 
           <div className="flex-1" />
 

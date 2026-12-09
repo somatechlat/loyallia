@@ -477,6 +477,8 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
           onZoomChange={(z) => wrappedUpdateUI({ zoom: z })}
           showBack={displayState.ui.showBack}
           onToggleBack={() => wrappedUpdateUI({ showBack: !displayState.ui.showBack })}
+          showDeviceFrame={displayState.ui.showDeviceFrame}
+          onToggleDeviceFrame={() => wrappedUpdateUI({ showDeviceFrame: !displayState.ui.showDeviceFrame })}
           designScore={designScoreResult.score}
           onScoreClick={() => setIsScorePanelOpen(true)}
           onOpenTemplates={handleOpenTemplates}
@@ -532,6 +534,7 @@ export function WalletStudio({ initialState, programId, onSave, onChange, extern
               state={displayState}
               platformView={effectivePlatformView}
               showBack={displayState.ui.showBack}
+              showDeviceFrame={displayState.ui.showDeviceFrame}
               zoom={displayState.ui.zoom}
             />
           </div>

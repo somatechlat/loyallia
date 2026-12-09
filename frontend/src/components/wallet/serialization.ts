@@ -1,7 +1,8 @@
 import type { WalletPassStudioState, CardType, Industry } from '@/components/wallet/types/unified-state';
 import type { UnifiedField } from '@/components/wallet/types/unified-field';
 import type { BackField } from '@/components/wallet/types/back-content';
-import { DEFAULT_COLORS, DEFAULT_BARCODE } from '@/components/wallet/constants';
+import { DEFAULT_BARCODE } from '@/components/wallet/constants';
+import { getStudioSeedColors } from '@/components/wallet/design-system';
 import { getDefaultCardTypeConfig, STAMPS_REQUIRED_MAX, type CashbackCardConfig, type CouponCardConfig, type StampCardConfig } from '@/components/wallet/types/card-type-config';
 import {
   getDefaultProgramNotifications,
@@ -356,7 +357,9 @@ function parseV2(
     name: String(v2.name || ''),
     cardType,
     industry: (v2.industry as Industry) || 'generic',
-    colors: (v2.colors as WalletPassStudioState['colors']) || { ...DEFAULT_COLORS },
+    // Missing colours mean the design was never customized: seed the card-type
+    // palette so previews paint the designed gradient, not generic chrome.
+    colors: (v2.colors as WalletPassStudioState['colors']) || { ...getStudioSeedColors(cardType) },
     images: (v2.images as WalletPassStudioState['images']) || {},
     fields: rawFields.map(migrateFieldTokens),
     cardTypeConfig,

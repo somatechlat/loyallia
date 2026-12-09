@@ -14,7 +14,6 @@ import type {
   BarcodeFormat,
   PassStyle,
   GooglePassType,
-  WalletColors,
   BarcodeConfig,
   BackContent,
 } from './types/index';
@@ -638,15 +637,6 @@ export const FIELD_GROUP_TO_GOOGLE: Record<FieldGroup, string> = {
 /* ------------------------------------------------------------------ */
 /*  Default Design Values                                             */
 /* ------------------------------------------------------------------ */
-
-export const DEFAULT_COLORS: WalletColors = {
-  background: '#1A1A1A',
-  foreground: '#FFFFFF',
-  label: '#9CA3AF',
-  accent: '#3B82F6',
-  centralBackground: '',
-  stampAreaBackground: '',
-};
 
 export const DEFAULT_BARCODE: BarcodeConfig = {
   format: 'QR_CODE',

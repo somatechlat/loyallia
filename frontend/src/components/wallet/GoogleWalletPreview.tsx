@@ -33,6 +33,15 @@ import {
   progressSlots,
   type CardPalette,
 } from './design-system';
+import {
+  darkenOverlayCss,
+  detailChromeCss,
+  glassPlateCss,
+  heroFadeCss,
+  isDarkFace,
+  scrimOverlayCss,
+} from '@/components/wallet/image-effects';
+import { useLogoGlassPlate } from '@/hooks/useLogoGlassPlate';
 
 interface PreviewGoogleFieldItem {
   id: string;
@@ -610,6 +619,11 @@ export function GoogleWalletCard({
   const wideLogoImage = walletDesign?.googleWideLogoUrl;
   const imageModuleImage = walletDesign?.googleImageModuleUrl;
   const crops = walletDesign?.imageCrops;
+  // Image-effects mirror: the face colour used for the baked scrims/fades.
+  const faceColor = typeof surfaceStyle.background === 'string' ? surfaceStyle.background : palette.base;
+  const darkFace = isDarkFace(faceColor);
+  const logoPlate = useLogoGlassPlate(logoImage, faceColor);
+  const wideLogoPlate = useLogoGlassPlate(wideLogoImage, faceColor);
   const ctx = buildContext(form, cardTypeConfig, customerName, t);
   const passKind = resolvePassKind(form.card_type, walletDesign?.google?.passType);
   const programName = walletDesign?.google?.programName || form.name || t('wallet.preview.programName');
@@ -757,6 +771,9 @@ export function GoogleWalletCard({
               style={applyCropStyle({ crop: crops?.background })}
               onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
             />
+            {/* Image-effects mirror (§2.1 background): darken pass + face scrim */}
+            <div className="absolute inset-0" style={darkenOverlayCss()} />
+            <div className="absolute inset-0" style={{ backgroundImage: scrimOverlayCss(faceColor) }} />
           </div>
         )}
 
@@ -765,13 +782,17 @@ export function GoogleWalletCard({
           <div className="relative w-full shrink-0 overflow-hidden rounded-2xl" data-testid="google-hero-image">
             <div className="relative w-full overflow-hidden" style={{ aspectRatio: '1032/336' }}>
               {heroImage ? (
-                <img
-                  src={heroImage}
-                  alt={t('wallet.studio.images.hero')}
-                  className="absolute inset-0 w-full h-full object-cover"
-                  style={cropToStyle(crops?.heroImage ?? crops?.strip)}
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                />
+                <>
+                  <img
+                    src={heroImage}
+                    alt={t('wallet.studio.images.hero')}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    style={cropToStyle(crops?.heroImage ?? crops?.strip)}
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
+                  {/* Image-effects mirror (§2.1 hero): bottom 18% fade to hexBackgroundColor */}
+                  <div className="absolute inset-0" style={{ backgroundImage: heroFadeCss(faceColor) }} aria-hidden />
+                </>
               ) : (
                 <div className="absolute inset-0" style={{ background: palette.gradient }} />
               )}
@@ -782,7 +803,7 @@ export function GoogleWalletCard({
             <div className="absolute left-1/2 -translate-x-1/2 -bottom-6 z-10">
               <div
                 className={`w-14 h-14 rounded-full overflow-hidden ${CARD_CHROME.logoRing} shadow-lg flex items-center justify-center`}
-                style={{ background: palette.glass }}
+                style={logoPlate ? glassPlateCss(darkFace) : { background: palette.glass }}
               >
                 {logoImage ? (
                   <img
@@ -850,7 +871,10 @@ export function GoogleWalletCard({
           {/* Wide logo */}
           {wideLogoImage && (
             <div className="shrink-0">
-              <div className={`w-full h-10 ${CARD_RADIUS.chip} overflow-hidden border border-white/15`}>
+              <div
+                className={`w-full h-10 ${CARD_RADIUS.chip} overflow-hidden border border-white/15`}
+                style={wideLogoPlate ? glassPlateCss(darkFace) : undefined}
+              >
                 <img
                   src={wideLogoImage}
                   alt={t('wallet.studio.images.wideLogo')}
@@ -925,7 +949,7 @@ export function GoogleWalletCard({
                   src={imageModuleImage}
                   alt={t('wallet.studio.images.imageModule')}
                   className="w-full h-auto object-cover"
-                  style={cropToStyle(crops?.imageModule)}
+                  style={{ ...cropToStyle(crops?.imageModule), ...detailChromeCss(darkFace) }}
                   onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                 />
               </div>
@@ -984,6 +1008,10 @@ export function GoogleWalletBackCard({
   const hexBackgroundColor = walletDesign?.google?.hexBackgroundColor || form.background_color || undefined;
   const { palette, surfaceStyle } = resolveGoogleSurface(form.card_type, hexBackgroundColor, walletDesign?.studioColors);
   const logoImage = walletDesign?.googleProgramLogoUrl || logoPreview;
+  // Image-effects mirror (§2.1 logo): glass plate behind low-contrast marks.
+  const backFaceColor = typeof surfaceStyle.background === 'string' ? surfaceStyle.background : palette.base;
+  const backDarkFace = isDarkFace(backFaceColor);
+  const backLogoPlate = useLogoGlassPlate(logoImage, backFaceColor);
 
   return (
     <Pixel7Frame chrome={deviceFrame} width={deviceWidth}>
@@ -1017,7 +1045,7 @@ export function GoogleWalletBackCard({
         <div className="px-4 py-3 flex items-center gap-3 shrink-0 border-b border-white/15">
           <div
             className={`w-12 h-12 ${CARD_RADIUS.chip} overflow-hidden ${CARD_CHROME.logoRing} flex-shrink-0 flex items-center justify-center`}
-            style={{ background: palette.glass }}
+            style={backLogoPlate ? glassPlateCss(backDarkFace) : { background: palette.glass }}
           >
             {logoImage ? (
               <img

@@ -7,35 +7,19 @@ export function getWhatsAppShareUrl(text: string): string {
   return `${base}/?text=${encodeURIComponent(text)}`;
 }
 
-/** Nominatim geocoding base URLs (configurable, no hardcoded fallback) */
-export const NOMINATIM_URL = process.env.NEXT_PUBLIC_NOMINATIM_URL || '';
-export const NOMINATIM_REVERSE_URL = process.env.NEXT_PUBLIC_NOMINATIM_REVERSE_URL || '';
-
-/** Leaflet icon CDN prefix (configurable, no hardcoded fallback) */
-export const LEAFLET_ICON_URL = process.env.NEXT_PUBLIC_LEAFLET_ICON_URL || '';
-
 /**
- * Environment variables REQUIRED for map features (LocationPicker / LocationMap).
- * When any is missing the map components must render a clear configuration
- * notice instead of silently doing nothing (empty search results / invisible
- * marker icons).
+ * Nominatim geocoding base URLs (self-hostable, open source).
+ * Defaults to the public Nominatim instance so address search always works;
+ * override NEXT_PUBLIC_NOMINATIM_URL / _REVERSE_URL to point at a private
+ * Nominatim deployment instead.
  */
-export const MAPS_REQUIRED_ENV_VARS = [
-  'NEXT_PUBLIC_NOMINATIM_URL',
-  'NEXT_PUBLIC_NOMINATIM_REVERSE_URL',
-  'NEXT_PUBLIC_LEAFLET_ICON_URL',
-] as const;
+export const NOMINATIM_URL =
+  process.env.NEXT_PUBLIC_NOMINATIM_URL || 'https://nominatim.openstreetmap.org/search';
+export const NOMINATIM_REVERSE_URL =
+  process.env.NEXT_PUBLIC_NOMINATIM_REVERSE_URL || 'https://nominatim.openstreetmap.org/reverse';
 
-/**
- * @description Validate the map environment variables.
- * @param {Record<string, string | undefined>} [env=process.env] - Environment to validate
- * @returns {string | null} Spanish, user-facing error message, or null when configured
- */
-export function getMapsConfigError(env: Record<string, string | undefined> = process.env): string | null {
-  const missing = MAPS_REQUIRED_ENV_VARS.filter((key) => !env[key]);
-  if (missing.length === 0) return null;
-  return `Configuración de mapas incompleta. Falta definir: ${missing.join(', ')}. El mapa no estará disponible hasta configurar estas variables de entorno.`;
-}
+/** Leaflet marker/layers icon prefix — served from our own frontend (/public/leaflet). */
+export const LEAFLET_ICON_URL = process.env.NEXT_PUBLIC_LEAFLET_ICON_URL || '/leaflet';
 
 /**
  * @description Build the Nominatim forward-geocoding (search) URL.

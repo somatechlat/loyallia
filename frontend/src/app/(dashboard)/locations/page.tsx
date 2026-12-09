@@ -401,7 +401,7 @@ export default function LocationsPage() {
                       <span className="font-mono text-sm text-surface-700 dark:text-surface-300">{selectedLoc.longitude.toFixed(6)}</span>
                     </div>
                     <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${selectedLoc.latitude},${selectedLoc.longitude}`}
+                      href={`https://www.openstreetmap.org/?mlat=${selectedLoc.latitude}&mlon=${selectedLoc.longitude}#map=17/${selectedLoc.latitude}/${selectedLoc.longitude}`}
                       target="_blank" rel="noopener noreferrer"
                       className="text-xs text-brand-500 hover:text-brand-600 dark:text-brand-400 dark:hover:text-brand-300 font-semibold mt-2 inline-block"
                     >

@@ -226,6 +226,14 @@ export default defineConfig({
       dependencies: ['setup'],
       use: { storageState: '.auth/owner.json' },
     },
+    // Studio proof captures (front/back, Apple/Google, phone frame on/off) —
+    // kept as its own project like `visual-audit` so it can run standalone.
+    {
+      name: 'visual-proof',
+      testMatch: /suite\/53-.*\.spec\.ts/,
+      dependencies: ['setup'],
+      use: { storageState: '.auth/owner.json' },
+    },
     // --- Full suite ---
     {
       name: 'full',

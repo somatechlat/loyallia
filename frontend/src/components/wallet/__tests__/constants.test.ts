@@ -12,7 +12,6 @@ import {
   COLOR_PRESETS,
   FIELD_GROUP_TO_APPLE,
   FIELD_GROUP_TO_GOOGLE,
-  DEFAULT_COLORS,
   DEFAULT_BARCODE,
 } from '@/components/wallet/constants';
 import {
@@ -215,13 +214,6 @@ describe('Platform Mappings', () => {
 /* ------------------------------------------------------------------ */
 
 describe('Default Design Values', () => {
-  it('DEFAULT_COLORS has valid hex colors', () => {
-    expect(isValidHex(DEFAULT_COLORS.background)).toBe(true);
-    expect(isValidHex(DEFAULT_COLORS.foreground)).toBe(true);
-    expect(isValidHex(DEFAULT_COLORS.label)).toBe(true);
-    expect(isValidHex(DEFAULT_COLORS.accent)).toBe(true);
-  });
-
   it('DEFAULT_BARCODE has valid format and encoding', () => {
     expect(DEFAULT_BARCODE.format).toBe('QR_CODE');
     expect(DEFAULT_BARCODE.message).toBe('');

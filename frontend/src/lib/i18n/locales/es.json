@@ -654,6 +654,7 @@
         "saveAsTemplate": "Guardar como plantilla",
         "front": "Frente",
         "back": "Reverso",
+        "deviceFrame": "Marco del teléfono",
         "aiDesign": "Diseñar con IA",
         "export": "Exportar",
         "passView": "Vista de pase",
@@ -3771,7 +3772,6 @@
   "maps": {
     "searchAddress": "Buscar dirección en Ecuador...",
     "primaryBadge": "Principal",
-    "configError": "Configuración de mapas incompleta. Defina NEXT_PUBLIC_NOMINATIM_URL, NEXT_PUBLIC_NOMINATIM_REVERSE_URL y NEXT_PUBLIC_LEAFLET_ICON_URL para habilitar el mapa.",
     "searchError": "No se pudo buscar la dirección. Revise su conexión e inténtelo de nuevo.",
     "noResults": "No se encontraron resultados para la búsqueda.",
     "reverseError": "No se pudo obtener la dirección automáticamente; la ubicación se guardó sin dirección.",

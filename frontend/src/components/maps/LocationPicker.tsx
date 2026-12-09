@@ -5,7 +5,8 @@
  * (forward geocoding, debounced 400 ms) or clicks the map (reverse geocoding)
  * to set lat/lng. Always keeps a visible pin (picked coordinates or the
  * Ecuador default center) and reports coordinate/address changes through
- * `onChange`. Surfaces a localized error when the maps env config is missing.
+ * `onChange`. Geocoding is open-source Nominatim (public instance by default,
+ * self-hostable via NEXT_PUBLIC_NOMINATIM_URL / _REVERSE_URL).
  */
 
 'use client';
@@ -17,7 +18,6 @@ import {
   NOMINATIM_URL,
   NOMINATIM_REVERSE_URL,
   LEAFLET_ICON_URL,
-  getMapsConfigError,
   buildNominatimSearchUrl,
   buildNominatimReverseUrl,
 } from '@/lib/constants';
@@ -100,7 +100,6 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
   const markerLat = lat ?? DEFAULT_CENTER[0];
   const markerLng = lng ?? DEFAULT_CENTER[1];
   const hasPin = lat !== null && lng !== null;
-  const configError = getMapsConfigError();
 
   useEffect(() => {
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
@@ -116,13 +115,6 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
     setSearchError(null);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (query.trim().length < 3) { setResults([]); setShowResults(false); return; }
-    if (configError) {
-      // Never fetch a relative URL silently — tell the user what is wrong.
-      setResults([]);
-      setShowResults(false);
-      setSearchError(configError);
-      return;
-    }
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       try {
@@ -155,11 +147,6 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
   };
 
   const handleMapClick = async (cLat: number, cLng: number) => {
-    if (configError) {
-      onChange(cLat, cLng);
-      setSearchError(configError);
-      return;
-    }
     // Reverse geocode to get address
     try {
       const url = buildNominatimReverseUrl(NOMINATIM_REVERSE_URL, cLat, cLng);
@@ -172,20 +159,6 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
       setSearchError(t('maps.reverseError'));
     }
   };
-
-  if (configError) {
-    return (
-      <div className="space-y-2">
-        <div
-          role="alert"
-          data-testid="maps-config-error"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800"
-        >
-          {t('maps.configError')}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-2">

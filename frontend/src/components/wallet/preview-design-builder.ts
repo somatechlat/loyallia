@@ -4,6 +4,7 @@
  */
 
 import type { WalletPassStudioState, BarcodeFormat } from '@/components/wallet/types/unified-state';
+import { getStudioSeedColors } from '@/components/wallet/design-system';
 import { mapFieldsToApple, mapFieldsToGoogle } from '@/components/wallet/utils/field-mappers';
 
 type TextAlignment =
@@ -27,9 +28,76 @@ export function mapBarcodeFormat(format: BarcodeFormat): string {
   return mapping[format] ?? 'qr_code';
 }
 
+/**
+ * True while the face colours are still the card-type palette seed
+ * (see `getStudioSeedColors`). Untouched colours mean the user has not chosen
+ * a surface, so previews paint the full palette gradient; a customised colour
+ * set becomes the explicit flat surface instead. Only the face channels
+ * decide this — the decoration channels (`centralBackground`,
+ * `stampAreaBackground`) never affect the face.
+ */
+function isUntouchedFace(
+  colors: WalletPassStudioState['colors'],
+  paletteKey: string | undefined,
+): boolean {
+  const seed = getStudioSeedColors(paletteKey);
+  return (
+    colors.background === seed.background &&
+    colors.foreground === seed.foreground &&
+    colors.label === seed.label &&
+    colors.accent === seed.accent
+  );
+}
+
+/**
+ * The colour channels every preview builder must ship, in one place so the
+ * studio, the review step and the template modal can never diverge.
+ *
+ * - `studioColors` is emitted only once the face colours are customised; an
+ *   untouched seed lets the previews paint the full card-type palette
+ *   gradient instead of a flat surface.
+ * - `googleHexBackground` mirrors the same rule for the Google surface
+ *   (`''` = no explicit surface → palette gradient), honouring an explicit
+ *   `google.hexBackgroundColor` first.
+ */
+export function resolvePreviewColorChannels(
+  colors: WalletPassStudioState['colors'],
+  paletteKey: string | undefined,
+  googleHexBackgroundColor: string,
+): {
+  studioColors:
+    | {
+        background: string;
+        foreground: string;
+        label: string;
+        accent: string;
+      }
+    | undefined;
+  googleHexBackground: string;
+} {
+  const untouchedFace = isUntouchedFace(colors, paletteKey);
+  return {
+    studioColors: untouchedFace
+      ? undefined
+      : {
+          background: colors.background,
+          foreground: colors.foreground,
+          label: colors.label,
+          accent: colors.accent,
+        },
+    googleHexBackground:
+      googleHexBackgroundColor || (untouchedFace ? '' : colors.background),
+  };
+}
+
 export function buildWalletDesignFromState(state: WalletPassStudioState) {
   const appleFields = mapFieldsToApple(state.fields);
   const googleRows = mapFieldsToGoogle(state.fields);
+  const colorChannels = resolvePreviewColorChannels(
+    state.colors,
+    state.cardType,
+    state.google.hexBackgroundColor,
+  );
 
   const mapField = (f: {
     key: string;
@@ -92,10 +160,16 @@ export function buildWalletDesignFromState(state: WalletPassStudioState) {
         dataType: item.dataType,
       })),
     })),
+    // Palette channel consumed by the Apple face (resolveAppleFace) and the
+    // Google surface text/label colours — see resolvePreviewColorChannels.
+    studioColors: colorChannels.studioColors,
+    // Per-card-type decoration (stamp grid, coupon layout, VIP styling) so the
+    // review preview renders the configured layout instead of factory defaults.
+    cardTypeConfig: state.cardTypeConfig,
     google: {
       passType: state.google.passType,
       programName: state.google.programName || state.name,
-      hexBackgroundColor: state.google.hexBackgroundColor || state.colors.background,
+      hexBackgroundColor: colorChannels.googleHexBackground,
       messages: state.google.messages.map((m: { header: string; body: string }) => ({
         header: m.header,
         body: m.body,

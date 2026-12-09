@@ -11,8 +11,8 @@ import { getWhatsAppShareUrl } from '@/lib/constants';
 import { stripLocalMinioUrl } from '@/lib/url-utils';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { WalletStudio } from '@/components/wallet/studio/WalletStudio';
-import type { WalletPassStudioState } from '@/components/wallet/types/unified-state';
-import { createDefaultState } from '@/hooks/useWalletStudio';
+import type { CardType, WalletPassStudioState } from '@/components/wallet/types/unified-state';
+import { createDefaultState, makeDefaultStateFor } from '@/hooks/useWalletStudio';
 import {
   parseWalletDesignFromMetadata,
   buildWalletDesignMetadata,
@@ -104,7 +104,8 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
     });
     try {
       const parsed = parseWalletDesignFromMetadata(program.metadata);
-      setWalletDesign(prev => ({ ...prev, ...parsed }));
+      const cardType = (program.card_type as CardType) || 'stamp';
+      setWalletDesign({ ...makeDefaultStateFor(cardType), ...parsed });
       setIsEditing(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -114,7 +115,7 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
   const cancelEdit = () => {
     setIsEditing(false);
     setEditForm({});
-    setWalletDesign(createDefaultState());
+    setWalletDesign(makeDefaultStateFor((program?.card_type as CardType) || 'stamp'));
   };
 
   /** Map designer images to legacy program fields for backward compat. */
@@ -193,7 +194,10 @@ export default function ProgramDetailsPage({ params }: { params: { id: string } 
         setProgram(prog);
         try {
           const parsed = parseWalletDesignFromMetadata(prog.metadata);
-          const previewState = { ...createDefaultState(), ...parsed };
+          const previewState = {
+            ...makeDefaultStateFor((prog.card_type as CardType) || 'stamp'),
+            ...parsed,
+          };
           setPreviewWalletDesign(previewState);
           setPreviewPlatform(previewState.ui.platformView === 'google' ? 'google' : 'apple');
         } catch (err) {

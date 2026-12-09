@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n';
 import { AppleWalletCard } from '@/components/wallet/AppleWalletPreview';
+import { getCardPalette } from '@/components/wallet/design-system';
 import WalletPreviewContent from '@/components/programs/WalletPreviewContent';
 
 function renderWithI18n(ui: React.ReactElement) {
@@ -67,10 +68,16 @@ describe('AppleWalletCard design-system presentation', () => {
       />,
     );
     const card = screen.getByTestId('apple-wallet-card');
-    const style = card.getAttribute('style') ?? '';
-    // stamp palette gradient (amber → rose). DOM serialises hex as rgb().
+    const style = (card.getAttribute('style') ?? '').replace(/\s+/g, ' ');
+    // Face = design-system gradient for the card type. jsdom serialises hex as rgb().
+    const palette = getCardPalette(stampForm.card_type);
+    const normalized = document.createElement('div');
+    normalized.style.backgroundImage = palette.gradient;
     expect(style).toContain('linear-gradient');
-    expect(style).toMatch(/245,\s*158,\s*11/);
+    expect(style).toContain(normalized.style.backgroundImage.replace(/\s+/g, ' '));
+    // ...never the raw form hex.
+    expect(style).not.toContain('26, 26, 46');
+    expect(style.toLowerCase()).not.toContain('#1a1a2e');
   });
 
   it('shows secondary fields as a two-column readable grid (no 52px label trap)', () => {

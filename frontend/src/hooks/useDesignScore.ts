@@ -13,7 +13,8 @@
 import { useMemo } from 'react';
 import type { WalletPassStudioState } from '@/components/wallet/types/unified-state';
 import { contrastRatio } from '@/components/wallet/utils/contrast';
-import { DEFAULT_COLORS, BARCODE_FORMAT_METADATA } from '@/components/wallet/constants';
+import { BARCODE_FORMAT_METADATA } from '@/components/wallet/constants';
+import { getStudioSeedColors } from '@/components/wallet/design-system';
 
 interface DesignScoreCheck {
   id: string;
@@ -36,8 +37,13 @@ function getLevel(score: number): DesignScoreResult['level'] {
   return 'necesita_trabajo';
 }
 
-function isDefaultColor(key: keyof typeof DEFAULT_COLORS, value: string): boolean {
-  return (DEFAULT_COLORS[key] ?? '').toLowerCase() === value.toLowerCase();
+/** True while a face channel still holds the card-type palette seed (untouched). */
+function isSeedColor(
+  seed: ReturnType<typeof getStudioSeedColors>,
+  key: 'background' | 'foreground' | 'label' | 'accent',
+  value: string,
+): boolean {
+  return (seed[key] ?? '').toLowerCase() === value.toLowerCase();
 }
 
 /** Extract all text content from back fields and links for length check */
@@ -249,11 +255,12 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
     });
 
     // 15. color_harmony (bonus / not weighted)
+    const seed = getStudioSeedColors(state.cardType);
     const allDefault =
-      isDefaultColor('background', colors.background) &&
-      isDefaultColor('foreground', colors.foreground) &&
-      isDefaultColor('label', colors.label) &&
-      isDefaultColor('accent', colors.accent);
+      isSeedColor(seed, 'background', colors.background) &&
+      isSeedColor(seed, 'foreground', colors.foreground) &&
+      isSeedColor(seed, 'label', colors.label) &&
+      isSeedColor(seed, 'accent', colors.accent);
     c.push({
       id: 'color_harmony',
       label: 'wallet.designScore.checks.color_harmony',

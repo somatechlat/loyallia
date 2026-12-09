@@ -13,7 +13,8 @@ import {
   buildWalletDesignMetadata,
 } from '@/components/wallet/serialization';
 import type { WalletPassStudioState } from '@/components/wallet/types/unified-state';
-import { DEFAULT_COLORS, DEFAULT_BARCODE } from '@/components/wallet/constants';
+import { DEFAULT_BARCODE } from '@/components/wallet/constants';
+import { getStudioSeedColors } from '@/components/wallet/design-system';
 import { getDefaultCardTypeConfig } from '@/components/wallet/types/card-type-config';
 
 /**
@@ -329,7 +330,8 @@ describe('parseWalletDesignFromMetadata', () => {
     const parsed = parseWalletDesignFromMetadata(metadata);
 
     expect(parsed.cardType).toBe('coupon');
-    expect(parsed.colors).toEqual(DEFAULT_COLORS);
+    // Missing colours fall back to the card-type palette seed.
+    expect(parsed.colors).toEqual(getStudioSeedColors('coupon'));
     expect(parsed.barcode).toEqual(DEFAULT_BARCODE);
     expect(parsed.fields).toEqual([]);
     expect(parsed.images).toEqual({});

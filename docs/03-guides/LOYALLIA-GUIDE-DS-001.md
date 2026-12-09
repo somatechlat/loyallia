@@ -133,18 +133,20 @@ Enforcement lives in `frontend/src/components/wallet/__tests__/design-system.rul
 
 | Card type | gradient | base | accent | accentSoft | text | textMuted |
 |-----------|----------|------|--------|------------|------|-----------|
-| `stamp` | `linear-gradient(135deg, #F59E0B 0%, #F43F5E 100%)` | `#B45309` | `#FBBF24` | `rgba(251, 191, 36, 0.22)` | `#FFFBEB` | `rgba(255, 251, 235, 0.82)` |
-| `cashback` | `linear-gradient(135deg, #10B981 0%, #0D9488 100%)` | `#047857` | `#34D399` | `rgba(52, 211, 153, 0.22)` | `#ECFDF5` | `rgba(236, 253, 245, 0.82)` |
-| `coupon` | `linear-gradient(135deg, #D946EF 0%, #F97316 100%)` | `#A21CAF` | `#F0ABFC` | `rgba(240, 171, 252, 0.24)` | `#FDF4FF` | `rgba(253, 244, 255, 0.82)` |
-| `vip_membership` | `linear-gradient(135deg, #8B5CF6 0%, #4F46E5 100%)` | `#5B21B6` | `#C4B5FD` | `rgba(196, 181, 253, 0.24)` | `#F5F3FF` | `rgba(245, 243, 255, 0.82)` |
-| `gift_certificate` | `linear-gradient(135deg, #0EA5E9 0%, #06B6D4 100%)` | `#0369A1` | `#7DD3FC` | `rgba(125, 211, 252, 0.24)` | `#F0F9FF` | `rgba(240, 249, 255, 0.82)` |
-| `discount` | `linear-gradient(135deg, #84CC16 0%, #10B981 100%)` | `#4D7C0F` | `#BEF264` | `rgba(190, 242, 100, 0.22)` | `#F7FEE7` | `rgba(247, 254, 231, 0.82)` |
-| `affiliate` | `linear-gradient(135deg, #3B82F6 0%, #6366F1 100%)` | `#1D4ED8` | `#93C5FD` | `rgba(147, 197, 253, 0.24)` | `#EFF6FF` | `rgba(239, 246, 255, 0.82)` |
-| `corporate_discount` | `linear-gradient(135deg, #475569 0%, #1E293B 100%)` | `#0F172A` | `#94A3B8` | `rgba(148, 163, 184, 0.24)` | `#F1F5F9` | `rgba(241, 245, 249, 0.82)` |
-| `referral_pass` | `linear-gradient(135deg, #EC4899 0%, #F43F5E 100%)` | `#BE185D` | `#F9A8D4` | `rgba(249, 168, 212, 0.24)` | `#FDF2F8` | `rgba(253, 242, 248, 0.82)` |
-| `multipass` | `linear-gradient(135deg, #F97316 0%, #EAB308 100%)` | `#C2410C` | `#FDBA74` | `rgba(253, 186, 116, 0.24)` | `#FFF7ED` | `rgba(255, 247, 237, 0.82)` |
+| `stamp` | `linear-gradient(155deg, #2B1A10 0%, #6B3F20 48%, #B07838 82%, #D9A055 100%)` | `#2B1A10` | `#F2CD8B` | `rgba(242, 205, 139, 0.22)` | `#FBF3E4` | `rgba(251, 243, 228, 0.85)` |
+| `cashback` | `linear-gradient(155deg, #04231C 0%, #0B5540 50%, #12805C 84%, #1DA97B 100%)` | `#04231C` | `#4BE3A8` | `rgba(75, 227, 168, 0.22)` | `#E9FBF3` | `rgba(233, 251, 243, 0.85)` |
+| `coupon` | `linear-gradient(155deg, #3E1560 0%, #8E2A87 46%, #C93D7C 78%, #F0576F 100%)` | `#3E1560` | `#FFC9E4` | `rgba(255, 201, 228, 0.24)` | `#FDF1F8` | `rgba(253, 241, 248, 0.85)` |
+| `vip_membership` | `linear-gradient(155deg, #0A0F1C 0%, #131C2E 52%, #22304D 84%, #2F4166 100%)` | `#0A0F1C` | `#E8C877` | `rgba(232, 200, 119, 0.22)` | `#F4EEDC` | `rgba(244, 238, 220, 0.85)` |
+| `gift_certificate` | `linear-gradient(155deg, #5E2308 0%, #A85216 48%, #D8842C 82%, #F0B05A 100%)` | `#5E2308` | `#FFE0B0` | `rgba(255, 224, 176, 0.24)` | `#FFF4E2` | `rgba(255, 244, 226, 0.85)` |
+| `discount` | `linear-gradient(155deg, #46091A 0%, #8E1B31 50%, #C23B4E 84%, #E46570 100%)` | `#46091A` | `#FFC7C2` | `rgba(255, 199, 194, 0.24)` | `#FDEEEC` | `rgba(253, 238, 236, 0.85)` |
+| `affiliate` | `linear-gradient(155deg, #FFFFFF 0%, #F1F7F4 52%, #E2EFE9 84%, #D3E8DF 100%)` | `#F1F7F4` | `#0D9470` | `rgba(13, 148, 112, 0.14)` | `#0B1220` | `rgba(11, 18, 32, 0.72)` |
+| `corporate_discount` | `linear-gradient(155deg, #101418 0%, #222A34 52%, #35414F 84%, #46576A 100%)` | `#101418` | `#A8BCCF` | `rgba(168, 188, 207, 0.22)` | `#EFF3F7` | `rgba(239, 243, 247, 0.85)` |
+| `referral_pass` | `linear-gradient(155deg, #08262E 0%, #0F4A52 50%, #1A7A7E 84%, #2FB3AD 100%)` | `#08262E` | `#9BE8DC` | `rgba(155, 232, 220, 0.22)` | `#EAFBF8` | `rgba(234, 251, 248, 0.85)` |
+| `multipass` | `linear-gradient(155deg, #190E33 0%, #2E1364 50%, #4A1D9E 84%, #6D34CE 100%)` | `#190E33` | `#C9B2FF` | `rgba(201, 178, 255, 0.22)` | `#F2EDFF` | `rgba(242, 237, 255, 0.85)` |
 
-`glass` is `rgba(255, 255, 255, 0.14)` for nine types. `corporate_discount` uses `rgba(255, 255, 255, 0.12)`.
+`glass` is `rgba(255, 255, 255, 0.14)` for seven types. `vip_membership` and
+`corporate_discount` use `rgba(255, 255, 255, 0.12)`. `affiliate` (the one
+light face) uses `rgba(255, 255, 255, 0.55)`.
 
 ### `getCardPalette()`
 
@@ -156,6 +158,30 @@ export function getCardPalette(cardType: string | undefined): CardPalette {
 ```
 
 An unknown `cardType` falls back to the stamp palette. A bad value can never render as a blank card. `CARD_PALETTES_ALL` re-exports the record for tests and template tooling.
+
+### `getStudioSeedColors()`
+
+```ts
+export function getStudioSeedColors(cardType: string | undefined): {
+  background: string;   // palette.base
+  foreground: string;   // palette.text
+  label: string;        // palette.textMuted
+  accent: string;       // palette.accent
+  centralBackground: string;   // '' — decoration channel
+  stampAreaBackground: string; // '' — decoration channel
+}
+```
+
+The studio's working colours seed from this map (`makeDefaultStateFor` in
+`useWalletStudio.ts`), so an uncustomized pass renders at template quality.
+While the four face channels still equal the seed,
+`resolvePreviewColorChannels` (in `preview-design-builder.ts`, shared by the
+review step, the studio canvas and the template modal) omits `studioColors`
+and `hexBackgroundColor` and both platform previews paint the full palette
+gradient face. Once the user customises any face channel, the explicit flat
+surface takes over. The design score (`useDesignScore`) and the
+"customized" badge (`hasCustomDesign`) use the same seed to decide whether the
+design has been touched.
 
 ## 4. Type scale
 

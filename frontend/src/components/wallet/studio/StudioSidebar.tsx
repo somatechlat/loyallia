@@ -74,6 +74,7 @@ export function StudioSidebar({
             fields={state.fields}
             cardType={state.cardType}
             barcodeFormat={state.barcode.format}
+            platformView={state.ui.platformView}
             onUpdateFields={updateFields}
           />
         );

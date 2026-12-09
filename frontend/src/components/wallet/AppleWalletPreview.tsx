@@ -32,6 +32,16 @@ import {
   type ReadableCardColors,
 } from '@/components/wallet/utils/colors';
 import {
+  darkenOverlayCss,
+  detailChromeCss,
+  glassPlateCss,
+  isDarkFace,
+  scrimOverlayCss,
+  stripFadeMaskCss,
+  stripTopHighlightCss,
+} from '@/components/wallet/image-effects';
+import { useLogoGlassPlate } from '@/hooks/useLogoGlassPlate';
+import {
   normalizeBackFields,
   mergeBackFields,
 } from '@/components/wallet/types/pass-schema';
@@ -41,10 +51,6 @@ import {
   type PreviewAppleField,
   type PreviewWalletDesign,
 } from './apple-wallet-helpers';
-
-// Re-export for consumers that imported this symbol from AppleWalletPreview
-;
-;
 
 /**
  * Preview design slice with the user's wallet_studio palette. Optional and
@@ -193,6 +199,9 @@ export function AppleWalletCard({
   const isCoupon = passStyle === 'coupon';
   const isGeneric = passStyle === 'generic';
   const backgroundImage = walletDesign?.appleBackgroundUrl;
+  const appleLogoSrc = walletDesign?.appleLogoUrl || walletDesign?.appleLogo2xUrl || logoPreview;
+  const logoPlate = useLogoGlassPlate(appleLogoSrc, face.base);
+  const darkFace = isDarkFace(face.base);
   const ctx = buildContext(form, cardTypeConfig, customerName, t);
   const crops = walletDesign?.imageCrops;
 
@@ -452,6 +461,9 @@ export function AppleWalletCard({
               style={applyCropStyle({ crop: crops?.background })}
               onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
             />
+            {/* Image-effects mirror (§2.1 background): darken pass + face scrim */}
+            <div className="absolute inset-0" style={darkenOverlayCss()} aria-hidden />
+            <div className="absolute inset-0" style={{ backgroundImage: scrimOverlayCss(face.base) }} aria-hidden />
           </div>
         )}
 
@@ -474,10 +486,11 @@ export function AppleWalletCard({
               src={heroImage}
               alt={t('wallet.studio.images.hero')}
               className="absolute inset-0 w-full h-full object-cover"
-              style={cropToStyle(crops?.strip ?? crops?.heroImage)}
+              style={{ ...cropToStyle(crops?.strip ?? crops?.heroImage), ...stripFadeMaskCss() }}
               onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
             />
-            <div className="absolute inset-x-0 bottom-0 h-10" style={{ background: `linear-gradient(to bottom, transparent, ${face.base})` }} />
+            {/* Image-effects mirror (§2.1 strip): 1px top highlight over the baked bottom fade */}
+            <div className="absolute inset-x-0 top-0 h-px" style={stripTopHighlightCss()} aria-hidden />
           </div>
         )}
 
@@ -485,9 +498,12 @@ export function AppleWalletCard({
         <div className={`relative shrink-0 px-3 flex items-center gap-2.5 ${CARD_CHROME.headerGlass} ${hasStrip ? 'pt-2.5 pb-2' : 'pt-3 pb-2'}`}>
           {/* Logo chip */}
           {(walletDesign?.appleLogoUrl || walletDesign?.appleLogo2xUrl || logoPreview) ? (
-            <div className={`shrink-0 w-[52px] h-[36px] ${CARD_RADIUS.chip} overflow-hidden ${CARD_CHROME.logoRing} bg-white/10 flex items-center justify-center`}>
+            <div
+              className={`shrink-0 w-[52px] h-[36px] ${CARD_RADIUS.chip} overflow-hidden ${CARD_CHROME.logoRing} bg-white/10 flex items-center justify-center`}
+              style={logoPlate ? glassPlateCss(darkFace) : undefined}
+            >
               <img
-                src={walletDesign?.appleLogoUrl || walletDesign?.appleLogo2xUrl || logoPreview!}
+                src={appleLogoSrc!}
                 alt={t('wallet.studio.images.logo')}
                 className="w-full h-full object-contain"
                 style={cropToStyle(crops?.logo)}
@@ -553,7 +569,7 @@ export function AppleWalletCard({
               src={walletDesign?.appleThumbnailUrl || walletDesign?.appleThumbnail2xUrl || heroImage}
               alt={t('wallet.studio.images.icon')}
               className={`w-10 h-10 ${CARD_RADIUS.chip} object-cover ${CARD_CHROME.logoRing} shrink-0`}
-              style={cropToStyle(crops?.thumbnail ?? crops?.heroImage ?? crops?.strip)}
+              style={{ ...cropToStyle(crops?.thumbnail ?? crops?.heroImage ?? crops?.strip), ...detailChromeCss(darkFace) }}
               onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
             />
           )}

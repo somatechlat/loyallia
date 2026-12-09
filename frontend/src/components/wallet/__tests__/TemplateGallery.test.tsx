@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n';
 import { TemplateGallery } from '@/components/wallet/studio/TemplateGallery';
+import { getCardPalette } from '@/components/wallet/design-system';
 import { SYSTEM_TEMPLATES, CARD_TYPE_ORDER } from '@/components/wallet/templates/registry';
 
 function renderGallery(overrides: Partial<React.ComponentProps<typeof TemplateGallery>> = {}) {
@@ -159,8 +160,11 @@ describe('TemplateGallery', () => {
   it('renders live mini preview with design-system palette base', () => {
     renderGallery();
     const preview = screen.getByTestId('template-preview-stamp-cafe-artesanal') as HTMLElement;
-    // Café Artesanal uses the stamp palette (#B45309 base), jsdom-normalised
-    expect(preview.style.backgroundColor.replace(/\s/g, '')).toBe('rgb(180,83,9)');
+    // Café Artesanal paints from the stamp palette base (design-system), jsdom-normalised
+    const palette = getCardPalette('stamp');
+    const normalized = document.createElement('div');
+    normalized.style.backgroundColor = palette.base;
+    expect(preview.style.backgroundColor.replace(/\s/g, '')).toBe(normalized.style.backgroundColor.replace(/\s/g, ''));
   });
 
   it('renders correct template name and description on card', () => {

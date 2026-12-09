@@ -12,7 +12,7 @@ import { useI18n } from '@/lib/i18n';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import { LockedFeature } from './LockedFeature';
 import { FieldLimitIndicator } from './FieldLimitIndicator';
-import type { UnifiedField, FieldGroup, CardType } from '@/components/wallet/types/unified-state';
+import type { UnifiedField, FieldGroup, CardType, PlatformView } from '@/components/wallet/types/unified-state';
 import { validateFieldGroupLimits, canAddFieldToGroup, getCombinedLimitWarning } from '@/components/wallet/utils/field-validation';
 import { FieldCard } from './FieldCard';
 
@@ -20,20 +20,35 @@ export interface FieldStudioProps {
   fields: UnifiedField[];
   cardType: CardType;
   barcodeFormat?: string;
+  /**
+   * Active platform surface. The editor shows exactly the fields that appear
+   * on the selected platform(s): 'apple' → Apple-visible fields only,
+   * 'google' → Google-visible only, 'both' → everything with platform chips.
+   */
+  platformView?: PlatformView;
   onUpdateFields: (fields: UnifiedField[] | ((prev: UnifiedField[]) => UnifiedField[])) => void;
+}
+
+/** True when the field renders on the given platform surface. */
+function isVisibleOn(field: UnifiedField, view: PlatformView): boolean {
+  if (view === 'apple') return field.showOnApple;
+  if (view === 'google') return field.showOnGoogle;
+  return field.showOnApple || field.showOnGoogle;
 }
 
 const FIELD_GROUPS: FieldGroup[] = ['header', 'primary', 'secondary', 'auxiliary', 'back'];
 
-function createEmptyField(group: FieldGroup, order: number): UnifiedField {
+function createEmptyField(group: FieldGroup, order: number, view: PlatformView = 'both'): UnifiedField {
   return {
     id: `field-${crypto.randomUUID()}`,
     label: '',
     value: '',
     fieldGroup: group,
     order,
-    showOnApple: true,
-    showOnGoogle: true,
+    // A field created while designing one surface belongs to that surface —
+    // editing "Apple" must not silently publish the field to Google too.
+    showOnApple: view !== 'google',
+    showOnGoogle: view !== 'apple',
     isDynamic: false,
     dataType: 'text',
     appleOptions: {},
@@ -72,7 +87,7 @@ function ArrowDownIcon({ className }: { className?: string }) {
 
 /* ── Component ────────────────────────────────────────────────────── */
 
-export function FieldStudio({ fields, cardType, barcodeFormat, onUpdateFields }: FieldStudioProps) {
+export function FieldStudio({ fields, cardType, barcodeFormat, platformView = 'both', onUpdateFields }: FieldStudioProps) {
   const { t } = useI18n();
   const planFeatures = usePlanFeatures();
   const [dragOverGroup, setDragOverGroup] = useState<FieldGroup | null>(null);
@@ -91,12 +106,15 @@ export function FieldStudio({ fields, cardType, barcodeFormat, onUpdateFields }:
     const map = new Map<FieldGroup, UnifiedField[]>();
     for (const group of FIELD_GROUPS) {
       const groupFields = fields
-        .filter((f) => f.fieldGroup === group)
+        // Platform-scoped editing: only fields that render on the selected
+        // surface are editable here. A field hidden on the active platform is
+        // invisible on the issued pass too, so it must not occupy the editor.
+        .filter((f) => f.fieldGroup === group && isVisibleOn(f, platformView))
         .sort((a, b) => a.order - b.order);
       map.set(group, groupFields);
     }
     return map;
-  }, [fields]);
+  }, [fields, platformView]);
 
   const handleUpdateField = useCallback(
     (fieldId: string, partial: Partial<UnifiedField>) => {
@@ -117,12 +135,17 @@ export function FieldStudio({ fields, cardType, barcodeFormat, onUpdateFields }:
   const handleToggleVisibility = useCallback(
     (fieldId: string, visible: boolean) => {
       onUpdateFields((prev) =>
-        prev.map((f) =>
-          f.id === fieldId ? { ...f, showOnApple: visible, showOnGoogle: visible } : f
-        )
+        prev.map((f) => {
+          if (f.id !== fieldId) return f;
+          // Visibility toggles only the active platform surface(s) —
+          // never both at once. 'both' intentionally affects both.
+          if (platformView === 'apple') return { ...f, showOnApple: visible };
+          if (platformView === 'google') return { ...f, showOnGoogle: visible };
+          return { ...f, showOnApple: visible, showOnGoogle: visible };
+        })
       );
     },
-    [onUpdateFields]
+    [onUpdateFields, platformView]
   );
 
   const handleAddField = useCallback(
@@ -130,10 +153,10 @@ export function FieldStudio({ fields, cardType, barcodeFormat, onUpdateFields }:
       const groupFields = fields.filter((f) => f.fieldGroup === group);
       if (!canAddFieldToGroup(fields, group, cardType, barcodeFormat)) return;
 
-      const newField = createEmptyField(group, groupFields.length);
+      const newField = createEmptyField(group, groupFields.length, platformView);
       onUpdateFields((prev) => [...prev, newField]);
     },
-    [fields, cardType, barcodeFormat, onUpdateFields]
+    [fields, cardType, barcodeFormat, platformView, onUpdateFields]
   );
 
   /* ── Drag & drop ────────────────────────────────────────────────── */
@@ -311,6 +334,7 @@ export function FieldStudio({ fields, cardType, barcodeFormat, onUpdateFields }:
                     <FieldCard
                       field={field}
                       cardType={cardType}
+                      platformView={platformView}
                       onUpdateField={handleUpdateField}
                       onDeleteField={handleDeleteField}
                       onToggleVisibility={handleToggleVisibility}

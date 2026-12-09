@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from 'react';
 import { programsApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import type { WalletPassStudioState, CardType } from '@/components/wallet/types/unified-state';
-import { createDefaultState } from '@/hooks/useWalletStudio';
+import { createDefaultState, makeDefaultStateFor } from '@/hooks/useWalletStudio';
 import { parseWalletDesignFromMetadata } from '@/components/wallet/serialization';
 import { persistProgramDesign } from '@/components/wallet/services/program-design';
 import { useI18n } from '@/lib/i18n';
@@ -34,7 +34,8 @@ export default function ProgramDesignPage() {
       metadataRef.current = p.metadata ?? {};
       try {
         const design = parseWalletDesignFromMetadata(p.metadata);
-        setWalletDesign(prev => ({ ...prev, ...design, name: p.name, cardType: (p.card_type as CardType) || prev.cardType }));
+        const cardType = (p.card_type as CardType) || 'stamp';
+        setWalletDesign({ ...makeDefaultStateFor(cardType), ...design, name: p.name, cardType });
       } catch (err) {
         toast.error(err instanceof Error ? err.message : String(err));
       }

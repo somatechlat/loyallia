@@ -154,7 +154,7 @@ Every AI-facing surface of the platform, its trust zone and its authorization ga
 | ID | Surface | Entry point (code path) | Consumer | Auth gate | Trust zone | Status |
 |----|---------|------------------------|----------|-----------|-----------|--------|
 | S1 | Dashboard chatbot | `frontend/src/components/chat/Chatbot.tsx` → `frontend/src/app/api/chat/route.ts` → `/api/v1/tenants/me/ai-chat/` | Tenant users (MANAGER+) | JWT Bearer + `ai_assistant` feature + `ai_queries_month` quota | Untrusted (browser) → Edge → Trusted | Implemented |
-| S2 | Design endpoints (Kimi/Groq) | `backend/apps/ai/urls.py`: `generate-template/`, `suggest-colors/`, `critique-design/`, `suggest-stamp-icons/`, `suggest-layout/` (`/api/v1/ai/…`) | Wallet Studio | JWT + tenant + plan quota (`AIQueryLog` per call) | Trusted (Django) → external Groq API | Implemented |
+| S2 | Design endpoints (Loyallia Designer Engine) | `backend/apps/ai/urls.py`: `generate-template/`, `suggest-colors/`, `critique-design/`, `suggest-stamp-icons/`, `suggest-layout/` (`/api/v1/ai/…`) | Wallet Studio | JWT + tenant + plan quota (`AIQueryLog` per call) | Trusted (Django) → external OpenAI-compatible provider | Implemented |
 | S3 | Agent data plane | `backend/apps/agent_api/` — 5 read-only GETs (`/agent/context/`, `/agent/customers/summary/`, `/agent/programs/`, `/agent/analytics/overview/`, `/agent/transactions/recent/`) | External AI agents | `AgentAPIKeyAuth` (per-tenant API key, `agent_api` feature, `api_calls_day` quota) | Trusted, API-key gated | Implemented |
 | S4 | Agent key management | `backend/apps/agent_api/` — `GET/POST /agent/keys/`, `DELETE /agent/keys/{id}/` | Tenant OWNER / SUPER_ADMIN | JWT + OWNER role | Trusted | Implemented |
 | S5 | Agent control plane (Django → Agent Zero) | `backend/apps/tenants/services/ai_proxy.py` → agent HTTP API (`api_message`, `api_terminate_chat`, `agent_profiles`) | Platform only (never client-direct) | Vault `ai_agent_api_key` (`X-API-KEY`) | Isolated network | `api_message` + `api_terminate_chat` Implemented; `agent_profiles` **V3 target** |
@@ -598,7 +598,7 @@ printed.
 |----|-----------|
 | LOYALLIA-DOC-ARCHITECTURE | Platform architecture parent document |
 | LOYALLIA-DOC-AGENT_ARCHITECTURE | Superseded predecessor (V1/V2 as-built); content merged into §8/§12/§14 of this document |
-| LOYALLIA-DOC-SRS-007-AI-INTEGRATION | Groq/Kimi design-endpoint surface (S2) |
+| LOYALLIA-DOC-SRS-007-AI-INTEGRATION | Designer Engine design-endpoint surface (S2) |
 | LOYALLIA-DOC-MAINT-PLAN-001 | Maintenance plan: vendor-sync, release gates, defect workflow |
 | LOYALLIA-DOC-AGENT-V3-TEST-001 | Test & verification plan for this architecture |
 | LOYALLIA-DOC-BE-AGENT-API-001 | Agent data plane (S3/S4) |
@@ -616,7 +616,7 @@ printed.
 | `backend/apps/tenants/api.py` (`/me/ai-chat/`) | Chat pipeline: gates, quota, binding, metering, audit |
 | `backend/apps/ai/chat_api.py` | Session lifecycle (`/me/ai-chat/session/`, `/me/ai-chat/end/`) |
 | `backend/apps/ai/models.py` | `AIQueryLog`, `AIChatSession` (`resolve_for_tenant`, `bind`) |
-| `backend/apps/ai/` (`services/kimi_service.py`, `urls.py`) | Design endpoints (S2) |
+| `backend/apps/ai/` (`services/designer_engine.py`, `urls.py`) | Design endpoints (S2) |
 | `backend/apps/agent_api/` | Agent data plane + key management (S3/S4) |
 | `backend/apps/billing/fixtures/subscription_plans.json` | Plan binding matrix (§8) |
 | `backend/common/plan_enforcement.py`, `backend/common/vault.py` | Quotas, feature gates, secret access |

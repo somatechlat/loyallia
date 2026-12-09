@@ -7,7 +7,7 @@
 
 import React, { useState, useCallback } from 'react';
 import { useI18n } from '@/lib/i18n';
-import type { UnifiedField, CardType } from '@/components/wallet/types/unified-state';
+import type { UnifiedField, CardType, PlatformView } from '@/components/wallet/types/unified-state';
 import type { FieldDataType } from '@/components/wallet/types/unified-field';
 import { DynamicTemplatePicker } from './DynamicTemplatePicker';
 import { NotificationConfigInline } from './NotificationConfigInline';
@@ -15,6 +15,11 @@ import { NotificationConfigInline } from './NotificationConfigInline';
 export interface FieldCardProps {
   field: UnifiedField;
   cardType: CardType;
+  /**
+   * Active platform surface. The Apple/Google visibility chips show only the
+   * selected surface(s) — editing "Apple" never exposes Google toggles.
+   */
+  platformView?: PlatformView;
   onUpdateField: (id: string, partial: Partial<UnifiedField>) => void;
   onDeleteField: (id: string) => void;
   onToggleVisibility: (id: string, visible: boolean) => void;
@@ -90,6 +95,7 @@ function BellIcon({ className, active }: { className?: string; active?: boolean 
 export function FieldCard({
   field,
   cardType,
+  platformView = 'both',
   onUpdateField,
   onDeleteField,
   onToggleVisibility,
@@ -97,7 +103,10 @@ export function FieldCard({
   const { t } = useI18n();
   const [expandedNotifications, setExpandedNotifications] = useState<Record<string, boolean>>({});
 
-  const isVisible = field.showOnApple || field.showOnGoogle;
+  const showAppleChip = platformView !== 'google';
+  const showGoogleChip = platformView !== 'apple';
+  const isVisible =
+    (showAppleChip && field.showOnApple) || (showGoogleChip && field.showOnGoogle);
   const isPrimary = field.fieldGroup === 'primary';
   const notificationsActive = Boolean(
     (typeof field.notifications?.appleChangeMessage === 'object' && field.notifications.appleChangeMessage?.enabled) ||
@@ -230,25 +239,29 @@ export function FieldCard({
           <span className="text-neutral-700 dark:text-neutral-300">{t('wallet.studio.field.dynamic')}</span>
         </label>
 
-        <label className="flex items-center gap-1 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={field.showOnApple}
-            onChange={(e) => onUpdateField(field.id, { showOnApple: e.target.checked })}
-            className="w-3 h-3 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-          />
-          <AppleIcon className="w-3.5 h-3.5" />
-        </label>
+        {showAppleChip && (
+          <label className="flex items-center gap-1 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={field.showOnApple}
+              onChange={(e) => onUpdateField(field.id, { showOnApple: e.target.checked })}
+              className="w-3 h-3 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+            />
+            <AppleIcon className="w-3.5 h-3.5" />
+          </label>
+        )}
 
-        <label className="flex items-center gap-1 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={field.showOnGoogle}
-            onChange={(e) => onUpdateField(field.id, { showOnGoogle: e.target.checked })}
-            className="w-3 h-3 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-          />
-          <GoogleIcon className="w-3.5 h-3.5" />
-        </label>
+        {showGoogleChip && (
+          <label className="flex items-center gap-1 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={field.showOnGoogle}
+              onChange={(e) => onUpdateField(field.id, { showOnGoogle: e.target.checked })}
+              className="w-3 h-3 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+            />
+            <GoogleIcon className="w-3.5 h-3.5" />
+          </label>
+        )}
 
         <button
           type="button"

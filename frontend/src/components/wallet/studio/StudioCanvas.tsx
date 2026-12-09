@@ -14,12 +14,15 @@ import type { WalletPassStudioState, PlatformView, BarcodeFormat } from '@/compo
 import { AppleWalletCard, AppleWalletBackCard } from '@/components/wallet/AppleWalletPreview';
 import { GoogleWalletCard, GoogleWalletBackCard } from '@/components/wallet/GoogleWalletPreview';
 import { mapFieldsToApple, mapFieldsToGoogleRows } from '@/components/wallet/utils/field-mappers';
+import { resolvePreviewColorChannels } from '@/components/wallet/preview-design-builder';
 import { buildContext, resolveLegacyTemplate } from '@/components/wallet/apple-wallet-helpers';
 
 export interface StudioCanvasProps {
   state: WalletPassStudioState;
   platformView: PlatformView;
   showBack: boolean;
+  /** Draw the device chrome around the previews (toggleable phone shell). */
+  showDeviceFrame?: boolean;
   zoom?: number;
 }
 
@@ -49,6 +52,13 @@ function buildWalletDesign(state: WalletPassStudioState) {
   // Custom fields map to Google `object.textModulesData['<id>']` rows too —
   // the legacy strict mapper dropped them (see field-mappers parity notes).
   const googleRows = mapFieldsToGoogleRows(state.fields);
+  // Colour channels shared with the review step and template modal — see
+  // resolvePreviewColorChannels: untouched seeds paint the palette gradient.
+  const colorChannels = resolvePreviewColorChannels(
+    state.colors,
+    state.cardType,
+    state.google.hexBackgroundColor,
+  );
 
   return {
     provider: state.ui.platformView === 'google' ? 'google' : 'apple',
@@ -133,17 +143,12 @@ function buildWalletDesign(state: WalletPassStudioState) {
     google: {
       passType: state.google.passType,
       programName: state.google.programName || state.name,
-      hexBackgroundColor: state.google.hexBackgroundColor || state.colors.background,
+      hexBackgroundColor: colorChannels.googleHexBackground,
       messages: state.google.messages.map((m: { header: string; body: string }) => ({ header: m.header, body: m.body })),
     },
     // User's palette tab — drives both preview faces and the derived
     // readable text colours (see resolveGoogleSurface / resolveAppleFace).
-    studioColors: {
-      background: state.colors.background,
-      foreground: state.colors.foreground,
-      label: state.colors.label,
-      accent: state.colors.accent,
-    },
+    studioColors: colorChannels.studioColors,
     googleAdvanced: {
       reviewStatus: state.google.reviewStatus,
       allowMultipleUsers: state.google.allowMultipleUsers,
@@ -212,7 +217,7 @@ function buildSelectedType(state: WalletPassStudioState) {
   };
 }
 
-export function StudioCanvas({ state, platformView, showBack, zoom = 1 }: StudioCanvasProps) {
+export function StudioCanvas({ state, platformView, showBack, showDeviceFrame = true, zoom = 1 }: StudioCanvasProps) {
   const { t } = useI18n();
   const form = React.useMemo(() => buildForm(state), [state.name, state.apple.description, state.colors.background, state.colors.foreground, state.colors.label, state.colors.accent, state.colors.centralBackground, state.colors.stampAreaBackground, state.cardType, state.images.strip?.url, state.barcode.message, state.barcode.altText]);
   const selectedType = React.useMemo(() => buildSelectedType(state), [state.cardType]);
@@ -325,6 +330,7 @@ export function StudioCanvas({ state, platformView, showBack, zoom = 1 }: Studio
                   form={form}
                   walletDesign={walletDesign}
                   cardTypeConfig={cardTypeConfig}
+                  deviceFrame={showDeviceFrame}
                   backFields={sharedBackFields}
                   backLinks={sharedBackLinks}
                 />
@@ -337,6 +343,7 @@ export function StudioCanvas({ state, platformView, showBack, zoom = 1 }: Studio
                   barcodeType={barcodeType}
                   walletDesign={walletDesign}
                   cardTypeConfig={cardTypeConfig}
+                  deviceFrame={showDeviceFrame}
                 />
               )}
               <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('wallet.studio.canvas.appleWallet')}</span>
@@ -355,6 +362,7 @@ export function StudioCanvas({ state, platformView, showBack, zoom = 1 }: Studio
                   logoPreview={logoPreview}
                   walletDesign={walletDesign}
                   cardTypeConfig={cardTypeConfig}
+                  deviceFrame={showDeviceFrame}
                   backFields={sharedBackFields}
                   backLinks={sharedBackLinks}
                   infoModule={googleInfoModule}
@@ -368,6 +376,7 @@ export function StudioCanvas({ state, platformView, showBack, zoom = 1 }: Studio
                   barcodeType={barcodeType}
                   walletDesign={walletDesign}
                   cardTypeConfig={cardTypeConfig}
+                  deviceFrame={showDeviceFrame}
                 />
               )}
               <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{t('wallet.studio.canvas.googleWallet')}</span>

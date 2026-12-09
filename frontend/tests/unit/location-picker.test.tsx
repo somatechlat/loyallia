@@ -1,13 +1,14 @@
 /**
- * LocationPicker — maps config validation, search wiring and pin visibility.
+ * LocationPicker — maps defaults, search wiring and pin visibility.
  *
- * Regression coverage for the broken-map bug: missing NEXT_PUBLIC_* map vars
- * must render a clear Spanish configuration notice (never a silent empty
- * search or an invisible marker), search failures must surface inline, and a
- * pin must always be visible (default center before any coordinates are set).
+ * Regression coverage for the broken-map bug: the map must ALWAYS render with
+ * safe open-source defaults (public Nominatim + locally served Leaflet icons),
+ * env vars only override those defaults (e.g. self-hosted Nominatim), search
+ * failures must surface inline, and a pin must always be visible (default
+ * center before any coordinates are set).
  *
  * react-leaflet is stubbed so this test exercises OUR logic, not Leaflet's
- * canvas. The pure helpers (env validation + Nominatim URL builders) are
+ * canvas. The pure helpers (env defaults + Nominatim URL builders) are
  * tested directly.
  */
 import React from 'react';
@@ -15,12 +16,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
 import { I18nProvider } from '@/lib/i18n';
-import {
-  getMapsConfigError,
-  buildNominatimSearchUrl,
-  buildNominatimReverseUrl,
-  MAPS_REQUIRED_ENV_VARS,
-} from '@/lib/constants';
+import { buildNominatimSearchUrl, buildNominatimReverseUrl } from '@/lib/constants';
 import LocationPicker from '@/components/maps/LocationPicker';
 
 vi.mock('leaflet', () => {
@@ -78,43 +74,26 @@ afterEach(() => {
   for (const key of ENV_KEYS) delete process.env[key];
 });
 
-describe('getMapsConfigError', () => {
-  it('returns a Spanish message listing every missing variable', () => {
-    const error = getMapsConfigError({});
-    expect(error).toBeTruthy();
-    expect(error).toContain('Configuración de mapas');
-    for (const key of MAPS_REQUIRED_ENV_VARS) {
-      expect(error).toContain(key);
-    }
+describe('maps config defaults', () => {
+  it('falls back to the public Nominatim + locally served Leaflet icons when env vars are missing', async () => {
+    for (const key of ENV_KEYS) delete process.env[key];
+    vi.resetModules();
+    const mod = await import('@/lib/constants');
+    expect(mod.NOMINATIM_URL).toBe('https://nominatim.openstreetmap.org/search');
+    expect(mod.NOMINATIM_REVERSE_URL).toBe('https://nominatim.openstreetmap.org/reverse');
+    expect(mod.LEAFLET_ICON_URL).toBe('/leaflet');
   });
 
-  it('lists only the missing variables', () => {
-    const error = getMapsConfigError({
-      NEXT_PUBLIC_NOMINATIM_URL: 'https://nominatim.example.test',
-      NEXT_PUBLIC_NOMINATIM_REVERSE_URL: 'https://nominatim.example.test/reverse',
-    });
-    expect(error).toContain('NEXT_PUBLIC_LEAFLET_ICON_URL');
-    expect(error).not.toContain('NEXT_PUBLIC_NOMINATIM_URL,');
-  });
-
-  it('returns null when everything is configured', () => {
-    expect(
-      getMapsConfigError({
-        NEXT_PUBLIC_NOMINATIM_URL: 'https://nominatim.example.test',
-        NEXT_PUBLIC_NOMINATIM_REVERSE_URL: 'https://nominatim.example.test/reverse',
-        NEXT_PUBLIC_LEAFLET_ICON_URL: 'https://cdn.example.test/leaflet',
-      })
-    ).toBeNull();
-  });
-
-  it('treats empty strings as missing', () => {
-    expect(
-      getMapsConfigError({
-        NEXT_PUBLIC_NOMINATIM_URL: '',
-        NEXT_PUBLIC_NOMINATIM_REVERSE_URL: 'https://nominatim.example.test/reverse',
-        NEXT_PUBLIC_LEAFLET_ICON_URL: 'https://cdn.example.test/leaflet',
-      })
-    ).toContain('NEXT_PUBLIC_NOMINATIM_URL');
+  it('honours env overrides (e.g. self-hosted Nominatim)', async () => {
+    process.env.NEXT_PUBLIC_NOMINATIM_URL = 'https://nominatim.example.test';
+    process.env.NEXT_PUBLIC_NOMINATIM_REVERSE_URL = 'https://nominatim.example.test/reverse';
+    process.env.NEXT_PUBLIC_LEAFLET_ICON_URL = 'https://cdn.example.test/leaflet';
+    vi.resetModules();
+    const mod = await import('@/lib/constants');
+    expect(mod.NOMINATIM_URL).toBe('https://nominatim.example.test');
+    expect(mod.NOMINATIM_REVERSE_URL).toBe('https://nominatim.example.test/reverse');
+    expect(mod.LEAFLET_ICON_URL).toBe('https://cdn.example.test/leaflet');
+    vi.resetModules();
   });
 });
 
@@ -133,15 +112,13 @@ describe('Nominatim URL builders', () => {
   });
 });
 
-describe('LocationPicker configuration guard', () => {
-  it('renders a Spanish configuration notice when map env vars are missing', () => {
+describe('LocationPicker always renders with defaults', () => {
+  it('renders the map even when no map env vars are set (open-source defaults)', () => {
     for (const key of ENV_KEYS) delete process.env[key];
     renderPicker();
-    const notice = screen.getByTestId('maps-config-error');
-    expect(notice.textContent).toContain('Configuración de mapas incompleta');
-    expect(notice.textContent).toContain('NEXT_PUBLIC_NOMINATIM_URL');
-    // No map must be rendered on a broken configuration.
-    expect(screen.queryByTestId('mock-map')).toBeNull();
+    expect(screen.getByTestId('mock-map')).toBeTruthy();
+    // The old blocking configuration notice must never come back.
+    expect(screen.queryByTestId('maps-config-error')).toBeNull();
   });
 
   it('renders the map when the env vars are configured', () => {

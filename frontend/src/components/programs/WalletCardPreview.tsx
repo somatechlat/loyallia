@@ -98,6 +98,13 @@ export default function WalletCardPreview({
     () => (walletDesign?.barcode?.format ? mapBarcodeFormat(walletDesign.barcode.format) : barcodeType),
     [walletDesign, barcodeType]
   );
+  // Fall back to the studio state's card-type decoration when the caller does
+  // not pass one (e.g. the creation wizard's review step), so the preview shows
+  // the configured stamp grid / coupon / VIP layout instead of factory defaults.
+  const resolvedCardTypeConfig = useMemo(
+    () => cardTypeConfig ?? walletDesign?.cardTypeConfig,
+    [cardTypeConfig, walletDesign?.cardTypeConfig]
+  );
   const resolvedLogo = logoPreview ?? walletDesign?.images.logo?.url ?? null;
   const resolvedStrip = stripPreview ?? walletDesign?.images.strip?.url ?? null;
 
@@ -125,7 +132,7 @@ export default function WalletCardPreview({
               form={form}
               customerName={customerName}
               walletDesign={previewDesign}
-              cardTypeConfig={cardTypeConfig}
+              cardTypeConfig={resolvedCardTypeConfig}
               deviceFrame={false}
             />
           ) : (
@@ -137,7 +144,7 @@ export default function WalletCardPreview({
               barcodeType={resolvedBarcode}
               customerName={customerName}
               walletDesign={previewDesign}
-              cardTypeConfig={cardTypeConfig}
+              cardTypeConfig={resolvedCardTypeConfig}
               deviceFrame={false}
             />
           )
@@ -146,7 +153,7 @@ export default function WalletCardPreview({
             form={form}
             logoPreview={resolvedLogo}
             walletDesign={previewDesign}
-            cardTypeConfig={cardTypeConfig}
+            cardTypeConfig={resolvedCardTypeConfig}
             deviceFrame={false}
           />
         ) : (
@@ -158,7 +165,7 @@ export default function WalletCardPreview({
             barcodeType={resolvedBarcode}
             customerName={customerName}
             walletDesign={previewDesign}
-            cardTypeConfig={cardTypeConfig}
+            cardTypeConfig={resolvedCardTypeConfig}
             deviceFrame={false}
           />
         )}

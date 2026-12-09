@@ -13,6 +13,7 @@ import type { WalletPassStudioState, BarcodeFormat } from '@/components/wallet/t
 import { AppleWalletCard } from '@/components/wallet/AppleWalletPreview';
 import { GoogleWalletCard } from '@/components/wallet/GoogleWalletPreview';
 import { mapFieldsToApple, mapFieldsToGoogle } from '@/components/wallet/utils/field-mappers';
+import { resolvePreviewColorChannels } from '@/components/wallet/preview-design-builder';
 import {
   getCardPalette,
   CARD_TYPE_SCALE,
@@ -72,8 +73,16 @@ type TextAlignment = 'PKTextAlignmentLeft' | 'PKTextAlignmentCenter' | 'PKTextAl
 function buildPreviewWalletDesign(state: WalletPassStudioState) {
   const appleFields = mapFieldsToApple(state.fields);
   const googleRows = mapFieldsToGoogle(state.fields);
+  // Shared colour contract (see resolvePreviewColorChannels): the Google
+  // surface colour travels on `form.background_color` for this builder.
+  const colorChannels = resolvePreviewColorChannels(
+    state.colors,
+    state.cardType,
+    state.google.hexBackgroundColor,
+  );
 
   return {
+    studioColors: colorChannels.studioColors,
     appleLogoUrl: state.images.logo?.url ?? '',
     appleLogo2xUrl: state.images.logo2x?.url ?? '',
     appleStripUrl: state.images.strip?.url ?? '',
@@ -389,10 +398,15 @@ export function TemplatePreviewModal({ template, designState, onClose, onUse }: 
 
   const { form, walletDesign, cardTypeConfig, barcodeType, logoPreview, stripPreview } = React.useMemo(() => {
     if (designState) {
+      const colorChannels = resolvePreviewColorChannels(
+        designState.colors,
+        designState.cardType,
+        designState.google.hexBackgroundColor,
+      );
       const form = {
         name: designState.name,
         description: designState.apple.description,
-        background_color: designState.colors.background,
+        background_color: colorChannels.googleHexBackground,
         text_color: designState.colors.foreground,
         central_background: designState.colors.centralBackground || '',
         stamp_area_background: designState.colors.stampAreaBackground || '',
@@ -408,17 +422,24 @@ export function TemplatePreviewModal({ template, designState, onClose, onUse }: 
         stripPreview: designState.images.strip?.url ?? null,
       };
     }
+    const colorChannels = resolvePreviewColorChannels(
+      template.colors,
+      template.paletteKey,
+      template.google.hexBackgroundColor,
+    );
     const form = {
       name: template.name,
       description: template.description,
-      background_color: template.colors.background,
+      background_color: colorChannels.googleHexBackground,
       text_color: template.colors.foreground,
       card_type: template.cardType,
       strip_image_url: undefined,
     };
     return {
       form,
-      walletDesign: undefined,
+      // The template's palette drives both faces while its colours are the
+      // palette seed; customised template colours become the flat surface.
+      walletDesign: { studioColors: colorChannels.studioColors },
       cardTypeConfig: template.cardTypeConfig,
       barcodeType: mapBarcodeFormat(template.barcode.format),
       logoPreview: null,

@@ -29,7 +29,8 @@ import {
   getDefaultProgramNotifications,
   type ProgramNotificationSettings,
 } from '@/components/wallet/types/wallet-settings';
-import { CARD_TYPE_METADATA, DEFAULT_COLORS, DEFAULT_BARCODE } from '@/components/wallet/constants';
+import { CARD_TYPE_METADATA, DEFAULT_BARCODE } from '@/components/wallet/constants';
+import { getStudioSeedColors } from '@/components/wallet/design-system';
 import { getDefaultBackContent, isBackContentEmptyOrDefault } from '@/components/wallet/utils/back-content-defaults';
 
 /** Durable design — everything except ephemeral view chrome. */
@@ -147,7 +148,7 @@ export function makeDefaultStateFor(
     name: '',
     cardType,
     industry: 'food',
-    colors: { ...DEFAULT_COLORS },
+    colors: { ...getStudioSeedColors(cardType) },
     images: {},
     fields: [],
     cardTypeConfig: getDefaultCardTypeConfig(cardType),
@@ -170,7 +171,9 @@ export function makeDefaultStateFor(
     google: {
       passType: meta.googlePassType,
       programName: 'Loyallia Rewards',
-      hexBackgroundColor: DEFAULT_COLORS.background,
+      // '' = no explicit user choice: the Google surface paints the palette
+      // gradient until the user picks a background colour.
+      hexBackgroundColor: '',
       reviewStatus: 'UNDER_REVIEW',
       allowMultipleUsers: 'ONE_USER_ALL_DEVICES',
       messages: [],
@@ -185,6 +188,7 @@ export function makeDefaultStateFor(
       activeTab: 'images',
       platformView: 'both',
       showBack: false,
+      showDeviceFrame: true,
       zoom: 1,
       showGrid: false,
       isModified: false,

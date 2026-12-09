@@ -245,6 +245,8 @@ export interface WalletPassStudioState {
     activeTab: ActiveTab;
     platformView: PlatformView;
     showBack: boolean;
+    /** Draw the device chrome around previews (iPhone/Pixel shell). */
+    showDeviceFrame: boolean;
     zoom: number;
     showGrid?: boolean;
     appliedTemplateId?: string;
