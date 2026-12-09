@@ -19,7 +19,7 @@ from django.test.client import Client
 from apps.ai.models import AIChatSession, AIQueryLog
 from apps.authentication.models import UserRole
 from apps.billing.models import SubscriptionStatus
-from apps.tenants.models import PlatformSetting
+from apps.tenants.models import PlatformSetting, RoleAISetting
 from apps.tenants.services.ai_proxy import AIProxyRequestError
 from tests.factories import (
     make_card,
@@ -525,6 +525,9 @@ class AIAssistantFeatureGatingTest(TestCase):
     def setUp(self):
         self.tenant = make_tenant()
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed;
+        # these tests exercise quota metering, so the OWNER starts granted.
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.OWNER, ai_mode="full")
         self.header = _get_auth_header(self.user)
 
     def test_ai_chat_feature_missing_returns_403(self):

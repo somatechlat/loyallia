@@ -88,6 +88,8 @@ _MESSAGES_ES: dict[str, str] = {
     "AI_ASSISTANT_UNAVAILABLE": "El asistente de IA no está disponible en este momento. Intente más tarde.",
     "AI_ASSISTANT_NOT_CONFIGURED": "El asistente de IA no está configurado. Configure la clave API en Vault.",
     "AI_CHAT_ERROR": "Error al procesar mensaje de IA: {detail}",
+    "AI_ROLE_MODE_INVALID": "Modo de IA inválido. Permitidos: {allowed}",
+    "AI_ROLE_MODE_ABOVE_MAX": "El modo de IA solicitado supera el máximo permitido para ese rol en tu plan.",
     # Account Deletion (LOPDP Art. 18)
     "ACCOUNT_DELETION_SCHEDULED": "Tu cuenta será eliminada permanentemente en 24 horas. Se ha generado un respaldo de todos tus datos.",  # noqa: E501
     "ACCOUNT_DELETION_WRONG_PHRASE": "Frase incorrecta. Escriba exactamente: ACEPTO ELIMINACIÓN COMPLETA",
@@ -195,6 +197,8 @@ _MESSAGES_EN: dict[str, str] = {
     "AI_ASSISTANT_UNAVAILABLE": "AI assistant is not available at this time. Please try later.",
     "AI_ASSISTANT_NOT_CONFIGURED": "AI assistant is not configured. Set the API key in Vault.",
     "AI_CHAT_ERROR": "Error processing AI message: {detail}",
+    "AI_ROLE_MODE_INVALID": "Invalid AI mode. Allowed: {allowed}",
+    "AI_ROLE_MODE_ABOVE_MAX": "The requested AI mode exceeds the maximum allowed for that role on your plan.",
     # Account Deletion (LOPDP Art. 18)
     "ACCOUNT_DELETION_SCHEDULED": "Your account will be permanently deleted in 24 hours. A backup of all your data has been generated.",  # noqa: E501
     "ACCOUNT_DELETION_WRONG_PHRASE": "Incorrect phrase. Type exactly: ACEPTO ELIMINACIÓN COMPLETA",
@@ -242,6 +246,8 @@ _MESSAGES_FR: dict[str, str] = {
     "AI_ASSISTANT_NOT_CONFIGURED": "AI assistant is not configured. Set the API key in Vault.",
     "AI_ASSISTANT_UNAVAILABLE": "AI assistant is not available at this time. Please try later.",
     "AI_CHAT_ERROR": "Error processing AI message: {detail}",
+    "AI_ROLE_MODE_INVALID": "Invalid AI mode. Allowed: {allowed}",
+    "AI_ROLE_MODE_ABOVE_MAX": "The requested AI mode exceeds the maximum allowed for that role on your plan.",
     "AUDIT_ENTRY_CREATED": "Audit entry created.",
     "AUDIT_EXPORT_LOGGED": "Data export logged in audit trail.",
     "AUDIT_IMPERSONATION_REQUIRES_JUSTIFICATION": "A justification is required to access the tenant environment.",
@@ -336,6 +342,8 @@ _MESSAGES_DE: dict[str, str] = {
     "AI_ASSISTANT_NOT_CONFIGURED": "AI assistant is not configured. Set the API key in Vault.",
     "AI_ASSISTANT_UNAVAILABLE": "AI assistant is not available at this time. Please try later.",
     "AI_CHAT_ERROR": "Error processing AI message: {detail}",
+    "AI_ROLE_MODE_INVALID": "Invalid AI mode. Allowed: {allowed}",
+    "AI_ROLE_MODE_ABOVE_MAX": "The requested AI mode exceeds the maximum allowed for that role on your plan.",
     "AUDIT_ENTRY_CREATED": "Audit entry created.",
     "AUDIT_EXPORT_LOGGED": "Data export logged in audit trail.",
     "AUDIT_IMPERSONATION_REQUIRES_JUSTIFICATION": "A justification is required to access the tenant environment.",

@@ -162,3 +162,35 @@ class TeamMemberCreateIn(BaseModel):
 class TeamMemberUpdateIn(BaseModel):
     role: str | None = None
     is_active: bool | None = None
+
+
+# ── Role AI settings (plan+role AI gating) ──────────────────────────────────
+
+
+class RoleAIModeIn(BaseModel):
+    """One role's AI mode grant in a settings update."""
+
+    role: str
+    ai_mode: str
+
+
+class RoleAISettingsUpdateIn(BaseModel):
+    """Upsert payload: each entry grants (or revokes with "off") one role.
+
+    Roles not listed keep their current mode. A missing row always means
+    "off" — the default-off state needs no seeded rows.
+    """
+
+    roles: list[RoleAIModeIn] = Field(min_length=1, max_length=10)
+
+
+class RoleAIModeOut(BaseModel):
+    role: str
+    ai_mode: str
+
+
+class RoleAISettingsOut(BaseModel):
+    """Effective AI settings for the tenant: plan ceiling + per-role modes."""
+
+    ai_level: str
+    roles: list[RoleAIModeOut]

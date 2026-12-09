@@ -374,7 +374,10 @@ class PlanAILevelTest(TestCase):
     """The plan's ai_level is the ceiling for per-role AI modes."""
 
     def test_ai_level_default_off(self):
-        plan = make_plan(slug="plain-ai")
+        # Field-level default (the make_plan factory deliberately grants
+        # "full" so pipeline tests are not gated; direct create shows the
+        # real model default).
+        plan = SubscriptionPlan.objects.create(name="Plain AI", slug="plain-ai")
         self.assertEqual(plan.ai_level, SubscriptionPlan.AILevel.OFF)
 
     def test_ai_level_choices(self):

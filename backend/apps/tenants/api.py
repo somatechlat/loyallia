@@ -21,13 +21,16 @@ from apps.ai.services.cost_tracker import CostTracker  # noqa: E402
 from apps.ai.services.session_lifecycle import clear_user_sessions  # noqa: E402
 from apps.audit.models import AuditAction, AuditStatus  # noqa: E402
 from apps.audit.service import log_action  # noqa: E402
-from apps.tenants.models import Location
+from apps.tenants.models import Location, RoleAISetting
 from apps.tenants.schemas import (
     AIChatIn,
     LocationCreateIn,
     LocationOut,
     LocationUpdateIn,
     MessageOut,
+    RoleAIModeOut,
+    RoleAISettingsOut,
+    RoleAISettingsUpdateIn,
     TeamMemberCreateIn,
     TeamMemberOut,
     TeamMemberUpdateIn,
@@ -41,8 +44,9 @@ from apps.tenants.services.ai_proxy import (
 )
 from apps.tenants.services.email import send_team_member_welcome_email
 from common.messages import get_message  # noqa: E402
-from common.ai_access import resolve_ai_access
+from common.ai_access import LEVELS, resolve_ai_access
 from common.permissions import is_manager_or_owner, is_owner, jwt_auth  # noqa: E402
+from common.request import require_tenant
 from common.plan_enforcement import (  # noqa: E402
     check_feature_access,
     get_current_usage,
@@ -177,6 +181,108 @@ def get_tenant_settings(request):
 )
 def update_tenant_settings(request, payload: TenantUpdateIn):
     return update_tenant(request, payload)
+
+
+# ROLE AI SETTINGS (plan+role AI gating)
+
+
+def _ai_settings_payload(tenant) -> RoleAISettingsOut:
+    """Full effective state: plan ceiling + one row per manageable role."""
+    from apps.billing.models import Subscription
+
+    subscription = (
+        Subscription.objects.filter(tenant=tenant)
+        .select_related("subscription_plan")
+        .first()
+    )
+    plan_level = (
+        getattr(subscription.subscription_plan, "ai_level", "off")
+        if subscription
+        else "off"
+    )
+    granted = {
+        row.role: row.ai_mode
+        for row in RoleAISetting.objects.filter(tenant=tenant)
+    }
+    return RoleAISettingsOut(
+        ai_level=plan_level,
+        roles=[
+            RoleAIModeOut(role=role, ai_mode=granted.get(role, "off"))
+            for role in MANAGEABLE_AI_ROLES
+        ],
+    )
+
+
+#: Roles a tenant may configure. SUPER_ADMIN is platform-level (platform
+#: setting ``ai_superadmin_mode``), never managed per tenant.
+MANAGEABLE_AI_ROLES = ("OWNER", "MANAGER", "STAFF")
+
+
+@router.get(
+    "/me/ai-settings/",
+    auth=jwt_auth,
+    response=RoleAISettingsOut,
+    summary="Configuración de IA por rol",
+)
+def get_ai_settings(request):
+    if not is_owner(request):
+        raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
+    return _ai_settings_payload(require_tenant(request))
+
+
+@router.put(
+    "/me/ai-settings/",
+    auth=jwt_auth,
+    response=RoleAISettingsOut,
+    summary="Configurar el modo de IA por rol",
+)
+def update_ai_settings(request, payload: RoleAISettingsUpdateIn):
+    """Grant (or revoke with "off") the AI mode per role.
+
+    A grant never exceeds the plan's ``ai_level`` ceiling, and STAFF is capped
+    at ``restricted``. Rows are upserted; roles not listed keep their mode.
+    """
+    if not is_owner(request):
+        raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
+
+    from apps.billing.models import Subscription
+
+    tenant = require_tenant(request)
+    subscription = (
+        Subscription.objects.filter(tenant=tenant)
+        .select_related("subscription_plan")
+        .first()
+    )
+    plan_level = LEVELS.get(
+        getattr(subscription.subscription_plan, "ai_level", "off")
+        if subscription
+        else "off",
+        0,
+    )
+
+    # Validate the whole batch first: a rejected row persists nothing.
+    updates = []
+    for entry in payload.roles:
+        role = entry.role.strip()
+        mode = entry.ai_mode.strip()
+        if role not in MANAGEABLE_AI_ROLES:
+            raise HttpError(
+                422, get_message("AUTH_INVALID_ROLE", allowed=", ".join(MANAGEABLE_AI_ROLES))
+            )
+        if mode not in LEVELS:
+            raise HttpError(
+                422, get_message("AI_ROLE_MODE_INVALID", allowed=", ".join(LEVELS))
+            )
+        cap = LEVELS["restricted"] if role == "STAFF" else LEVELS["full"]
+        if LEVELS[mode] > min(plan_level, cap):
+            raise HttpError(422, get_message("AI_ROLE_MODE_ABOVE_MAX"))
+        updates.append((role, mode))
+
+    for role, mode in updates:
+        RoleAISetting.objects.update_or_create(
+            tenant=tenant, role=role, defaults={"ai_mode": mode}
+        )
+    return _ai_settings_payload(tenant)
 
 
 # LOCATION ENDPOINTS
