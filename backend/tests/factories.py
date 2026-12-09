@@ -196,6 +196,7 @@ def make_subscription(tenant, plan=None, status=SubscriptionStatus.ACTIVE, **kwa
                     "max_automations": 999999,
                     "max_automation_executions_day": 999999,
                     "max_ai_queries_month": 999999,
+                    "ai_level": "full",
                     "max_api_calls_day": 999999,
                     "max_exports_month": 999999,
                     "features": list(PlanFeature.ALL_FEATURES),
@@ -259,6 +260,7 @@ def make_plan(**kwargs):
             "whatsapp_campaigns",
             "sms_campaigns",
         ],
+        "ai_level": "full",
         "is_active": True,
         "trial_days": 14,
     }

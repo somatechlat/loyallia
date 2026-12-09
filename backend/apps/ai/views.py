@@ -16,7 +16,8 @@ from django.views.decorators.http import require_http_methods
 from apps.ai.auth import jwt_required
 from apps.ai.services import CostTracker, FallbackDesigner, KimiService
 from apps.ai.services.cost_tracker import check_budget
-from common.plan_enforcement import enforce_limit, require_feature
+from common.ai_access import require_ai_mode
+from common.plan_enforcement import enforce_limit
 from common.request import require_tenant
 
 logger = logging.getLogger(__name__)
@@ -116,7 +117,7 @@ def _track_and_respond(
 
 @require_http_methods(["POST"])
 @jwt_required
-@require_feature("ai_assistant")
+@require_ai_mode("full")
 @enforce_limit("ai_queries_month")
 def generate_template(request: HttpRequest):
     """POST /api/v1/ai/generate-template/
@@ -167,7 +168,7 @@ def generate_template(request: HttpRequest):
 
 @require_http_methods(["POST"])
 @jwt_required
-@require_feature("ai_assistant")
+@require_ai_mode("full")
 @enforce_limit("ai_queries_month")
 def suggest_colors(request: HttpRequest):
     """POST /api/v1/ai/suggest-colors/
@@ -214,7 +215,7 @@ def suggest_colors(request: HttpRequest):
 
 @require_http_methods(["POST"])
 @jwt_required
-@require_feature("ai_assistant")
+@require_ai_mode("full")
 @enforce_limit("ai_queries_month")
 def critique_design(request: HttpRequest):
     """POST /api/v1/ai/critique-design/
@@ -253,7 +254,7 @@ def critique_design(request: HttpRequest):
 
 @require_http_methods(["POST"])
 @jwt_required
-@require_feature("ai_assistant")
+@require_ai_mode("full")
 @enforce_limit("ai_queries_month")
 def suggest_stamp_icons(request: HttpRequest):
     """POST /api/v1/ai/suggest-stamp-icons/
@@ -296,7 +297,7 @@ def suggest_stamp_icons(request: HttpRequest):
 
 @require_http_methods(["POST"])
 @jwt_required
-@require_feature("ai_assistant")
+@require_ai_mode("full")
 @enforce_limit("ai_queries_month")
 def suggest_layout(request: HttpRequest):
     """POST /api/v1/ai/suggest-layout/

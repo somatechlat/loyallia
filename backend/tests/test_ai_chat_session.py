@@ -21,6 +21,7 @@ from django.test import TestCase
 import apps.tenants.services.ai_proxy as ai_proxy_module
 from apps.ai.models import AIChatSession
 from apps.authentication.models import UserRole
+from apps.tenants.models import RoleAISetting
 from apps.tenants.services.ai_proxy import (
     AIProxyConfigError,
     AIProxyRequestError,
@@ -77,6 +78,9 @@ class ChatSessionIsolationTest(TestCase):
         self.tenant_b = make_tenant()
         self.user_a = make_user(tenant=self.tenant_a, role=UserRole.OWNER)
         self.user_b = make_user(tenant=self.tenant_b, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed.
+        RoleAISetting.objects.create(tenant=self.tenant_a, role=UserRole.OWNER, ai_mode="full")
+        RoleAISetting.objects.create(tenant=self.tenant_b, role=UserRole.OWNER, ai_mode="full")
         self.header_a = _get_auth_header(self.user_a)
         self.header_b = _get_auth_header(self.user_b)
         for tenant in (self.tenant_a, self.tenant_b):

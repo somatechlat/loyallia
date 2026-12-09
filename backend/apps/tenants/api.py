@@ -41,6 +41,7 @@ from apps.tenants.services.ai_proxy import (
 )
 from apps.tenants.services.email import send_team_member_welcome_email
 from common.messages import get_message  # noqa: E402
+from common.ai_access import resolve_ai_access
 from common.permissions import is_manager_or_owner, is_owner, jwt_auth  # noqa: E402
 from common.plan_enforcement import (  # noqa: E402
     check_feature_access,
@@ -403,8 +404,9 @@ def ai_chat_proxy(request, payload: AIChatIn):
     """Dashboard AI chat — plan-gated, quota-metered, tenant/session-scoped.
 
     Pipeline:
-      1. MANAGER+ role, plan feature ``ai_assistant``, SysAdmin kill switch
-         (``ai_agent_enabled``).
+      1. Plan+role AI gate ``resolve_ai_access``: platform kill switch, plan
+         feature ``ai_assistant`` plus the plan ``ai_level`` ceiling, and the
+         role's granted AI mode (default off; STAFF capped at restricted).
       2. Monthly AI quota ``ai_queries_month`` enforced inside a transaction
          with the usage row pre-inserted — concurrent requests serialize on
          the subscription row, so the check and the meter commit together
@@ -418,11 +420,7 @@ def ai_chat_proxy(request, payload: AIChatIn):
          context).
       5. Session bind + usage finalization + audit entry.
     """
-    if not is_manager_or_owner(request):
-        raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    check_feature_access(request.tenant, "ai_assistant")
-    if not get_platform_config_bool("ai_agent_enabled", True):
-        raise HttpError(503, get_message("AI_ASSISTANT_UNAVAILABLE"))
+    resolve_ai_access(request.tenant, request.user)
 
     session = AIChatSession.resolve_for_tenant(
         tenant=request.tenant, user_id=request.user.id, context_id=payload.context_id

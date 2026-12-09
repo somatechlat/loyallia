@@ -21,7 +21,6 @@ import logging
 from django.http import HttpResponse
 from django.utils import timezone
 from ninja import Router, Schema
-from ninja.errors import HttpError
 from pydantic import Field
 
 from apps.ai.models import AIChatSession
@@ -32,9 +31,8 @@ from apps.tenants.services.ai_proxy import (
     AIProxyRequestError,
     terminate_context,
 )
-from common.messages import get_message
-from common.permissions import is_manager_or_owner, jwt_auth
-from common.plan_enforcement import check_feature_access
+from common.ai_access import resolve_ai_access
+from common.permissions import jwt_auth
 
 logger = logging.getLogger(__name__)
 
@@ -102,11 +100,7 @@ def get_ai_chat_session(request):
     silently starting a new one. CONTRACT: 204, not 404 — "no conversation"
     is a normal state, not an error.
     """
-    if not is_manager_or_owner(request):
-        raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    # Same plan gate as the message proxy (apps.tenants.api.ai_chat_proxy):
-    # tenants without the ai_assistant feature must not read session metadata.
-    check_feature_access(request.tenant, "ai_assistant")
+    resolve_ai_access(request.tenant, request.user)
 
     session = _current_session(request.tenant, request.user)
     if session is None:
@@ -135,12 +129,7 @@ def end_ai_chat_session(request, payload: AIChatEndIn | None = None):
     local binding flip to is_active=False. Ending an already-ended (or
     nonexistent) conversation is a success no-op so clients may retry freely.
     """
-    if not is_manager_or_owner(request):
-        raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    # Same plan gate as the message proxy (apps.tenants.api.ai_chat_proxy):
-    # tenants without the ai_assistant feature must not drive outbound agent
-    # teardown traffic or manipulate session state.
-    check_feature_access(request.tenant, "ai_assistant")
+    resolve_ai_access(request.tenant, request.user)
 
     requested_context = payload.context_id.strip() if payload and payload.context_id else None
     if requested_context:

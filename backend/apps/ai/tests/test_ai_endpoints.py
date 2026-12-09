@@ -16,7 +16,7 @@ from apps.ai.services import KimiService
 from apps.authentication.models import User
 from apps.authentication.tokens import create_access_token
 from apps.billing.models import Subscription, SubscriptionPlan
-from apps.tenants.models import Tenant
+from apps.tenants.models import RoleAISetting, Tenant
 
 
 def _mock_chat_completion(system_prompt, user_prompt, json_schema, temperature=0.7):
@@ -91,6 +91,7 @@ class AIEndpointTests(TestCase):
             slug="pro",
             features=["ai_assistant"],
             max_ai_queries_month=100,
+            ai_level="full",
         )
         self.subscription = Subscription.objects.create(
             tenant=self.tenant,
@@ -110,6 +111,8 @@ class AIEndpointTests(TestCase):
             role=self.user.role,
         )
         self.auth_header = f"Bearer {self.token}"
+        # AI is granted per role (default off) since the plan+role gate landed.
+        RoleAISetting.objects.create(tenant=self.tenant, role=self.user.role, ai_mode="full")
 
     def tearDown(self):
         cache.clear()

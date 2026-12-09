@@ -84,3 +84,31 @@ def effective_ai_mode(tenant, user) -> str:
         return resolve_ai_access(tenant, user)
     except HttpError:
         return "off"
+
+
+def require_ai_mode(minimum: str = "restricted"):
+    """Decorator factory for Django views: effective AI mode must reach `minimum`.
+
+    Mirrors ``plan_enforcement.require_feature`` — HttpError becomes a JSON
+    response instead of propagating. Usage: ``@require_ai_mode("full")`` for
+    generation tools, ``@require_ai_mode("restricted")`` for chat surfaces.
+    """
+    from common.plan_enforcement import (
+        _django_json_response_from_http_error,
+        _ninja_safe_wrap,
+    )
+    from common.request import require_tenant
+
+    def decorator(func):
+        def wrapper(request, *args, **kwargs):
+            try:
+                mode = resolve_ai_access(require_tenant(request), request.user)
+                if _level(mode) < _level(minimum):
+                    raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
+            except HttpError as exc:
+                return _django_json_response_from_http_error(exc)
+            return func(request, *args, **kwargs)
+
+        return _ninja_safe_wrap(func, wrapper)
+
+    return decorator

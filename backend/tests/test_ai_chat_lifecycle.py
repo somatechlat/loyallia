@@ -28,6 +28,7 @@ from apps.ai.models import AIChatSession
 from apps.ai.tasks import cleanup_expired_ai_chat_sessions
 from apps.authentication.models import RefreshToken, UserRole
 from apps.authentication.tokens import hash_token
+from apps.tenants.models import RoleAISetting
 from apps.tenants.services.ai_proxy import chat_with_ai
 from common.vault import clear_test_overrides, set_test_override
 from tests.factories import make_plan, make_subscription, make_tenant, make_user
@@ -47,6 +48,8 @@ class AIChatSessionModelTest(TestCase):
         self.tenant = make_tenant()
         self.other_tenant = make_tenant()
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed.
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.OWNER, ai_mode="full")
 
     def test_bind_creates_session_with_expiry_and_count(self):
         session = AIChatSession.bind(
@@ -201,6 +204,12 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
             plan=make_plan(features=["ai_assistant"], max_ai_queries_month=50),
         )
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed.
+        # The colleague (MANAGER) and the other tenant's OWNER keep access so the
+        # own-chat-only scoping below is exercised; STAFF stays ungranted.
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.OWNER, ai_mode="full")
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.MANAGER, ai_mode="full")
+        RoleAISetting.objects.create(tenant=self.other_tenant, role=UserRole.OWNER, ai_mode="full")
         self.colleague = make_user(tenant=self.tenant, role=UserRole.MANAGER)
         self.other_user = make_user(tenant=self.other_tenant, role=UserRole.OWNER)
         self.staff = make_user(tenant=self.tenant, role=UserRole.STAFF)
@@ -298,7 +307,8 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
             402,
         )
 
-    def test_session_requires_manager_role(self):
+    def test_session_denied_for_ungranted_staff(self):
+        # Default-off gate: STAFF has no RoleAISetting row, so no AI access.
         resp = self.client.get(SESSION_URL, HTTP_AUTHORIZATION=self.staff_header)
         self.assertEqual(resp.status_code, 403)
 
@@ -379,7 +389,8 @@ class AIChatSessionEndpointTest(_AgentHTTPTestCase):
         self.assertTrue(row.is_active)
         self.assertEqual(len(_FakeClient.calls), 0)
 
-    def test_end_requires_manager_role(self):
+    def test_end_denied_for_ungranted_staff(self):
+        # Default-off gate: STAFF has no RoleAISetting row, so no AI access.
         resp = self._post_json(END_URL, {}, self.staff_header)
         self.assertEqual(resp.status_code, 403)
 
@@ -391,6 +402,8 @@ class FreshRetryRebindTest(TestCase):
         cache.clear()
         self.tenant = make_tenant()
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed.
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.OWNER, ai_mode="full")
         self.header = _get_auth_header(self.user)
         make_subscription(
             self.tenant,
@@ -531,6 +544,8 @@ class CleanupTaskTest(_AgentHTTPTestCase):
         super().setUp()
         self.tenant = make_tenant()
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed.
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.OWNER, ai_mode="full")
         # The sweep keeps sessions open while the owner stays logged in —
         # a valid (unrevoked, unexpired) refresh token is that login state.
         RefreshToken.objects.create(
@@ -658,6 +673,8 @@ class LogoutClearsAISessionTest(_AgentHTTPTestCase):
         super().setUp()
         self.tenant = make_tenant()
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed.
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.OWNER, ai_mode="full")
         self.header = _get_auth_header(self.user)
         self.refresh_token = "refresh-token-value-logout"
         RefreshToken.objects.create(
@@ -714,6 +731,8 @@ class SupersedeOnNewConversationTest(TestCase):
         cache.clear()
         self.tenant = make_tenant()
         self.user = make_user(tenant=self.tenant, role=UserRole.OWNER)
+        # AI is granted per role (default off) since the plan+role gate landed.
+        RoleAISetting.objects.create(tenant=self.tenant, role=UserRole.OWNER, ai_mode="full")
         self.header = _get_auth_header(self.user)
         make_subscription(
             self.tenant,
