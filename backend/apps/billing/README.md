@@ -4,7 +4,7 @@ Subscription management, plan/feature enforcement, invoicing, and payment proces
 
 ## Models
 
-- `SubscriptionPlan` — DB-driven plan definitions with per-resource limits and feature flags (`status`: draft/published/archived, `sort_order`, `trial_days`).
+- `SubscriptionPlan` — DB-driven plan definitions with per-resource limits and feature flags (`status`: draft/published/archived, `sort_order`, `trial_days`). `ai_level` (`off`/`restricted`/`full`) is the AI ceiling: no role on the plan may be granted an AI mode above it (`common/ai_access.py`).
 - `Subscription` — one per tenant; status `trialing` / `active` / `past_due` / `suspended` / `canceled`, trial window, billing cycle, gateway identifiers, payment failure counters.
 - `payment_models.py`: `PaymentMethod` (tokenized), `Invoice` + `InvoiceCounter` (sequenced invoice numbers), `WebhookEvent` (gateway webhook log).
 
@@ -34,6 +34,16 @@ Subscription management, plan/feature enforcement, invoicing, and payment proces
 - `SubscriptionPlan.published_catalog()` — single source of truth for the consumer catalog (`status='published'` + `is_active`, ordered by `sort_order`); draft/archived plans are Super Admin only.
 - `seed_subscription_plans` management command seeds the canonical fixture; `--check` audits the catalog (orphans, duplicate slugs, duplicate published trial-like plans); `--archive-orphans` archives non-fixture plans without deleting.
 
+## AI plan matrix
+
+The canonical catalog (`fixtures/subscription_plans.json`) fixes the AI
+ceiling per tier: trial `full` (AI quota 200 — `TRIAL_LIMITS["ai_queries_month"]`
+must match), starter `off`, professional `restricted` (includes
+`ai_assistant`), enterprise `full`. The `ai_assistant` feature and a non-off
+`ai_level` are validated as two halves of the same switch (SuperAdmin plan
+API rejects one without the other). Per-role AI modes live in
+`tenants.RoleAISetting` and are capped by this ceiling.
+
 ## Payment gateway (`payment_gateway.py`)
 
 Pluggable interface selected by Vault `payment_gateway_provider`: `manual` (ManualGateway — admin-verified payments) or `disabled`. Credentials (`payment_gateway_login`, `payment_gateway_tran_key`) come from Vault. Plan/subscription logic lives in `api.py` and `services.py` (single source of truth for the published catalog: `SubscriptionPlan.published_catalog()`).
@@ -47,6 +57,7 @@ Pluggable interface selected by Vault `payment_gateway_provider`: `manual` (Manu
 
 | Version | Date | Description of Changes |
 |---------|------|------------------------|
+| 2.1 | 2026-12-08 | Added the AI plan matrix: `SubscriptionPlan.ai_level` ceiling, canonical catalog tiers (trial full/200, starter off, professional restricted, enterprise full), `TRIAL_LIMITS` lockstep, and the feature⇔ceiling coherence rule in the SuperAdmin plan API. |
 | 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.

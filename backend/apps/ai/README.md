@@ -52,6 +52,26 @@ The chatbot conversation **mirrors the Loyallia login session**:
 - A session is bound to the user logged in when it was created; a colleague on
   the same tenant can neither resume nor end it.
 
+## Access gating (plan ceiling × role mode)
+
+Every AI surface resolves through one gate, `common/ai_access.py`
+(`resolve_ai_access(tenant, user)`):
+
+- platform kill switch `ai_agent_enabled` (503 when off),
+- the tenant's plan includes `ai_assistant` (402 without a subscription,
+  403 without the feature),
+- the role's granted AI mode — `tenants.RoleAISetting`, **default off**
+  (a missing row IS the off state) — capped by the plan's
+  `SubscriptionPlan.ai_level` ceiling and, for `STAFF`, at `restricted`.
+
+Modes: `off` | `restricted` (chat assistant only) | `full` (chat +
+generation tools + `agent_api` where the plan includes it). The chat
+surfaces need `restricted`+, the design assistants need `full`
+(`require_ai_mode`). `SUPER_ADMIN` has no role row: its mode is the
+platform setting `ai_superadmin_mode` (default `off`). Tenant scope and
+own-chat-only sessions remain enforced by
+`AIChatSession.resolve_for_tenant`.
+
 ## Tasks and middleware
 
 - `tasks.py` → `cleanup_expired_ai_chat_sessions` (Celery, `default` queue,
@@ -68,12 +88,13 @@ The chatbot conversation **mirrors the Loyallia login session**:
 ## Configuration and quotas
 
 - Vault keys: `ai_api_key`, `ai_api_base_url`, `ai_model`, `ai_cost_per_1k_tokens`, `AI_MAX_TOKENS`, `AI_TIMEOUT_SECONDS`, plus `ai_agent_api_key` / `ai_agent_base_url` for the Agent Zero proxy.
-- Quotas: plan limit `ai_queries_month`; chat requires the `ai_assistant` plan feature and honors the `ai_agent_enabled` platform kill switch.
+- Quotas: plan limit `ai_queries_month`; every AI surface resolves through the plan+role gate (`common/ai_access.py`): `ai_assistant` plan feature, the plan's `ai_level` ceiling, the role's granted AI mode (default off), and the `ai_agent_enabled` platform kill switch.
 
 ## Change control
 
 | Version | Date | Description of Changes |
 |---------|------|------------------------|
+| 2.2 | 2026-12-08 | AI access gating unified as plan ceiling × per-role mode (`common/ai_access.py`): every role defaults to off, STAFF capped at `restricted`, SUPER_ADMIN via `ai_superadmin_mode`; chat needs `restricted`+, design assistants `full`. |
 | 2.1 | 2026-12-08 | Chat session lifecycle made login-mirrored: logout/password-reset clears, per-user context resolution, supersession cleanup, sweep of sessions whose owner is no longer logged in, schedule seeding (`schedule.py`, `apps.py`), lifetime clamped to the refresh-token window. |
 | 2.0 | 2026-12-08 | Rewritten against current code. |
 

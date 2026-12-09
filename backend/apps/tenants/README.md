@@ -7,6 +7,7 @@ Multi-tenancy core. Every tenant is an isolated business account (own users, pro
 - `Tenant` — business account: slug, plan, `entity_type`, `cedula`, `ruc`, legal representative fields, trial window, branding (logo/colors), country/province/city, timezone, `scheduled_deletion_at`.
 - `Location` — branch/office per tenant (address, lat/lng, `is_primary`).
 - `PlatformSetting` — global SaaS key/value configuration (category, `requires_restart`, cached).
+- `RoleAISetting` — per-role AI mode (`off`/`restricted`/`full`) per tenant; a missing row IS the default-off state. Capped by the plan's `ai_level` ceiling and, for `STAFF`, at `restricted` (resolution in `common/ai_access.py`).
 
 ## API endpoints (Django Ninja)
 
@@ -18,6 +19,7 @@ Tenant self-service (mounted at `/api/v1/tenants/`):
 | PATCH | `/api/v1/tenants/me/` | Update tenant |
 | GET | `/api/v1/tenants/me/plan-features/` | Active plan features/limits/usage |
 | POST | `/api/v1/tenants/me/ai-chat/` | AI chat turn (proxied to Agent Zero) |
+| GET/PUT | `/api/v1/tenants/me/ai-settings/` | Per-role AI mode grants (OWNER/SUPER_ADMIN) |
 | GET/PUT | `/api/v1/tenants/settings/` | Tenant settings |
 | GET/POST | `/api/v1/tenants/locations/` | List/create locations |
 | PATCH/DELETE | `/api/v1/tenants/locations/{location_id}/` | Update/delete location |
@@ -51,6 +53,7 @@ Super admin (mounted at `/api/v1/admin/`, plus `/api/v1/admin/reset/`): tenant C
 
 | Version | Date | Description of Changes |
 |---------|------|------------------------|
+| 2.1 | 2026-12-08 | Added `RoleAISetting` and the `/me/ai-settings/` endpoints (per-role AI mode grants, default off, validated against the plan ceiling and the STAFF cap). |
 | 2.0 | 2026-12-08 | Rewritten against current code. |
 
 1. All changes to this document MUST be recorded in the Revision History table above.
