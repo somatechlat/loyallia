@@ -44,24 +44,27 @@ def cleanup_old_backups() -> dict:
             aws_access_key_id=minio_cfg["access_key"],
             aws_secret_access_key=minio_cfg["secret_key"],
             config=Config(signature_version="s3v4"),
-            verify=getattr(
-                __import__("django.conf", fromlist=["settings"]).settings,
-                "AWS_S3_VERIFY",
-                True,
-            ),
+            verify=getattr(settings, "AWS_S3_VERIFY", True),
         )
         s3_bucket = PlatformSetting.get("backup_s3_bucket", "loyallia-backups")
 
-        for job in expired_jobs.iterator(chunk_size=settings.ITERATOR_CHUNK_SIZE_SMALL):
-            if job.s3_key:
+        # Materialise the rows before touching S3. QuerySet.iterator() opens a
+        # server-side cursor, which cannot survive the network round-trips of a
+        # delete_object call pool behind PgBouncer: the cursor is gone by the
+        # next FETCH and the task dies with InvalidCursorName. Retention sets
+        # are small, so reading them up-front is cheap and removes the cursor.
+        expired_rows = list(expired_jobs.values_list("id", "s3_key"))
+
+        for _job_id, s3_key in expired_rows:
+            if s3_key:
                 try:
-                    s3.delete_object(Bucket=s3_bucket, Key=job.s3_key)
+                    s3.delete_object(Bucket=s3_bucket, Key=s3_key)
                     deleted_s3_objects += 1
                 except Exception as exc:
                     logger.warning(
                         "cleanup_old_backups: failed to delete s3://%s/%s: %s",
                         s3_bucket,
-                        job.s3_key,
+                        s3_key,
                         exc,
                     )
 
