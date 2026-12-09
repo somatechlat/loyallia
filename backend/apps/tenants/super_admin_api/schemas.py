@@ -196,6 +196,19 @@ class CreateTenantOut(BaseModel):
     # 'super_admin_expose_temp_password' is disabled (see tenants.py
     # _expose_temp_password). The password is always emailed to the owner.
     temp_password: str = ""
+    # Whether the owner welcome email (carrying the temporary password) was
+    # accepted by the transport. False means delivery failed and the operator
+    # must re-send it — the API never fails silently on email delivery.
+    email_sent: bool = False
+
+
+class ResetOwnerPasswordOut(BaseModel):
+    """Response payload after a SUPER_ADMIN owner password reset."""
+
+    success: bool
+    message: str
+    # Whether the re-issued credential email was accepted by the transport.
+    email_sent: bool = False
 
 
 class PlatformMetricsOut(BaseModel):

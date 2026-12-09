@@ -14,7 +14,7 @@ from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_http_methods
 
 from apps.ai.auth import jwt_required
-from apps.ai.services import CostTracker, FallbackDesigner, KimiService
+from apps.ai.services import CostTracker, DesignerEngine, FallbackDesigner
 from apps.ai.services.cost_tracker import check_budget
 from common.ai_access import require_ai_mode
 from common.plan_enforcement import enforce_limit
@@ -148,10 +148,10 @@ def generate_template(request: HttpRequest):
         return _error_response("Daily AI budget exceeded", status=402, error_code="BUDGET_EXCEEDED")
 
     try:
-        service = KimiService()
+        service = DesignerEngine()
         result = service.generate_template(description, card_type, industry, language)
     except Exception as exc:
-        logger.warning("KimiService failed, falling back to FallbackDesigner: %s", exc)
+        logger.warning("DesignerEngine failed, falling back to FallbackDesigner: %s", exc)
         fallback = FallbackDesigner()
         template = fallback.build_template(card_type, industry)
         result = {
@@ -195,10 +195,10 @@ def suggest_colors(request: HttpRequest):
         return _error_response("Daily AI budget exceeded", status=402, error_code="BUDGET_EXCEEDED")
 
     try:
-        service = KimiService()
+        service = DesignerEngine()
         result = service.suggest_colors(description, industry)
     except Exception as exc:
-        logger.warning("KimiService failed, falling back to FallbackDesigner: %s", exc)
+        logger.warning("DesignerEngine failed, falling back to FallbackDesigner: %s", exc)
         fallback = FallbackDesigner()
         palettes = fallback.get_colors(industry)
         result = {
@@ -242,10 +242,10 @@ def critique_design(request: HttpRequest):
         return _error_response("Daily AI budget exceeded", status=402, error_code="BUDGET_EXCEEDED")
 
     try:
-        service = KimiService()
+        service = DesignerEngine()
         result = service.critique_design(design_data)
     except Exception as exc:
-        logger.warning("KimiService failed, falling back to FallbackDesigner: %s", exc)
+        logger.warning("DesignerEngine failed, falling back to FallbackDesigner: %s", exc)
         fallback = FallbackDesigner()
         result = fallback.critique(design_data)
 
@@ -277,10 +277,10 @@ def suggest_stamp_icons(request: HttpRequest):
         return _error_response("Daily AI budget exceeded", status=402, error_code="BUDGET_EXCEEDED")
 
     try:
-        service = KimiService()
+        service = DesignerEngine()
         result = service.suggest_stamp_icons(business_type)
     except Exception as exc:
-        logger.warning("KimiService failed, falling back to FallbackDesigner: %s", exc)
+        logger.warning("DesignerEngine failed, falling back to FallbackDesigner: %s", exc)
         fallback = FallbackDesigner()
         icons = fallback.stamp_icons(business_type)
         result = {
@@ -328,10 +328,10 @@ def suggest_layout(request: HttpRequest):
         return _error_response("Daily AI budget exceeded", status=402, error_code="BUDGET_EXCEEDED")
 
     try:
-        service = KimiService()
+        service = DesignerEngine()
         result = service.suggest_layout(design_data, card_type)
     except Exception as exc:
-        logger.warning("KimiService failed, falling back to FallbackDesigner: %s", exc)
+        logger.warning("DesignerEngine failed, falling back to FallbackDesigner: %s", exc)
         fallback = FallbackDesigner()
         result = fallback.suggest_layout(card_type)
 

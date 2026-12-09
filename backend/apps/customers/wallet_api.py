@@ -91,6 +91,16 @@ def _validate_pass_is_accessible(customer_pass):
         raise HttpError(404, get_message("PASS_NOT_FOUND_INACTIVE"))
 
 
+def _wallet_error_code(prefix: str) -> str:
+    """Build a traceable error code shared by the API `detail` field and the logs.
+
+    The user-facing message stays generic; the code lets support correlate the
+    exact failure with the matching ERROR log entry (which carries the Google
+    API response body + HTTP status).
+    """
+    return f"GGL-WALLET-{prefix}-{uuid.uuid4().hex[:8].upper()}"
+
+
 # PUBLIC CARD INFO
 
 
@@ -226,14 +236,43 @@ def get_google_wallet_url(request, pass_id: str, redirect: bool = False):
     _validate_pass_is_accessible(customer_pass)
 
     if not is_google_wallet_configured():
-        raise HttpError(503, get_message("PASS_GOOGLE_NOT_CONFIGURED"))
+        error_code = _wallet_error_code("NOT_CONFIGURED")
+        logger.error(
+            "Google Wallet save URL %s: wallet is not configured (pass %s)",
+            error_code,
+            pass_id,
+        )
+        raise HttpError(
+            503,
+            {
+                "message": get_message("PASS_GOOGLE_NOT_CONFIGURED"),
+                "detail": {"error_code": error_code},
+            },
+        )
 
     base_url = get_platform_config(
         "public_base_url", getattr(settings, "PUBLIC_BASE_URL", "")
     ) or request.build_absolute_uri("/").rstrip("/")
     save_url = generate_google_wallet_url(customer_pass, base_url=base_url)
     if save_url is None:
-        raise HttpError(500, get_message("PASS_GOOGLE_GEN_ERROR"))
+        error_code = _wallet_error_code("URL_GEN")
+        # The Google-layer detail (API response body + HTTP status, Vault
+        # failures, JWT errors) is already logged at ERROR by
+        # apps.customers.pass_engine.google_pass; log the traceable code here
+        # so the API response and the logs correlate.
+        logger.error(
+            "Google Wallet save URL %s: generation failed for pass %s (card %s)",
+            error_code,
+            pass_id,
+            customer_pass.card_id,
+        )
+        raise HttpError(
+            500,
+            {
+                "message": get_message("PASS_GOOGLE_GEN_ERROR"),
+                "detail": {"error_code": error_code},
+            },
+        )
 
     if redirect:
         return django_redirect(save_url)
@@ -297,6 +336,7 @@ class StudioPreviewOut(Schema):
     save_url: str = ""
     pass_id: str = ""
     message: str = ""
+    error_code: str = ""
 
 
 class PublicPassOut(Schema):
@@ -546,6 +586,12 @@ def studio_preview_export(request, payload: StudioPreviewIn):
             ) or request.build_absolute_uri("/").rstrip("/")
             save_url = generate_google_wallet_url(pass_obj, base_url=base_url)
             if save_url is None:
+                result.error_code = _wallet_error_code("URL_GEN")
+                logger.error(
+                    "Google Wallet save URL %s: studio preview generation failed for pass %s",
+                    result.error_code,
+                    pass_obj.id,
+                )
                 result.message = get_message("PASS_GOOGLE_GEN_ERROR")
                 return result
             result.save_url = save_url

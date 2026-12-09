@@ -108,6 +108,16 @@ def login(request: HttpRequest, payload: LoginIn):
         if result["error"] == "ACCOUNT_LOCKED":
             minutes = result.get("minutes", 15)
             raise HttpError(423, get_message("AUTH_ACCOUNT_LOCKED", minutes=minutes))
+        if result["error"] == "TEMP_PASSWORD_EXPIRED":
+            # Structured error: the Spanish text goes in both keys so API
+            # consumers reading either "error" or "detail" surface it to the user.
+            raise HttpError(
+                403,
+                {
+                    "message": get_message("AUTH_TEMP_PASSWORD_EXPIRED"),
+                    "detail": get_message("AUTH_TEMP_PASSWORD_EXPIRED"),
+                },
+            )
         if result["error"] == "INVALID_CREDENTIALS":
             raise HttpError(401, get_message("AUTH_INVALID_CREDENTIALS"))
         raise HttpError(401, get_message("AUTH_INVALID_CREDENTIALS"))

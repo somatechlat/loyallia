@@ -13,6 +13,7 @@ from django.http import HttpRequest, JsonResponse
 
 from apps.authentication.tokens import decode_access_token
 from common.messages import get_message
+from common.permissions import forced_password_change_pending
 from common.request import as_tenant_request
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,17 @@ def jwt_required(view_func: Callable) -> Callable:
         tenant_request = as_tenant_request(request)
         tenant_request.user = user
         tenant_request.tenant = user.tenant
+
+        # SEC: a pending forced password change gates the AI surface too.
+        if forced_password_change_pending(user, request.path):
+            return JsonResponse(
+                {
+                    "success": False,
+                    "error": "AUTH_MUST_CHANGE_PASSWORD",
+                    "message": get_message("AUTH_MUST_CHANGE_PASSWORD"),
+                },
+                status=403,
+            )
         return view_func(request, *args, **kwargs)
 
     return wrapper

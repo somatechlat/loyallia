@@ -30,7 +30,7 @@ The chat turn itself (`POST /api/v1/tenants/me/ai-chat/`) lives in `apps/tenants
 
 ## Services (`apps/ai/services/`)
 
-- `kimi_service.py` — LLM integration for design generation.
+- `designer_engine.py` — Loyallia Designer Engine (OpenAI-compatible LLM) integration for design generation.
 - `fallback_designer.py` — deterministic design fallback when AI is unavailable.
 - `cost_tracker.py` — token/cost accounting into `AIQueryLog`.
 - `session_lifecycle.py` — user-scoped teardown of chat sessions (`end_session`, `clear_user_sessions`), shared by logout, password reset, supersession and the daily sweep.

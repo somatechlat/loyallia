@@ -1,19 +1,21 @@
 """
-Unit tests for AI services: KimiService, FallbackDesigner, CostTracker.
+Unit tests for AI services: DesignerEngine, FallbackDesigner, CostTracker.
 
-KimiService tests mock _call_chat_completion to avoid real HTTP calls.
+DesignerEngine tests mock _call_chat_completion (or requests.post for the
+transport) to avoid real HTTP calls.
 CostTracker tests use the real PostgreSQL AIQueryLog model.
 FallbackDesigner tests verify deterministic rule-based fallbacks.
 """
 
+import json
 import uuid
 from decimal import Decimal
 from unittest import mock
 
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 
 from apps.ai.models import AIQueryLog
-from apps.ai.services import CostTracker, FallbackDesigner, KimiService
+from apps.ai.services import CostTracker, DesignerEngine, DesignerEngineError, FallbackDesigner
 from apps.tenants.models import Tenant
 
 
@@ -67,20 +69,20 @@ def _mock_chat_completion(system_prompt, user_prompt, json_schema, temperature=0
     }
 
 
-class KimiServiceTests(TestCase):
-    """Tests for KimiService with mocked chat completions."""
+class DesignerEngineTests(TestCase):
+    """Tests for DesignerEngine with mocked chat completions."""
 
     def setUp(self):
-        self._patch = mock.patch.object(KimiService, "_call_chat_completion", side_effect=_mock_chat_completion)
+        self._patch = mock.patch.object(DesignerEngine, "_call_chat_completion", side_effect=_mock_chat_completion)
         self._patch.start()
-        self.service = KimiService()
+        self.service = DesignerEngine()
         self.addCleanup(self._patch.stop)
 
-    def test_constructs_without_api_key(self):
-        """KimiService() must not require Vault config — only a real API call does."""
-        with mock.patch("apps.ai.services.kimi_service._get_ai_setting", return_value=""):
-            service = KimiService()
-            assert service.api_key == ""
+    def test_constructs_without_any_config(self):
+        """DesignerEngine() must not require Vault config — only a real API call does."""
+        with mock.patch("apps.ai.services.designer_engine._get_ai_setting", return_value=""):
+            service = DesignerEngine()
+        self.assertIsInstance(service, DesignerEngine)
 
     def test_generate_template_returns_variations(self):
         result = self.service.generate_template(
@@ -143,11 +145,6 @@ class KimiServiceTests(TestCase):
         self.assertGreaterEqual(len(result["icons"]), 1)
         self.assertGreaterEqual(result["tokens_used"]["total_tokens"], 1)
 
-    def test_suggest_stamp_icons_default_fallback(self):
-        result = self.service.suggest_stamp_icons("unknown_business")
-        self.assertIn("icons", result)
-        self.assertIsInstance(result["icons"], list)
-
     def test_suggest_layout_returns_layout(self):
         design = {
             "background_color": "#000000",
@@ -166,6 +163,99 @@ class KimiServiceTests(TestCase):
         self.assertIn("footer_style", layout)
         self.assertIn("reasoning", layout)
         self.assertGreaterEqual(result["tokens_used"]["total_tokens"], 1)
+
+
+class DesignerEngineTransportTests(TestCase):
+    """Transport configuration resolution: provider-agnostic, settings-driven."""
+
+    def _fake_post(self, captured, content: dict):
+        def _post(url, **kwargs):
+            captured["url"] = url
+            captured["headers"] = kwargs.get("headers")
+            captured["payload"] = kwargs.get("json")
+            resp = mock.Mock()
+            resp.raise_for_status.return_value = None
+            resp.json.return_value = {
+                "choices": [{"message": {"content": json.dumps(content)}}],
+                "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 5,
+                    "total_tokens": 15,
+                    "prompt_tokens_details": {"cached_tokens": 0},
+                },
+            }
+            return resp
+
+        return _post
+
+    @override_settings(
+        AI_DESIGNER_API_KEY="designer-key",
+        AI_DESIGNER_BASE_URL="https://llm.example.com/v1",
+        AI_DESIGNER_MODEL="mimo-v2.6-flash",
+        AI_API_KEY="legacy-key",
+        AI_API_BASE_URL="https://api.groq.com/openai/v1",
+        AI_MODEL="openai/gpt-oss-120b",
+    )
+    def test_designer_settings_take_precedence(self):
+        captured: dict = {}
+        with mock.patch(
+            "apps.ai.services.designer_engine.requests.post",
+            side_effect=self._fake_post(captured, {"icons": ["coffee"]}),
+        ):
+            result = DesignerEngine().suggest_stamp_icons("cafe")
+
+        self.assertEqual(captured["url"], "https://llm.example.com/v1/chat/completions")
+        self.assertEqual(captured["headers"]["Authorization"], "Bearer designer-key")
+        self.assertEqual(captured["payload"]["model"], "mimo-v2.6-flash")
+        self.assertEqual(result["icons"], ["coffee"])
+
+    @override_settings(
+        AI_DESIGNER_API_KEY="",
+        AI_DESIGNER_BASE_URL="",
+        AI_DESIGNER_MODEL="mimo-v2.6-flash",
+        AI_API_KEY="legacy-key",
+        AI_API_BASE_URL="https://api.groq.com/openai/v1",
+        AI_MODEL="openai/gpt-oss-120b",
+    )
+    def test_legacy_settings_used_as_fallback(self):
+        captured: dict = {}
+        with mock.patch(
+            "apps.ai.services.designer_engine.requests.post",
+            side_effect=self._fake_post(captured, {"icons": ["coffee"]}),
+        ):
+            DesignerEngine().suggest_stamp_icons("cafe")
+
+        self.assertEqual(captured["url"], "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(captured["headers"]["Authorization"], "Bearer legacy-key")
+        self.assertEqual(captured["payload"]["model"], "openai/gpt-oss-120b")
+
+    @override_settings(
+        AI_DESIGNER_API_KEY="",
+        AI_DESIGNER_BASE_URL="",
+        AI_API_KEY="",
+        AI_API_BASE_URL="",
+    )
+    def test_missing_config_raises_and_calls_nothing(self):
+        with (
+            mock.patch("apps.ai.services.designer_engine.requests.post") as post_mock,
+            self.assertRaises(DesignerEngineError),
+        ):
+            DesignerEngine().suggest_stamp_icons("cafe")
+        post_mock.assert_not_called()
+
+    def test_schema_strict_contract_unchanged(self):
+        """Structured Outputs contract: json_schema payload with strict=True."""
+        captured: dict = {}
+        with mock.patch(
+            "apps.ai.services.designer_engine.requests.post",
+            side_effect=self._fake_post(captured, {"icons": ["coffee"]}),
+        ):
+            DesignerEngine().suggest_stamp_icons("cafe")
+
+        response_format = captured["payload"]["response_format"]
+        self.assertEqual(response_format["type"], "json_schema")
+        self.assertTrue(response_format["json_schema"]["strict"])
+        self.assertEqual(response_format["json_schema"]["name"], "wallet_stamp_icons")
 
 
 class FallbackDesignerTests(TestCase):

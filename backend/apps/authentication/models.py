@@ -5,6 +5,7 @@ Supports per-tenant RBAC with OWNER, MANAGER, STAFF, SUPER_ADMIN roles.
 """
 
 import uuid
+from datetime import timedelta
 
 from django.contrib.auth.models import (
     AbstractBaseUser,
@@ -51,6 +52,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     tenant is nullable for SUPER_ADMIN users (platform-level access).
     """
 
+    # Unused temporary credentials stop authenticating this long after issuance.
+    TEMP_PASSWORD_MAX_AGE = timedelta(hours=72)
+
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -81,6 +85,19 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=False, help_text="Whether the user can access the Django admin."
     )  # Django admin access
     is_email_verified = models.BooleanField(default=False, help_text="Whether the email address has been verified.")
+
+    # Temporary credential lifecycle (forced password change)
+    must_change_password = models.BooleanField(
+        default=False,
+        verbose_name="Debe cambiar la contraseña",
+        help_text="Whether the user must set a new password before normal access is granted.",
+    )
+    temp_password_created_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Contraseña temporal emitida",
+        help_text="When the current temporary password was issued (unused ones expire after 72 hours).",
+    )
 
     # Phone verification
     phone_number = models.CharField(

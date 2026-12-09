@@ -17,6 +17,7 @@ from typing import cast
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.authentication.models import User, UserManager
+from apps.authentication.services import mark_temp_password_issued
 
 DEFAULT_ADMIN_EMAIL = "admin@loyallia.com"
 
@@ -92,6 +93,9 @@ class Command(BaseCommand):
                     first_name="Admin",
                     last_name="Loyallia",
                 )
+                # Temporary credential issued: force a password change on
+                # first login and start the 72-hour expiry window.
+                mark_temp_password_issued(user)
                 self.stdout.write(self.style.SUCCESS(f"Created superuser: {email}"))
                 self.stdout.write(self.style.NOTICE(f"  LOGIN: {email}"))
                 self.stdout.write(self.style.NOTICE(f"  PASS:  {password}"))
@@ -115,6 +119,11 @@ class Command(BaseCommand):
             user.set_password(password)
 
         user.save()
+
+        if not unlock_only:
+            # The recovered credential is temporary: force a password change on
+            # first login and start the 72-hour expiry window.
+            mark_temp_password_issued(user)
 
         self.stdout.write(self.style.SUCCESS(f"Account recovered: {email}"))
         self.stdout.write(f"  Active: {user.is_active}")

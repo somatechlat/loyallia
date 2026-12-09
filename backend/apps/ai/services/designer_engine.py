@@ -1,11 +1,17 @@
 """
-AI Service for Loyallia Wallet Pass Studio.
+Loyallia Designer Engine — AI design service for the Wallet Pass Studio.
 
-Integrates with Groq API (OpenAI-compatible) using production best practices:
+Talks to an OpenAI-compatible chat-completions provider using production best
+practices:
 - Structured Outputs with json_schema + strict=True for 100% schema compliance
 - Prompt caching optimization: static system prompts first, dynamic user content last
 - All settings read from Django settings (Vault-backed)
 - Runtime overrides via PlatformSetting
+
+Transport configuration (base URL, API key, model) is resolved at call time:
+the `AI_DESIGNER_*` settings take precedence and the legacy `AI_*` provider
+settings remain a working fallback. When nothing is configured the call raises
+DesignerEngineError and the views degrade to the offline FallbackDesigner.
 """
 
 import json
@@ -188,20 +194,35 @@ def _get_ai_setting(name: str, default: Any = None) -> Any:
     return getattr(settings, name, default)
 
 
-class KimiServiceError(Exception):
-    """Raised when the AI API returns an error or cannot be reached."""
-
-    pass
+class DesignerEngineError(Exception):
+    """Raised when the Designer Engine API returns an error or cannot be reached."""
 
 
-class KimiService:
-    """Service wrapper for AI API calls (Groq provider)."""
+class DesignerEngine:
+    """Service wrapper for the Loyallia Designer Engine (OpenAI-compatible provider)."""
 
-    def __init__(self):
-        # Lazy: constructing the service must not require Vault config.
-        # The key is resolved (and enforced) only when a real API call is made,
-        # so mocked/unit paths and fallbacks can run without ai_api_key.
-        self.api_key = _get_ai_setting("AI_API_KEY", "")
+    def _resolve_transport(self) -> tuple[str, str, str]:
+        """Resolve (api_key, base_url, model) at call time.
+
+        The `AI_DESIGNER_*` settings take precedence; the legacy `AI_*`
+        provider settings remain a working fallback until the Designer Engine
+        credentials are provisioned. Values come from Vault/environment and can
+        be overridden at runtime through PlatformSetting.
+        """
+        designer_key = _get_ai_setting("AI_DESIGNER_API_KEY", "")
+        if designer_key:
+            base_url = _get_ai_setting("AI_DESIGNER_BASE_URL", "")
+            if not base_url:
+                raise DesignerEngineError("ai_designer_base_url not configured in Vault")
+            model = _get_ai_setting("AI_DESIGNER_MODEL", "mimo-v2.6-flash")
+            return designer_key, base_url, model
+
+        api_key = _get_ai_setting("AI_API_KEY", "")
+        if not api_key:
+            raise DesignerEngineError("ai_api_key not configured in Vault")
+        base_url = _get_ai_setting("AI_API_BASE_URL", "https://api.groq.com/openai/v1")
+        model = _get_ai_setting("AI_MODEL", "openai/gpt-oss-120b")
+        return api_key, base_url, model
 
     def _call_chat_completion(
         self,
@@ -210,15 +231,14 @@ class KimiService:
         json_schema: dict[str, Any],
         temperature: float = 0.7,
     ) -> dict[str, Any]:
-        """Call AI chat completions with Structured Outputs (strict=True).
+        """Call chat completions with Structured Outputs (strict=True).
 
         Prompt organization is optimized for caching:
         - Static system prompt (schema + instructions) comes FIRST
         - Dynamic user prompt comes LAST
         This maximizes cache hits across repeated calls.
         """
-        if not self.api_key:
-            raise KimiServiceError("ai_api_key not configured in Vault")
+        api_key, base_url, model = self._resolve_transport()
 
         messages = [
             {"role": "system", "content": system_prompt},
@@ -226,11 +246,10 @@ class KimiService:
         ]
 
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
 
-        model = _get_ai_setting("AI_MODEL", "openai/gpt-oss-120b")
         max_tokens = _get_ai_setting("AI_MAX_TOKENS", 4096)
 
         payload = {
@@ -244,7 +263,6 @@ class KimiService:
             },
         }
 
-        base_url = _get_ai_setting("AI_API_BASE_URL", "https://api.groq.com/openai/v1")
         timeout = _get_ai_setting("AI_TIMEOUT_SECONDS", 30)
 
         try:
@@ -256,8 +274,8 @@ class KimiService:
             )
             resp.raise_for_status()
         except requests.exceptions.RequestException as exc:
-            logger.warning("AI API request failed: %s", exc)
-            raise KimiServiceError(f"AI API request failed: {exc}") from exc
+            logger.warning("Designer Engine request failed: %s", exc)
+            raise DesignerEngineError(f"Designer Engine request failed: {exc}") from exc
 
         data = resp.json()
         choice = data.get("choices", [{}])[0]
@@ -268,8 +286,8 @@ class KimiService:
         try:
             parsed = json.loads(content)
         except json.JSONDecodeError as exc:
-            logger.warning("AI API returned invalid JSON: %s", content[:200])
-            raise KimiServiceError(f"AI API returned invalid JSON: {exc}") from exc
+            logger.warning("Designer Engine returned invalid JSON: %s", content[:200])
+            raise DesignerEngineError(f"Designer Engine returned invalid JSON: {exc}") from exc
 
         parsed["_tokens_used"] = {
             "prompt_tokens": usage.get("prompt_tokens", 0),
@@ -307,7 +325,7 @@ class KimiService:
         result = self._call_chat_completion(system_prompt, user_prompt, _TEMPLATE_SCHEMA)
         variations = result.get("variations", [])
         if not variations:
-            raise KimiServiceError("AI API returned no variations")
+            raise DesignerEngineError("Designer Engine returned no variations")
         return {
             "variations": variations,
             "tokens_used": result.get("_tokens_used", {}),
@@ -331,7 +349,7 @@ class KimiService:
         result = self._call_chat_completion(system_prompt, user_prompt, _PALETTE_SCHEMA)
         palettes = result.get("palettes", [])
         if not palettes:
-            raise KimiServiceError("AI API returned no palettes")
+            raise DesignerEngineError("Designer Engine returned no palettes")
         return {
             "palettes": palettes,
             "tokens_used": result.get("_tokens_used", {}),
@@ -354,7 +372,7 @@ class KimiService:
         result = self._call_chat_completion(system_prompt, user_prompt, _CRITIQUE_SCHEMA, temperature=0.5)
         suggestions = result.get("suggestions", [])
         if not suggestions:
-            raise KimiServiceError("AI API returned no suggestions")
+            raise DesignerEngineError("Designer Engine returned no suggestions")
         return {
             "suggestions": suggestions,
             "score": result.get("score", 50),
@@ -375,7 +393,7 @@ class KimiService:
         result = self._call_chat_completion(system_prompt, user_prompt, _ICONS_SCHEMA, temperature=0.8)
         icons = result.get("icons", [])
         if not icons:
-            raise KimiServiceError("AI API returned no icons")
+            raise DesignerEngineError("Designer Engine returned no icons")
         return {
             "icons": icons,
             "tokens_used": result.get("_tokens_used", {}),
@@ -400,7 +418,7 @@ class KimiService:
         result = self._call_chat_completion(system_prompt, user_prompt, _LAYOUT_SCHEMA, temperature=0.6)
         layout = result.get("layout", {})
         if not layout:
-            raise KimiServiceError("AI API returned no layout")
+            raise DesignerEngineError("Designer Engine returned no layout")
         return {
             "layout": layout,
             "tokens_used": result.get("_tokens_used", {}),

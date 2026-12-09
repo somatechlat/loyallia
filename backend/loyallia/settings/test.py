@@ -6,6 +6,8 @@ Ensures production-fidelity configuration.
 Django uses loyallia_dev as the test database template (--reuse-db recommended).
 """
 
+import os
+
 from .base import *  # noqa: F401, F403
 
 # TEST DATABASE ISOLATION
@@ -22,6 +24,13 @@ if "direct" in DATABASES:  # noqa: F405
     DATABASES["default"]["TEST"] = {"NAME": None}  # noqa: F405
     del DATABASES["direct"]  # noqa: F405
     DATABASE_ROUTERS = []  # noqa: F405
+
+# Optional dedicated test database name: concurrent test runs against the same
+# PostgreSQL server (parallel agents or CI jobs) would deadlock each other's
+# TRUNCATE/SELECT during TransactionTestCase flushes. Set LOYALLIA_TEST_DB_NAME
+# (e.g. "test_loyallia_dev_ci") to give a run its own database.
+if os.environ.get("LOYALLIA_TEST_DB_NAME"):
+    DATABASES["default"]["TEST"] = {"NAME": os.environ["LOYALLIA_TEST_DB_NAME"]}  # noqa: F405
 
 # DISABLE RATE LIMITING IN TESTS
 # Tests must not be blocked by Redis-backed rate limiting.
@@ -59,7 +68,7 @@ ENROLL_RATE_LIMIT_WINDOW_SECONDS = 3_600
 # Disable Sentry in tests to avoid polluting error tracking
 SENTRY_DSN = None
 
-# Dummy AI API key for tests that exercise KimiService code paths
+# Dummy AI API key for tests that exercise DesignerEngine code paths
 # (real HTTP calls are mocked in test files)
 AI_API_KEY = "test-dummy-key"
 

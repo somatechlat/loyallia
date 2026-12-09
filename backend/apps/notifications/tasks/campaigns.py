@@ -158,9 +158,9 @@ def send_wallet_notification_campaign(
                 if action_url:
                     broadcast_url = action_url
                 else:
-                    from apps.tenants.models import PlatformSetting
+                    from common.platform_config import get_dashboard_url
 
-                    dashboard_url = PlatformSetting.get("dashboard_url", settings.PUBLIC_BASE_URL)
+                    dashboard_url = get_dashboard_url()
                     broadcast_url = f"{dashboard_url}/enroll/{str(card.id)}"
 
                 if wallet_platform in ("google", "both"):
@@ -233,9 +233,9 @@ def send_wallet_notification_campaign(
                     if action_url:
                         pass_action_url = action_url
                     else:
-                        from apps.tenants.models import PlatformSetting
+                        from common.platform_config import get_dashboard_url
 
-                        dashboard_url = PlatformSetting.get("dashboard_url", settings.PUBLIC_BASE_URL)
+                        dashboard_url = get_dashboard_url()
                         pass_action_url = f"{dashboard_url}/enroll/{str(pass_obj.card.id)}"
 
                     if wallet_platform in ("apple", "both") and message_changed:

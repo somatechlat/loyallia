@@ -6,7 +6,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, field_validator
 
-from apps.authentication.models import User, UserRole
+from apps.authentication.models import User
 from common.messages import get_message
 
 
@@ -65,6 +65,7 @@ class TokenOut(BaseModel):
     user_id: str
     tenant_id: str | None
     role: str
+    must_change_password: bool = False
 
 
 class RefreshIn(BaseModel):
@@ -91,24 +92,6 @@ class VerifyEmailIn(BaseModel):
 
     email: EmailStr
     otp: str
-
-
-class InviteIn(BaseModel):
-    """Schema for inviting a new team member."""
-
-    email: EmailStr
-    role: str
-    first_name: str = ""
-    last_name: str = ""
-
-    @field_validator("role")
-    @classmethod
-    def role_must_be_valid(cls, v: str) -> str:
-        """Ensure the invited role is either MANAGER or STAFF."""
-        allowed = {UserRole.MANAGER, UserRole.STAFF}
-        if v not in allowed:
-            raise ValueError(get_message("AUTH_INVALID_ROLE", allowed=", ".join(allowed)))
-        return v
 
 
 class UserOut(BaseModel):

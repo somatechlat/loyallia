@@ -126,3 +126,46 @@ def _resize_image(img, width: int, height: int) -> bytes:
     img_resized = img.resize((width, height), resample)
     img_resized.save(buf, format="PNG")
     return buf.getvalue()
+
+
+def prepare_role_image(raw: bytes | None, role: str, face_color: str, **effect_kwargs):
+    """
+    Decode user-uploaded image bytes and apply the §2.1 role treatment.
+
+    Thin build-time entry point for
+    :func:`apps.customers.pass_engine.image_effects.normalize_to_role`: the raw
+    upload is decoded, EXIF-oriented and treated (fades, scrim, glass plate,
+    rounded corners) for the given pass role before it is embedded in the
+    ``.pkpass`` archive. Stored originals are never modified.
+
+    Args:
+        raw: Raw image bytes as fetched from storage; ``None``/empty yields ``None``.
+        role: ``"strip"``, ``"background"``, ``"hero"``, ``"logo"`` or
+            ``"thumbnail"`` (see the image-effects module for each pipeline).
+        face_color: Card face colour used for contrast, scrims and fade targets.
+        **effect_kwargs: Forwarded to ``normalize_to_role`` (``dark_face``,
+            ``hero_bg_color``, ``blur_radius``, ``global_darken``,
+            ``top_highlight``).
+
+    Returns:
+        The treated PIL RGBA image, or ``None`` when the bytes are missing or
+        undecodable. If the treatment itself fails, the decoded image is
+        returned untreated so a pass build can never be broken by an effect.
+    """
+    from PIL import Image, UnidentifiedImageError
+
+    from apps.customers.pass_engine.image_effects import normalize_to_role
+
+    if not raw:
+        return None
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        logger.warning("Failed to decode %s image bytes: %s", role, exc)
+        return None
+    try:
+        return normalize_to_role(img, role, face_color, **effect_kwargs)
+    except Exception as exc:
+        logger.warning("Image-effects treatment failed for %s (serving untreated): %s", role, exc)
+        return img.convert("RGBA")

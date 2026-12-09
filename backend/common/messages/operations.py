@@ -3,6 +3,8 @@ Loyallia Operations Messages
 """
 
 _MESSAGES_ES: dict[str, str] = {
+    "OWNER_CREDENTIALS_REISSUE_SUBJECT": "Tus credenciales de acceso — Loyallia",
+    "OWNER_CREDENTIALS_REISSUE_BODY": "Hola {name},\n\nLa contraseña de tu negocio {tenant} fue restablecida en Loyallia.\n\nURL de acceso: {login_url}\nEmail: {email}\nContraseña temporal: {password}\n\nCambia esta contraseña al iniciar sesión.",  # noqa: E501
     "TENANT_CREATED": "Negocio registrado. Tu prueba gratuita de {days} días ha comenzado.",
     "TENANT_WELCOME_EMAIL_SUBJECT": "Bienvenido a Loyallia",
     "TENANT_WELCOME_EMAIL_BODY": "Hola {name},\n\nTu negocio {tenant} fue creado en Loyallia.\n\nURL de acceso: {login_url}\nEmail: {email}\nContraseña temporal: {password}\nPrueba: {trial_days} días\n\nCambia esta contraseña al iniciar sesión.",  # noqa: E501
@@ -112,6 +114,8 @@ _MESSAGES_ES: dict[str, str] = {
 }
 
 _MESSAGES_EN: dict[str, str] = {
+    "OWNER_CREDENTIALS_REISSUE_SUBJECT": "Your Loyallia access credentials",
+    "OWNER_CREDENTIALS_REISSUE_BODY": "Hello {name},\n\nThe password for your business {tenant} was reset in Loyallia.\n\nLogin URL: {login_url}\nEmail: {email}\nTemporary password: {password}\n\nChange this password when you sign in.",  # noqa: E501
     "TENANT_CREATED": "Business registered. Your {days}-day free trial has started.",
     "TENANT_WELCOME_EMAIL_SUBJECT": "Welcome to Loyallia",
     "TENANT_WELCOME_EMAIL_BODY": "Hello {name},\n\nYour business {tenant} was created in Loyallia.\n\nLogin URL: {login_url}\nEmail: {email}\nTemporary password: {password}\nTrial: {trial_days} days\n\nChange this password when you sign in.",  # noqa: E501
@@ -221,6 +225,8 @@ _MESSAGES_EN: dict[str, str] = {
 }
 
 _MESSAGES_FR: dict[str, str] = {
+    "OWNER_CREDENTIALS_REISSUE_SUBJECT": "Vos identifiants d'accès Loyallia",
+    "OWNER_CREDENTIALS_REISSUE_BODY": "Bonjour {name},\n\nLe mot de passe de votre entreprise {tenant} a été réinitialisé dans Loyallia.\n\nURL de connexion : {login_url}\nE-mail : {email}\nMot de passe temporaire : {password}\n\nChangez ce mot de passe lors de votre prochaine connexion.",  # noqa: E501
     # Customer portal password email
     "PORTAL_PASSWORD_EMAIL_SUBJECT": "Votre mot de passe du Portail Client",
     "PORTAL_PASSWORD_EMAIL_TITLE": "Portail Client",
@@ -317,6 +323,8 @@ _MESSAGES_FR: dict[str, str] = {
 }
 
 _MESSAGES_DE: dict[str, str] = {
+    "OWNER_CREDENTIALS_REISSUE_SUBJECT": "Ihre Loyallia-Zugangsdaten",
+    "OWNER_CREDENTIALS_REISSUE_BODY": "Hallo {name},\n\nDas Passwort für Ihr Unternehmen {tenant} wurde in Loyallia zurückgesetzt.\n\nAnmelde-URL: {login_url}\nE-Mail: {email}\nTemporäres Passwort: {password}\n\nÄndern Sie dieses Passwort bei Ihrer nächsten Anmeldung.",  # noqa: E501
     # Customer portal password email
     "PORTAL_PASSWORD_EMAIL_SUBJECT": "Ihr Passwort für das Kundenportal",
     "PORTAL_PASSWORD_EMAIL_TITLE": "Kundenportal",

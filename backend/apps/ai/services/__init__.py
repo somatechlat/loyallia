@@ -1,5 +1,5 @@
 from .cost_tracker import CostTracker
+from .designer_engine import DesignerEngine, DesignerEngineError
 from .fallback_designer import FallbackDesigner
-from .kimi_service import KimiService
 
-__all__ = ["KimiService", "FallbackDesigner", "CostTracker"]
+__all__ = ["DesignerEngine", "DesignerEngineError", "FallbackDesigner", "CostTracker"]

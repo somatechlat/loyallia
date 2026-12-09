@@ -1,12 +1,23 @@
 """
 Transactional email sender (OTP, portal, auth, team invites).
 
-Separate from campaign mass-mail (Mailjet). Uses TRANSACTIONAL_EMAIL_* from
-Vault / PlatformSetting when fully configured (dedicated SMTP transport).
-Otherwise falls back to Django's configured EMAIL_BACKEND so delivery always
-honors the deployment's email configuration (locmem in tests, console in
-development, PlatformSetting-aware SMTP in production) instead of silently
-dropping the message.
+Separate from campaign mass-mail (Mailjet). Transport selection, in order:
+
+1. Test runs (pytest / ``manage.py test``) always capture through Django's
+   configured ``EMAIL_BACKEND`` — the test battery can never open a real
+   SMTP connection, even when SMTP is configured.
+2. Dedicated transactional SMTP (``TRANSACTIONAL_EMAIL_HOST`` + ``_HOST_USER``
+   fully configured): sent through ``TransactionalSmtpBackend``.
+3. Django's configured ``EMAIL_BACKEND`` when it can actually deliver or
+   deliberately captures the message (PlatformSetting-aware SMTP in
+   production, ``locmem`` under the test runner, ``filebased`` for review).
+4. If the configured backend would DROP the message (``console``/``dummy``)
+   and SMTP credentials resolve (``TRANSACTIONAL_EMAIL_*`` or the platform
+   SMTP fallback — Mailjet from Vault), the message is delivered through
+   ``TransactionalSmtpBackend`` instead. A user-facing deployment must never
+   swallow mail users are waiting for (password resets, OTP codes, invites).
+5. With no SMTP configuration at all, the configured backend is honored
+   (offline development capture).
 
 SEC: credentials never logged or returned.
 """
@@ -14,6 +25,8 @@ SEC: credentials never logged or returned.
 from __future__ import annotations
 
 import logging
+import os
+import sys
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives, get_connection
@@ -57,6 +70,33 @@ def _has_dedicated_smtp() -> bool:
     )
 
 
+def _smtp_configured() -> bool:
+    """True when any SMTP transport (dedicated or platform fallback) resolves."""
+    cfg = _txn_settings()
+    return bool(cfg["host"] and cfg["user"] and cfg["password"])
+
+
+def _is_drop_capture_backend(backend: str) -> bool:
+    """True for backends that silently discard the message.
+
+    ``console`` only prints to stdout and ``dummy`` discards outright: in a
+    user-facing deployment both mean the recipient never receives mail they
+    are waiting for. ``locmem`` (test runner) and ``filebased`` deliberately
+    retain the message and are honored.
+    """
+    return "console" in backend or "dummy" in backend
+
+
+def _running_tests() -> bool:
+    """True inside the pytest / ``manage.py test`` battery."""
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return True
+    argv = sys.argv
+    if "pytest" in os.path.basename(argv[0] or ""):
+        return True
+    return "test" in argv[1:3]
+
+
 class TransactionalSmtpBackend(SmtpBackend):
     """SMTP backend for transactional mail only."""
 
@@ -83,12 +123,12 @@ def send_transactional_email(
 ) -> bool:
     """Send one transactional email.
 
-    Transport selection:
-    - Dedicated transactional SMTP (TRANSACTIONAL_EMAIL_HOST + _HOST_USER both
-      set): sent through ``TransactionalSmtpBackend``.
-    - Anything else: sent through Django's configured ``EMAIL_BACKEND``
-      (``get_connection()``) so runtime/platform email configuration is
-      honored and test/dev backends (locmem/console) capture the message.
+    Transport selection: see the module docstring. Summary — test runs
+    always capture; then dedicated SMTP; otherwise Django's configured
+    ``EMAIL_BACKEND`` when it delivers or deliberately captures (locmem in
+    tests); otherwise, if the configured backend would drop the message
+    (console/dummy) and SMTP is configured, the message is delivered over
+    SMTP regardless.
 
     Returns True if at least one message was accepted by the transport.
 
@@ -100,12 +140,19 @@ def send_transactional_email(
         logger.warning("send_transactional_email called with empty recipients")
         return False
 
-    if _has_dedicated_smtp():
+    configured_backend = getattr(settings, "EMAIL_BACKEND", "")
+    if _running_tests():
+        connection = get_connection(fail_silently=False)
+        transport = f"email-backend:{configured_backend or 'default'}"
+    elif _has_dedicated_smtp():
         connection = TransactionalSmtpBackend(fail_silently=False)
         transport = "dedicated-smtp"
+    elif _is_drop_capture_backend(configured_backend) and _smtp_configured():
+        connection = TransactionalSmtpBackend(fail_silently=False)
+        transport = f"smtp-drop-override:{_txn_settings()['host']}"
     else:
         connection = get_connection(fail_silently=False)
-        transport = f"email-backend:{getattr(settings, 'EMAIL_BACKEND', 'default')}"
+        transport = f"email-backend:{configured_backend or 'default'}"
 
     msg = EmailMultiAlternatives(
         subject=subject,

@@ -4,23 +4,16 @@ Split from authentication/api.py per Rule 245 (600-line limit).
 Handles: profile updates, user invitations, team management, phone verification.
 """
 
-import hashlib
 import logging
-import secrets
 import uuid
-from typing import cast
 
 from django.conf import settings
 from ninja import Router
 from ninja.errors import HttpError
 
-from apps.authentication.helpers import (
-    send_otp_email,
-)
-from apps.authentication.models import RefreshToken, User, UserManager
+from apps.authentication.models import RefreshToken, User
 from apps.authentication.schemas import (
     ChangePasswordIn,
-    InviteIn,
     PhoneVerifyCheckOut,
     PhoneVerifyConfirmIn,
     PhoneVerifyRequestIn,
@@ -54,6 +47,7 @@ def me(request):
         "is_email_verified": u.is_email_verified,
         "phone_number": u.phone_number,
         "is_phone_verified": u.is_phone_verified,
+        "must_change_password": u.must_change_password,
         "tenant_id": str(u.tenant_id) if u.tenant_id else None,
         "tenant_name": u.tenant.name if u.tenant else "",
         "date_joined": u.date_joined.isoformat(),
@@ -93,7 +87,11 @@ def change_password(request, payload: ChangePasswordIn):
     if not u.check_password(payload.current_password):
         raise HttpError(400, get_message("AUTH_PASSWORD_WRONG"))
     u.set_password(payload.new_password)
-    u.save(update_fields=["password", "updated_at"])
+    # A completed password change retires the temporary credential (if any):
+    # clear the forced-change flag and restart the expiry clock.
+    u.must_change_password = False
+    u.temp_password_created_at = None
+    u.save(update_fields=["password", "must_change_password", "temp_password_created_at", "updated_at"])
     try:
         from apps.audit.models import AuditAction
         from apps.audit.service import log_action
@@ -113,65 +111,6 @@ def change_password(request, payload: ChangePasswordIn):
 
 
 # TEAM MANAGEMENT (OWNER ONLY)
-
-
-@router.post("/invite/", auth=jwt_auth, response=MessageOut, summary="Invitar usuario al equipo")
-def invite_user(request, payload: InviteIn):
-    """OWNER invites a MANAGER or STAFF user."""
-    tenant = require_tenant(request)
-    if not is_owner(request):
-        raise HttpError(403, get_message("AUTH_PERMISSION_DENIED"))
-    if User.objects.filter(email=payload.email, tenant=tenant).exists():
-        raise HttpError(409, get_message("AUTH_INVALID_CREDENTIALS"))
-
-        # Generate token, store SHA-256 hash in DB.
-    invitation_token = secrets.token_urlsafe(32)
-    invitation_token_hash = hashlib.sha256(invitation_token.encode()).hexdigest()
-    from django.db import transaction
-
-    with transaction.atomic():
-        existing = User.objects.filter(email=payload.email).first()
-        if existing:
-            raise HttpError(409, get_message("AUTH_INVALID_CREDENTIALS"))
-        user_manager = cast(UserManager, User.objects)
-        user_manager.create_user(
-            email=payload.email,
-            password=secrets.token_urlsafe(16),
-            first_name=payload.first_name.strip(),
-            last_name=payload.last_name.strip(),
-            tenant=tenant,
-            role=payload.role,
-            is_active=False,
-            invited_by=request.user,
-            invitation_token=invitation_token_hash,
-        )
-
-    invite_url = f"{settings.APP_URL}/invite/accept/?token={invitation_token}"
-    send_otp_email(
-        email=payload.email,
-        otp="",
-        subject=f"Invitacion a {tenant.name} -- Loyallia",
-        body=f"Has sido invitado a unirte a {tenant.name} en Loyallia como {payload.role}.\n\n"
-        f"Haz clic en el siguiente enlace para aceptar la invitacion:\n{invite_url}\n\nEste enlace expirara en 7 dias.\n\n-- Loyallia",  # noqa: E501
-    )
-
-    try:
-        from apps.audit.models import AuditAction
-        from apps.audit.service import log_action
-
-        log_action(
-            request=request,
-            action=AuditAction.CREATE,
-            resource_type="user_invitation",
-            resource_id="",
-            tenant_id=tenant.id,
-            details={"email": payload.email, "role": payload.role},
-            status="success",
-        )
-    except Exception as e:
-        logger.exception("Failed to log invite_user audit action: %s", e)
-
-    return MessageOut(success=True, message=get_message("AUTH_INVITE_SENT", email=payload.email))
 
 
 @router.get(

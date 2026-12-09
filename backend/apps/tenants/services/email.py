@@ -7,11 +7,9 @@ Called by: apps.tenants.api (team management endpoints)
 
 import logging
 
-from django.conf import settings as django_settings
-
-from apps.tenants.models import PlatformSetting
 from common.email_template import send_branded_email
 from common.messages import get_message
+from common.platform_config import get_dashboard_url
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +41,7 @@ def send_team_member_welcome_email(user, temp_password: str, tenant, payload) ->
         role_label: str = get_message(role_key) if role_key else (payload.role or "")
         tenant_name = tenant.name
 
-        dashboard_url = PlatformSetting.get("dashboard_url", django_settings.FRONTEND_URL)
+        dashboard_url = get_dashboard_url()
         login_url = dashboard_url.rstrip("/") + "/login"
         primary_color: str = getattr(tenant, "primary_color", "#6366f1") or "#6366f1"
 
@@ -86,7 +84,7 @@ def send_owner_welcome_email(
     tenant_name: str,
     temp_password: str,
     trial_days: int,
-) -> None:
+) -> bool:
     """Send welcome email to a newly created tenant owner.
 
     Args:
@@ -96,13 +94,17 @@ def send_owner_welcome_email(
         temp_password: The temporary password for first login.
         trial_days: Number of trial days granted.
 
-    Raises:
-        Exception: Logs the error but does not re-raise.
+    Returns:
+        True when the email was accepted by the transport, False otherwise.
+
+    Never raises and never logs credentials: tenant creation must not fail
+    because of a transport error. The caller must surface the returned status
+    to the API consumer (email_sent) instead of failing silently.
     """
     try:
-        dashboard_url = PlatformSetting.get("dashboard_url", django_settings.FRONTEND_URL)
+        dashboard_url = get_dashboard_url()
         login_url = f"{dashboard_url.rstrip('/')}/login"
-        send_branded_email(
+        sent = send_branded_email(
             subject=get_message("TENANT_WELCOME_EMAIL_SUBJECT"),
             to=[owner_email],
             title=tenant_name,
@@ -126,5 +128,71 @@ def send_owner_welcome_email(
             warning=get_message("TEAM_INVITE_PASSWORD_WARNING").replace("<strong>", "").replace("</strong>", ""),
             brand_name=tenant_name,
         )
+        if sent:
+            logger.info("Owner welcome email sent to %s", owner_email)
+        else:
+            logger.error(
+                "Owner welcome email NOT sent to %s (transport accepted 0 messages)",
+                owner_email,
+            )
+        return bool(sent)
     except Exception as e:
         logger.exception("Failed to send owner welcome email to %s: %s", owner_email, e)
+        return False
+
+
+def send_owner_credentials_reissue_email(
+    owner_email: str,
+    owner_first_name: str,
+    tenant_name: str,
+    temp_password: str,
+) -> bool:
+    """Email a re-issued temporary password to a tenant owner.
+
+    Used by the SUPER_ADMIN owner-password reset flow so the new credential
+    reaches the owner out of band instead of only living in the admin session.
+
+    Returns:
+        True when the email was accepted by the transport, False otherwise.
+
+    Never raises and never logs credentials. The caller must surface the
+    returned status to the API consumer (email_sent) instead of failing
+    silently.
+    """
+    try:
+        dashboard_url = get_dashboard_url()
+        login_url = f"{dashboard_url.rstrip('/')}/login"
+        sent = send_branded_email(
+            subject=get_message("OWNER_CREDENTIALS_REISSUE_SUBJECT"),
+            to=[owner_email],
+            title=tenant_name,
+            subtitle=get_message("OWNER_CREDENTIALS_REISSUE_SUBJECT"),
+            greeting=get_message("TEAM_INVITE_GREETING", first_name=owner_first_name or owner_email),
+            paragraphs=[
+                get_message(
+                    "OWNER_CREDENTIALS_REISSUE_BODY",
+                    name=owner_first_name or owner_email,
+                    tenant=tenant_name,
+                    login_url=login_url,
+                    email=owner_email,
+                    password=temp_password,
+                )
+            ],
+            credentials_email=owner_email,
+            credentials_password=temp_password,
+            cta_label=get_message("TEAM_INVITE_CTA"),
+            cta_url=login_url,
+            warning=get_message("TEAM_INVITE_PASSWORD_WARNING").replace("<strong>", "").replace("</strong>", ""),
+            brand_name=tenant_name,
+        )
+        if sent:
+            logger.info("Owner credential reissue email sent to %s", owner_email)
+        else:
+            logger.error(
+                "Owner credential reissue email NOT sent to %s (transport accepted 0 messages)",
+                owner_email,
+            )
+        return bool(sent)
+    except Exception as e:
+        logger.exception("Failed to send owner credential reissue email to %s: %s", owner_email, e)
+        return False

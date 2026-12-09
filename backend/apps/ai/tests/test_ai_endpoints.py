@@ -12,7 +12,7 @@ from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
-from apps.ai.services import KimiService
+from apps.ai.services import DesignerEngine
 from apps.authentication.models import User
 from apps.authentication.tokens import create_access_token
 from apps.billing.models import Subscription, SubscriptionPlan
@@ -77,7 +77,7 @@ class AIEndpointTests(TestCase):
         self.client = Client()
         cache.clear()
 
-        self._patch = mock.patch.object(KimiService, "_call_chat_completion", side_effect=_mock_chat_completion)
+        self._patch = mock.patch.object(DesignerEngine, "_call_chat_completion", side_effect=_mock_chat_completion)
         self._patch.start()
 
         self.tenant = Tenant.objects.create(

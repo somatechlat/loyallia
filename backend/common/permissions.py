@@ -34,12 +34,33 @@ from functools import wraps
 from typing import Any, cast
 
 from django.http import HttpRequest
+from ninja.errors import HttpError
 from ninja.security import HttpBearer
 
 from apps.authentication.models import UserRole
 from apps.authentication.tokens import decode_access_token
 from common.messages import get_message
 from common.request import as_tenant_request
+
+# Forced password-change gate: while a temporary credential awaits replacement
+# (must_change_password), only the password-change plumbing stays reachable so
+# the frontend can render the forced-change screen and complete the change or
+# log out. Everything else answers 403 AUTH_MUST_CHANGE_PASSWORD.
+FORCED_CHANGE_ALLOWED_PATH_SUFFIXES = (
+    "/users/me/",
+    "/change-password/",
+    "/logout/",
+)
+
+
+def forced_password_change_pending(user: Any, path: str) -> bool:
+    """True when this request must be refused until the password is changed.
+
+    Unflagged users are never affected.
+    """
+    if not getattr(user, "must_change_password", False):
+        return False
+    return not any(path.endswith(suffix) for suffix in FORCED_CHANGE_ALLOWED_PATH_SUFFIXES)
 
 
 class JWTAuth(HttpBearer):
@@ -71,6 +92,14 @@ class JWTAuth(HttpBearer):
         # SEC: tenant derived from User FK, not request headers (prevents spoofing)
         tenant_request.user = user
         tenant_request.tenant = user.tenant
+
+        # SEC: a pending forced password change gates every endpoint except the
+        # password-change plumbing until the temporary credential is replaced.
+        # Structured error: the user-facing text goes in both keys so API
+        # consumers reading either "error" or "detail" surface it to the user.
+        if forced_password_change_pending(user, request.path):
+            message = get_message("AUTH_MUST_CHANGE_PASSWORD")
+            raise HttpError(403, {"message": message, "detail": message})
         return user
 
 

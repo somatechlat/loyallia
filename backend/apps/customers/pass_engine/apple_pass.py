@@ -27,6 +27,7 @@ from apps.customers.pass_engine.apple_image_utils import (
     _generate_placeholder_logo,
     _hex_to_rgb,
     _resize_image,
+    prepare_role_image,
 )
 from apps.customers.pass_engine.apple_pass_builders import (
     APPLE_PASS_STYLES,
@@ -507,33 +508,18 @@ def generate_pkpass(customer_pass) -> bytes | None:
         settings.PASS_APPLE_LOGO_2X_HEIGHT,
     )
 
-    if logo_bytes:
-        try:
-            img = Image.open(io.BytesIO(logo_bytes)).convert("RGBA")
-            logo_160x50 = _resize_image(img, settings.PASS_APPLE_LOGO_WIDTH, settings.PASS_APPLE_LOGO_HEIGHT)
-        except Exception as exc:
-            logger.warning("Failed to process logo image: %s", exc)
-
-    if logo_2x_bytes:
-        try:
-            img = Image.open(io.BytesIO(logo_2x_bytes)).convert("RGBA")
-            logo_320x100 = _resize_image(
-                img,
-                settings.PASS_APPLE_LOGO_2X_WIDTH,
-                settings.PASS_APPLE_LOGO_2X_HEIGHT,
-            )
-        except Exception as exc:
-            logger.warning("Failed to process logo@2x image: %s", exc)
-    elif logo_bytes:
-        try:
-            img = Image.open(io.BytesIO(logo_bytes)).convert("RGBA")
-            logo_320x100 = _resize_image(
-                img,
-                settings.PASS_APPLE_LOGO_2X_WIDTH,
-                settings.PASS_APPLE_LOGO_2X_HEIGHT,
-            )
-        except Exception as exc:
-            logger.warning("Failed to process logo image: %s", exc)
+    # Build-time image-effects treatment (spec §2): fetched uploads are treated
+    # in memory per role (fades, glass plate, rounded corners) and emitted at the
+    # §2.3 role sizes (@2x) plus exact halves (@1x). Stored originals are never
+    # modified, and icons stay plain resizes — they have no effects role.
+    logo_treated = prepare_role_image(logo_2x_bytes or logo_bytes, "logo", bg_color)
+    if logo_treated is not None:
+        logo_160x50 = _resize_image(logo_treated, settings.PASS_APPLE_LOGO_WIDTH, settings.PASS_APPLE_LOGO_HEIGHT)
+        logo_320x100 = _resize_image(
+            logo_treated,
+            settings.PASS_APPLE_LOGO_2X_WIDTH,
+            settings.PASS_APPLE_LOGO_2X_HEIGHT,
+        )
 
     if icon_bytes:
         try:
@@ -563,37 +549,25 @@ def generate_pkpass(customer_pass) -> bytes | None:
         "logo@2x.png": logo_320x100,
     }
 
-    if strip_bytes:
-        try:
-            img = Image.open(io.BytesIO(strip_bytes)).convert("RGBA")
-            # Per Apple docs: strip.png is only valid for storeCard and coupon.
-            # generic passes use thumbnail.png instead (90×90pt, up to 3:2 aspect).
-            if pass_style in ("storeCard", "coupon"):
-                # Apple Wallet strip recommended sizes: 375x123 (@1x) and 750x246 (@2x)
-                files["strip.png"] = _resize_image(
-                    img,
-                    settings.PASS_APPLE_STRIP_WIDTH,
-                    settings.PASS_APPLE_STRIP_HEIGHT,
-                )
-                if strip_2x_bytes:
-                    img_2x = Image.open(io.BytesIO(strip_2x_bytes)).convert("RGBA")
-                    files["strip@2x.png"] = _resize_image(
-                        img_2x,
-                        settings.PASS_APPLE_STRIP_2X_WIDTH,
-                        settings.PASS_APPLE_STRIP_2X_HEIGHT,
-                    )
-                else:
-                    files["strip@2x.png"] = _resize_image(img, 750, 246)
-            elif pass_style == "generic":
-                # Apple Wallet thumbnail: 90x90 (@1x), 180x180 (@2x)
-                files["thumbnail.png"] = _resize_image(img, 90, 90)
-                if strip_2x_bytes:
-                    img_2x = Image.open(io.BytesIO(strip_2x_bytes)).convert("RGBA")
-                    files["thumbnail@2x.png"] = _resize_image(img_2x, 180, 180)
-                else:
-                    files["thumbnail@2x.png"] = _resize_image(img, 180, 180)
-        except Exception as exc:
-            logger.warning("Failed to process strip/thumbnail image: %s", exc)
+    # Per Apple docs: strip.png is only valid for storeCard and coupon.
+    # generic passes use thumbnail.png instead (90×90pt, up to 3:2 aspect).
+    # Treated roles carry their spec §2.3 aspect: @2x is the treated output
+    # (strip 750x196, thumbnail 180x180) and @1x its exact half.
+    if pass_style in ("storeCard", "coupon"):
+        strip_treated = prepare_role_image(strip_2x_bytes or strip_bytes, "strip", bg_color)
+        if strip_treated is not None:
+            files["strip.png"] = _resize_image(strip_treated, settings.PASS_APPLE_STRIP_WIDTH, settings.PASS_APPLE_STRIP_HEIGHT)
+            files["strip@2x.png"] = _resize_image(
+                strip_treated,
+                settings.PASS_APPLE_STRIP_2X_WIDTH,
+                settings.PASS_APPLE_STRIP_2X_HEIGHT,
+            )
+    elif pass_style == "generic":
+        thumb_treated = prepare_role_image(strip_2x_bytes or strip_bytes, "thumbnail", bg_color)
+        if thumb_treated is not None:
+            # Apple Wallet thumbnail: 90x90 (@1x), 180x180 (@2x)
+            files["thumbnail.png"] = _resize_image(thumb_treated, 90, 90)
+            files["thumbnail@2x.png"] = _resize_image(thumb_treated, 180, 180)
 
     manifest = {}
     for filename, data in files.items():

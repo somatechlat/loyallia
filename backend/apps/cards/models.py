@@ -213,6 +213,15 @@ class Card(TimestampedModel):
         verbose_name="Programa publicado",
         help_text="Whether this program is publicly visible.",
     )
+    google_class_synced = models.BooleanField(
+        default=False,
+        verbose_name="Clase de Google Wallet sincronizada",
+        help_text=(
+            "Whether this program's Google Wallet class has been pushed to "
+            "Google. Save JWTs embed the full class only while this is False — "
+            "Google rejects re-sending an existing class."
+        ),
+    )
 
     # Type-specific configuration (Typed columns for core metrics)
     stamps_required = models.PositiveSmallIntegerField(

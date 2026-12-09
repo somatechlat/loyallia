@@ -38,6 +38,31 @@ def get_platform_config(key: str, fallback: str = "") -> str:
     return getattr(settings, setting_attr, "")
 
 
+def get_dashboard_url() -> str:
+    """Canonical dashboard base URL for links sent to users (emails, pushes).
+
+    Resolution order:
+    1. PlatformSetting ``dashboard_url`` (SuperAdmin-editable at runtime)
+    2. ``PUBLIC_BASE_URL``
+    3. ``APP_URL``
+    4. ``FRONTEND_URL``
+
+    Always returns the URL without a trailing slash ("" when nothing is
+    configured). Every user-facing link MUST be built on this value so a
+    deployment without an explicit ``dashboard_url`` still produces links on
+    its public host instead of a localhost default.
+    """
+    for candidate in (
+        get_platform_config("dashboard_url", ""),
+        getattr(settings, "PUBLIC_BASE_URL", ""),
+        getattr(settings, "APP_URL", ""),
+        getattr(settings, "FRONTEND_URL", ""),
+    ):
+        if candidate:
+            return candidate.rstrip("/")
+    return ""
+
+
 def get_platform_config_int(key: str, fallback: int = 0) -> int:
     """Read an integer platform setting."""
     raw = get_platform_config(key, str(fallback))

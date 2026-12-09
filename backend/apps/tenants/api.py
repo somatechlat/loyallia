@@ -43,10 +43,9 @@ from apps.tenants.services.ai_proxy import (
     chat_with_ai,
 )
 from apps.tenants.services.email import send_team_member_welcome_email
-from common.messages import get_message  # noqa: E402
 from common.ai_access import LEVELS, effective_ai_mode, plan_ai_level, resolve_ai_access
+from common.messages import get_message  # noqa: E402
 from common.permissions import is_manager_or_owner, is_owner, jwt_auth  # noqa: E402
-from common.request import require_tenant
 from common.plan_enforcement import (  # noqa: E402
     check_feature_access,
     get_current_usage,
@@ -56,9 +55,9 @@ from common.plan_enforcement import (  # noqa: E402
 )
 from common.platform_config import (  # noqa: E402
     get_platform_config,
-    get_platform_config_bool,
     get_platform_config_int,
 )
+from common.request import require_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -451,6 +450,7 @@ def add_team_member(request, payload: TeamMemberCreateIn):
     import secrets
 
     from apps.authentication.models import User, UserManager, UserRole
+    from apps.authentication.services import mark_temp_password_issued
 
     # Limit check + user creation are atomic under the Subscription row lock
     # (plan_limit_guard). The guard also wraps the validation so the existing
@@ -473,6 +473,9 @@ def add_team_member(request, payload: TeamMemberCreateIn):
             role=payload.role,
             tenant=request.tenant,
         )
+        # Temporary credential issued: force a password change on first
+        # login and start the 72-hour expiry window.
+        mark_temp_password_issued(user)
 
     logger.info(
         "OWNER %s added team member %s (%s) to tenant %s",

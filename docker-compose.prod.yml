@@ -99,6 +99,12 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://rewards.loyallia.com}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://rewards.loyallia.com}
+        # Maps: open source only (Leaflet + OpenStreetMap + Nominatim).
+        # Defaults match frontend/src/lib/constants.ts; point NOMINATIM_* at a
+        # self-hosted Nominatim to keep geocoding fully on-server.
+        NEXT_PUBLIC_NOMINATIM_URL: ${NEXT_PUBLIC_NOMINATIM_URL:-https://nominatim.openstreetmap.org/search}
+        NEXT_PUBLIC_NOMINATIM_REVERSE_URL: ${NEXT_PUBLIC_NOMINATIM_REVERSE_URL:-https://nominatim.openstreetmap.org/reverse}
+        NEXT_PUBLIC_LEAFLET_ICON_URL: ${NEXT_PUBLIC_LEAFLET_ICON_URL:-/leaflet}
     command: ["node", "server.js"]
     environment:
       NODE_ENV: production

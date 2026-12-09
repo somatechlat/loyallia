@@ -34,6 +34,9 @@ services:
       - ./certs:/app/certs:ro
       # Golden pass-schema fixture for backend parity tests (see tests/test_pass_schema.py)
       - ./frontend/src/components/wallet/types/__tests__/golden:/frontend/src/components/wallet/types/__tests__/golden:ro
+      # Full repo source for the branding guard test (apps/ai/tests/test_no_branding_guard.py)
+      - ./docs:/docs:ro
+      - ./frontend:/frontend:ro
     deploy:
       resources:
         limits:

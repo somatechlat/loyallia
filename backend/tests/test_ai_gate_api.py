@@ -13,7 +13,7 @@ from unittest import mock
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 
-from apps.ai.services import KimiService
+from apps.ai.services import DesignerEngine
 from apps.authentication.models import User
 from apps.authentication.tokens import create_access_token
 from apps.billing.models import Subscription, SubscriptionPlan
@@ -128,7 +128,7 @@ class AIGateAPITest(TestCase):
 
         self.grant("OWNER", "full")
         with mock.patch.object(
-            KimiService, "_call_chat_completion", side_effect=_mock_chat_completion
+            DesignerEngine, "_call_chat_completion", side_effect=_mock_chat_completion
         ):
             resp = self._post(
                 "/api/v1/ai/generate-template/",

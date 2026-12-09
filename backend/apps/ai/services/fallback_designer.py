@@ -1,8 +1,8 @@
 """
 Rule-based Fallback Designer for Loyallia Wallet Pass Studio.
 
-Provides deterministic design defaults when Kimi AI is unavailable
-or when the user explicitly requests offline mode.
+Provides deterministic design defaults when the Loyallia Designer Engine is
+unavailable or when the user explicitly requests offline mode.
 """
 
 from typing import Any

@@ -507,9 +507,9 @@ def _execute_send_wallet(automation, customer, context) -> bool:
 
                 from django.conf import settings
 
-                from apps.tenants.models import PlatformSetting
+                from common.platform_config import get_dashboard_url
 
-                dashboard_url = PlatformSetting.get("dashboard_url", settings.PUBLIC_BASE_URL)
+                dashboard_url = get_dashboard_url()
                 action_url = f"{dashboard_url}/enroll/{str(pass_obj.card.id)}"
                 send_google_push_notification_async.delay(  # type: ignore[reportCallIssue]
                     str(pass_obj.id),

@@ -16,6 +16,8 @@ from apps.customers.pass_engine.apple_pass import (
 )
 from apps.customers.pass_engine.google_pass import (
     generate_google_wallet_url,
+)
+from apps.customers.pass_engine.google_pass_vault import (
     get_google_wallet_diagnostics,
 )
 from apps.customers.wallet_api import get_wallet_status

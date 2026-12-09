@@ -16,6 +16,7 @@ from ninja import Router, Schema
 from ninja.errors import HttpError
 
 from apps.authentication.models import User, UserManager, UserRole
+from apps.authentication.services import mark_temp_password_issued
 from apps.billing.models import (
     Invoice,
     Subscription,
@@ -31,6 +32,7 @@ from apps.tenants.super_admin_api.schemas import (
     LocationIn,
     LocationOut,
     MessageOut,
+    ResetOwnerPasswordOut,
     TenantAdminOut,
     TenantAdminUpdateIn,
 )
@@ -178,7 +180,9 @@ def create_tenant(request, payload: CreateTenantWizardIn):
                 email=payload.email,
                 website=payload.website,
                 country="EC",
-                plan=plan_slug,  #
+                # Legacy single-field copy of SubscriptionPlan.slug (varchar 20);
+                # truncated so custom plan slugs (up to 50 chars) cannot overflow.
+                plan=plan_slug[:20],
                 is_active=True,
             )
             # Generated credentials must satisfy the password policy
@@ -192,6 +196,9 @@ def create_tenant(request, payload: CreateTenantWizardIn):
                 role=UserRole.OWNER,
                 tenant=tenant,
             )
+            # Temporary credential issued: force a password change on first
+            # login and start the 72-hour expiry window.
+            mark_temp_password_issued(owner)
             for i, loc in enumerate(payload.locations):
                 Location.objects.create(
                     tenant=tenant,
@@ -210,7 +217,7 @@ def create_tenant(request, payload: CreateTenantWizardIn):
             sub = Subscription.objects.create(
                 tenant=tenant,
                 subscription_plan=plan_obj,
-                plan=plan_slug,
+                plan=plan_slug[:20],
                 billing_cycle=payload.billing_cycle,
                 status=sub_status,
                 trial_start=dj_timezone.now() if is_trial else None,
@@ -225,19 +232,6 @@ def create_tenant(request, payload: CreateTenantWizardIn):
             tenant.trial_end = sub.trial_end
             tenant.save(update_fields=["trial_end"])
 
-            from apps.tenants.services.email import send_owner_welcome_email
-
-            def _send_owner_welcome() -> None:
-                send_owner_welcome_email(
-                    owner_email=owner.email,
-                    owner_first_name=owner.first_name or owner.email,
-                    tenant_name=tenant.name,
-                    temp_password=temp_password,
-                    trial_days=trial_days,
-                )
-
-            transaction.on_commit(_send_owner_welcome)
-
             logger.info(
                 "SUPER_ADMIN %s created tenant %s (%s) with %d locations",
                 request.user.email,
@@ -245,17 +239,30 @@ def create_tenant(request, payload: CreateTenantWizardIn):
                 tenant.name,
                 len(payload.locations),
             )
-            return CreateTenantOut(
-                success=True,
-                message=get_message("TENANT_UPDATED"),
-                tenant_id=str(tenant.id),
-                owner_id=str(owner.id),
-                owner_email=owner.email,
-                # SEC: gated by PlatformSetting super_admin_expose_temp_password
-                # (default on for backward compatibility); the password is
-                # always delivered to the owner by email.
-                temp_password=temp_password if _expose_temp_password() else "",
-            )
+
+        # Transaction committed: deliver the temporary password now and
+        # surface the delivery status (email_sent) on the API response.
+        from apps.tenants.services.email import send_owner_welcome_email
+
+        email_sent = send_owner_welcome_email(
+            owner_email=owner.email,
+            owner_first_name=owner.first_name or owner.email,
+            tenant_name=tenant.name,
+            temp_password=temp_password,
+            trial_days=trial_days,
+        )
+        return CreateTenantOut(
+            success=True,
+            message=get_message("TENANT_UPDATED"),
+            tenant_id=str(tenant.id),
+            owner_id=str(owner.id),
+            owner_email=owner.email,
+            # SEC: gated by PlatformSetting super_admin_expose_temp_password
+            # (default on for backward compatibility); the password is
+            # always delivered to the owner by email.
+            temp_password=temp_password if _expose_temp_password() else "",
+            email_sent=email_sent,
+        )
     except Exception as e:
         logger.error("Tenant creation failed: %s", e)
         raise HttpError(500, get_message("ADMIN_TENANT_CREATION_FAILED", detail=str(e)))
@@ -272,7 +279,7 @@ class ResetOwnerPasswordIn(Schema):
 @router.post(
     "/tenants/reset-owner-password/",
     auth=jwt_auth,
-    response=MessageOut,
+    response=ResetOwnerPasswordOut,
     summary="Restablecer contraseña del propietario",
 )
 def reset_owner_password(request, payload: ResetOwnerPasswordIn):
@@ -299,6 +306,9 @@ def reset_owner_password(request, payload: ResetOwnerPasswordIn):
 
     owner.set_password(payload.new_password)
     owner.save(update_fields=["password", "updated_at"])
+    # The re-issued credential is temporary: force a password change on first
+    # login and start the 72-hour expiry window.
+    mark_temp_password_issued(owner)
 
     logger.warning(
         "SUPER_ADMIN %s reset password for owner %s of tenant %s (%s)",
@@ -308,7 +318,21 @@ def reset_owner_password(request, payload: ResetOwnerPasswordIn):
         tenant.name,
     )
 
-    return MessageOut(success=True, message=f"Contraseña actualizada para {owner.email}")
+    # Deliver the new credential to the owner and surface the delivery status.
+    from apps.tenants.services.email import send_owner_credentials_reissue_email
+
+    email_sent = send_owner_credentials_reissue_email(
+        owner_email=owner.email,
+        owner_first_name=owner.first_name or owner.email,
+        tenant_name=tenant.name,
+        temp_password=payload.new_password,
+    )
+
+    return ResetOwnerPasswordOut(
+        success=True,
+        message=f"Contraseña actualizada para {owner.email}",
+        email_sent=email_sent,
+    )
 
 
 @router.get(

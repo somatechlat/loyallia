@@ -9,6 +9,17 @@ from __future__ import annotations
 
 import inspect
 
+import pytest
+
+from common.vault import clear_test_overrides
+
+
+@pytest.fixture(autouse=True)
+def vault_cleanup():
+    """Clear Vault test overrides after each test."""
+    yield
+    clear_test_overrides()
+
 
 def test_review_status_maps_to_google_enum():
     from apps.customers.pass_engine.builders.base import _normalize_review_status
@@ -65,8 +76,9 @@ def _decode_save_jwt(save_url: str) -> dict:
 
 
 def test_save_jwt_embeds_class_on_create(db):
-    from unittest import mock
-
+    """While the class has not been pushed to Google, the Save JWT embeds the
+    full class and marks the card synced (one-shot) so later JWTs only
+    reference it — Google rejects re-sending an existing class."""
     from apps.cards.models import CardType
     from apps.customers.pass_engine import google_pass
     from tests.factories import make_full_stack
@@ -74,64 +86,132 @@ def test_save_jwt_embeds_class_on_create(db):
     tenant, _user, _sub, card, customer, customer_pass = make_full_stack(
         card_type=CardType.STAMP, pass_data={"stamps": 1, "stamps_required": 5}
     )
-    sa = {
-        "client_email": "svc@test.iam.gserviceaccount.com",
-        "private_key": _test_rsa_key(),
-    }
+    assert card.google_class_synced is False
+    _configure_google_wallet_vault()
 
-    with (
-        mock.patch.object(google_pass, "_load_service_account", return_value=sa),
-        mock.patch.object(google_pass, "_get_issuer_id", return_value="issuer-1"),
-    ):
-        url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
+    url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
 
     assert url is not None
     claims = _decode_save_jwt(url)
     payload = claims["payload"]
-    assert any(k.endswith("Classes") for k in payload)
+    class_keys = [k for k in payload if k.endswith("Classes")]
+    assert len(class_keys) == 1
+    full_class = payload[class_keys[0]][0]
+    # Full class payload (not an id-only reference).
+    assert full_class["id"] == f"issuer-1.loyallia-{card.id}"
+    assert full_class["issuerName"] == tenant.name
+    assert any(k.endswith("Objects") for k in payload)
+    # Success marks the class synced so the next Save JWT uses a reference.
+    card.refresh_from_db()
+    assert card.google_class_synced is True
+
+
+def test_save_jwt_uses_class_reference_when_class_synced(db):
+    """Once the class is synced, the Save JWT must send ONLY {"id": class_id}."""
+    from apps.cards.models import CardType
+    from apps.customers.pass_engine import google_pass
+    from tests.factories import make_full_stack
+
+    _tenant, _user, _sub, card, customer, customer_pass = make_full_stack(
+        card_type=CardType.STAMP, pass_data={"stamps": 2, "stamps_required": 5}
+    )
+    card.google_class_synced = True
+    card.save(update_fields=["google_class_synced"])
+    _configure_google_wallet_vault()
+
+    url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
+
+    assert url is not None
+    payload = _decode_save_jwt(url)["payload"]
+    class_keys = [k for k in payload if k.endswith("Classes")]
+    assert len(class_keys) == 1
+    # Reference only: exactly the id key, never the full class payload.
+    assert payload[class_keys[0]] == [{"id": f"issuer-1.loyallia-{card.id}"}]
     assert any(k.endswith("Objects") for k in payload)
 
 
-def test_save_jwt_omits_class_on_update(db):
-    """Once google_pass_id exists the class is already in Google — JWT embeds only the object."""
+def test_save_jwt_class_gate_ignores_google_pass_id(db):
+    """BUG 7 root cause lock: the gate is the CLASS sync state, not the
+    per-object google_pass_id. A pass with google_pass_id set on a card whose
+    class was never synced must still embed the full class."""
+    from apps.cards.models import CardType
+    from apps.customers.pass_engine import google_pass
+    from tests.factories import make_full_stack
+
+    _tenant, _user, _sub, card, _customer, customer_pass = make_full_stack(
+        card_type=CardType.STAMP, pass_data={"stamps": 1, "stamps_required": 5}
+    )
+    customer_pass.google_pass_id = "issuer-1.loyallia-pass-existing"
+    customer_pass.save(update_fields=["google_pass_id"])
+    _configure_google_wallet_vault()
+
+    url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
+
+    assert url is not None
+    payload = _decode_save_jwt(url)["payload"]
+    class_keys = [k for k in payload if k.endswith("Classes")]
+    full_class = payload[class_keys[0]][0]
+    assert full_class["id"] == f"issuer-1.loyallia-{card.id}"
+    assert full_class["issuerName"] is not None
+
+
+def test_save_jwt_class_reference_for_offer_and_giftcard(db):
+    """Offer and gift-card classes share the same gate and reference format."""
+    from apps.cards.models import CardType
+    from apps.customers.pass_engine import google_pass
+    from tests.factories import make_full_stack
+
+    _configure_google_wallet_vault()
+    for card_type, class_prefix in (
+        (CardType.COUPON, "offer"),
+        (CardType.GIFT_CERTIFICATE, "giftcard"),
+    ):
+        _tenant, _user, _sub, card, _customer, customer_pass = make_full_stack(
+            card_type=card_type,
+        )
+        card.google_class_synced = True
+        card.save(update_fields=["google_class_synced"])
+
+        url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
+
+        assert url is not None
+        payload = _decode_save_jwt(url)["payload"]
+        class_keys = [k for k in payload if k.endswith("Classes")]
+        assert len(class_keys) == 1
+        assert payload[class_keys[0]] == [{"id": f"issuer-1.{class_prefix}-{card.id}"}]
+
+
+def test_save_jwt_failure_leaves_class_sync_flag_false(db):
+    """If the full-class Save JWT cannot be produced, the flag must stay false
+    so the retry re-sends the full class (idempotency)."""
     from unittest import mock
 
     from apps.cards.models import CardType
     from apps.customers.pass_engine import google_pass
     from tests.factories import make_full_stack
 
-    tenant, _user, _sub, card, customer, customer_pass = make_full_stack(
-        card_type=CardType.STAMP, pass_data={"stamps": 2, "stamps_required": 5}
+    _tenant, _user, _sub, card, _customer, customer_pass = make_full_stack(
+        card_type=CardType.STAMP, pass_data={"stamps": 1, "stamps_required": 5}
     )
-    customer_pass.google_pass_id = "issuer-1.loyallia-pass-existing"
-    customer_pass.save(update_fields=["google_pass_id"])
-    sa = {
-        "client_email": "svc@test.iam.gserviceaccount.com",
-        "private_key": _test_rsa_key(),
-    }
+    _configure_google_wallet_vault()
 
-    with (
-        mock.patch.object(google_pass, "_load_service_account", return_value=sa),
-        mock.patch.object(google_pass, "_get_issuer_id", return_value="issuer-1"),
-    ):
+    with mock.patch.object(google_pass.jwt, "encode", side_effect=ValueError("sign boom")):
         url = google_pass.generate_google_wallet_url(customer_pass, base_url="https://app.test")
 
-    assert url is not None
-    payload = _decode_save_jwt(url)["payload"]
-    assert any(k.endswith("Objects") for k in payload)
-    assert not any(k.endswith("Classes") for k in payload)
+    assert url is None
+    card.refresh_from_db()
+    assert card.google_class_synced is False
 
 
-def _test_rsa_key() -> str:
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
+def _configure_google_wallet_vault() -> None:
+    """Real Vault test overrides: a runtime-generated test service account."""
+    from common.vault import clear_test_overrides, set_test_override
+    from tests.wallet_crypto_fixtures import TEST_SERVICE_ACCOUNT_JSON
 
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    return key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    ).decode()
+    clear_test_overrides()
+    set_test_override("google_wallet_enabled", "true")
+    set_test_override("google_wallet_issuer_id", "issuer-1")
+    set_test_override("google_service_account_json", TEST_SERVICE_ACCOUNT_JSON)
 
 
 # ─── INF-03: Google infoModuleData ────────────────────────────────────────────

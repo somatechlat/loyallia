@@ -10,11 +10,9 @@ According to Google Wallet API docs:
 Reference: https://developers.google.com/wallet/loyalty
 """
 
-import json
 import logging
 import time
 import uuid
-from typing import Any
 
 import jwt  # PyJWT
 from django.conf import settings
@@ -29,81 +27,24 @@ from apps.customers.pass_engine.builders import (
     _get_issuer_id,
     _resolve_gw_type,
 )
+from apps.customers.pass_engine.google_pass_vault import _load_service_account
 from common.messages import get_message
 
 logger = logging.getLogger(__name__)
 
 
-def _load_service_account() -> dict | None:
+def _mark_google_class_synced(card) -> None:
+    """Record that this program's Google Wallet class exists at Google.
+
+    Only call after Google confirmed the class (update_loyalty_class success)
+    or after a full-class Save JWT was produced. Failures must never set it:
+    the retry then re-sends the full class, which is the idempotent recovery
+    path for a class that does not exist yet.
     """
-    Load Google Service Account JSON from Vault.
-    Returns None if secret is not found or is invalid.
-    """
-    from common.vault import get_secret
-
-    try:
-        # Fetching directly from Vault as a JSON string
-        sa_json_str = get_secret("google_service_account_json", strict=True)
-        if not sa_json_str:
-            return None
-
-        sa_data = json.loads(sa_json_str)
-        if sa_data and "private_key" in sa_data and "client_email" in sa_data:
-            return sa_data
-
-        logger.warning("Google Service Account JSON in Vault is missing required fields")
-        return None
-    except Exception as exc:
-        logger.error("Failed to load Google Service Account from Vault: %s", exc)
-        return None
-
-
-def get_google_wallet_diagnostics() -> dict:
-    """Return diagnostic info about Google Wallet configuration (no secrets exposed)."""
-    from common.vault import get_secret
-
-    diagnostics: dict[str, Any] = {
-        "enabled": False,
-        "issuer_id_present": False,
-        "service_account_present": False,
-        "service_account_valid_json": False,
-        "service_account_has_required_fields": False,
-        "errors": [],
-    }
-
-    enabled = get_secret("google_wallet_enabled", default="false")
-    diagnostics["enabled"] = enabled.strip().lower() in {"1", "true", "yes", "on"}
-
-    issuer_id = get_secret("google_wallet_issuer_id", default="")
-    diagnostics["issuer_id_present"] = bool(issuer_id and issuer_id not in ("", "n/a", "dummy_issuer_id"))
-    if not diagnostics["issuer_id_present"]:
-        diagnostics["errors"].append(get_message("WALLET_DIAG_MISSING_ISSUER_ID"))
-
-    sa_json_str = get_secret("google_service_account_json", default="")
-    diagnostics["service_account_present"] = bool(sa_json_str)
-    if not diagnostics["service_account_present"]:
-        diagnostics["errors"].append(get_message("WALLET_DIAG_MISSING_SERVICE_ACCOUNT"))
-        return diagnostics
-
-    try:
-        sa_data = json.loads(sa_json_str)
-        diagnostics["service_account_valid_json"] = True
-    except json.JSONDecodeError as exc:
-        diagnostics["errors"].append(get_message("WALLET_DIAG_INVALID_JSON", detail=str(exc)))
-        return diagnostics
-
-    has_private_key = "private_key" in sa_data and bool(sa_data["private_key"])
-    has_client_email = "client_email" in sa_data and bool(sa_data["client_email"])
-    diagnostics["service_account_has_required_fields"] = has_private_key and has_client_email
-    if not diagnostics["service_account_has_required_fields"]:
-        missing = []
-        if not has_private_key:
-            missing.append("private_key")
-        if not has_client_email:
-            missing.append("client_email")
-        diagnostics["errors"].append(get_message("WALLET_DIAG_MISSING_FIELDS", fields=", ".join(missing)))
-
-    return diagnostics
+    if card.google_class_synced:
+        return
+    card.google_class_synced = True
+    card.save(update_fields=["google_class_synced"])
 
 
 def generate_google_wallet_url(customer_pass, base_url: str = "") -> str | None:
@@ -180,13 +121,23 @@ def generate_google_wallet_url(customer_pass, base_url: str = "") -> str | None:
             )
 
     now = int(time.time())
-    # On update (object already saved to Google) embed only the object.
-    # Re-sending an existing class in the Save JWT is rejected / clobbers review state.
+    # The class is per-program and must reach Google at most once: Google
+    # rejects re-sending an existing class in a Save JWT (it also clobbers the
+    # class review state). `Card.google_class_synced` records that class
+    # `{issuer}.{prefix}-{card.id}` was already pushed to Google — by
+    # update_loyalty_class* at program create/update, or by an earlier
+    # full-class Save JWT — and is the ONLY gate. customer_pass.google_pass_id
+    # tracks the OBJECT and is set after transactions, so gating on it made
+    # every fresh enrollment re-send the existing class and fail on save.
+    embed_full_class = not card.google_class_synced
     payload: dict = {
         payload_key_object: [gw_object],
     }
-    if not customer_pass.google_pass_id:
+    if embed_full_class:
         payload[payload_key_class] = [gw_class]
+    else:
+        # Class already exists at Google: reference it by id only.
+        payload[payload_key_class] = [{"id": gw_class["id"]}]
 
     claims = {
         "iss": sa_data["client_email"],
@@ -201,16 +152,24 @@ def generate_google_wallet_url(customer_pass, base_url: str = "") -> str | None:
     try:
         signed_jwt = jwt.encode(claims, sa_data["private_key"], algorithm="RS256")
         save_url = f"https://pay.google.com/gp/v/save/{signed_jwt}"
-        logger.info(
-            "Google Wallet URL generated for pass %s (type: %s, customer: %s)",
-            customer_pass.id,
-            gw_type,
-            customer.email,
-        )
-        return save_url
     except Exception as exc:
+        # The flag must stay false on failure so a retry re-sends the full class.
         logger.error("Failed to generate Google Wallet JWT: %s", exc)
         return None
+
+    if embed_full_class:
+        # Mark synced only after the full-class Save JWT was produced. If the
+        # user never completes the save, the next program update re-pushes the
+        # class via update_loyalty_class_async, which re-affirms the flag.
+        _mark_google_class_synced(card)
+    logger.info(
+        "Google Wallet URL generated for pass %s (type: %s, customer: %s, full class embedded: %s)",
+        customer_pass.id,
+        gw_type,
+        customer.email,
+        embed_full_class,
+    )
+    return save_url
 
 
 def is_google_wallet_configured() -> bool:
@@ -374,6 +333,7 @@ def update_loyalty_class(card, base_url: str = "") -> dict:
         )
         if patch_resp.status_code in (200, 201):
             logger.info("Google Wallet Class patched successfully: %s", class_id)
+            _mark_google_class_synced(card)
             return {"success": True, "action": "patch"}
         if patch_resp.status_code == 404:
             logger.info("Class %s not found  creating via POST", class_id)
@@ -385,15 +345,22 @@ def update_loyalty_class(card, base_url: str = "") -> dict:
             )
             if post_resp.status_code in (200, 201):
                 logger.info("Google Wallet Class created: %s", class_id)
+                _mark_google_class_synced(card)
                 return {"success": True, "action": "create"}
-            logger.error("Failed to create Google Wallet Class %s: %s", class_id, post_resp.text)
-            return {"success": False, "error": post_resp.text}
+            logger.error(
+                "Failed to create Google Wallet Class %s (Google API HTTP %s): %s",
+                class_id,
+                post_resp.status_code,
+                post_resp.text,
+            )
+            return {"success": False, "error": post_resp.text, "status_code": post_resp.status_code}
         logger.error(
-            "Unexpected response patching Google Wallet Class %s: %s",
+            "Unexpected response patching Google Wallet Class %s (Google API HTTP %s): %s",
             class_id,
+            patch_resp.status_code,
             patch_resp.text,
         )
-        return {"success": False, "error": patch_resp.text}
+        return {"success": False, "error": patch_resp.text, "status_code": patch_resp.status_code}
     except Exception as exc:
         logger.error("Error syncing Google Wallet Class %s: %s", class_id, exc)
         return {"success": False, "error": str(exc)}
@@ -477,17 +444,19 @@ def update_wallet_object(customer_pass, base_url: str = "") -> dict:
                     customer_pass.save(update_fields=["google_pass_id"])
                 return {"success": True, "action": "create", "object_id": object_id}
             logger.error(
-                "Failed to create Google Wallet Object %s: %s",
+                "Failed to create Google Wallet Object %s (Google API HTTP %s): %s",
                 object_id,
+                post_resp.status_code,
                 post_resp.text,
             )
-            return {"success": False, "error": post_resp.text}
+            return {"success": False, "error": post_resp.text, "status_code": post_resp.status_code}
         logger.error(
-            "Unexpected response patching Google Wallet Object %s: %s",
+            "Unexpected response patching Google Wallet Object %s (Google API HTTP %s): %s",
             object_id,
+            patch_resp.status_code,
             patch_resp.text,
         )
-        return {"success": False, "error": patch_resp.text}
+        return {"success": False, "error": patch_resp.text, "status_code": patch_resp.status_code}
     except Exception as exc:
         logger.error("Error syncing Google Wallet Object %s: %s", object_id, exc)
         return {"success": False, "error": str(exc)}
@@ -661,10 +630,19 @@ def send_push_notification_to_class(card, header: str, body: str, action_url: st
             headers={"Authorization": f"Bearer {access_token}"},
             timeout=settings.HTTP_TIMEOUT_GOOGLE_WALLET,
         )
+        success = response.status_code in (200, 201)
+        if not success:
+            logger.error(
+                "Failed to broadcast Google Wallet message to class %s (Google API HTTP %s): %s",
+                class_id,
+                response.status_code,
+                response.text,
+            )
         return {
-            "success": response.status_code in (200, 201),
+            "success": success,
             "response": response.text,
             "message_id": message_id,
         }
     except Exception as exc:
+        logger.error("Error broadcasting Google Wallet message to class %s: %s", class_id, exc)
         return {"success": False, "error": str(exc), "message_id": message_id}

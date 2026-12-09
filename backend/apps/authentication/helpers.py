@@ -145,4 +145,5 @@ def issue_tokens(user: User) -> dict:
         "user_id": str(user.id),
         "tenant_id": tenant_id,
         "role": user.role,
+        "must_change_password": user.must_change_password,
     }

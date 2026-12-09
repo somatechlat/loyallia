@@ -457,7 +457,19 @@ FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:33906")
 
 # AI CONFIGURATION (Wallet Pass Studio)
 # Provider-agnostic settings loaded from Vault; editable via PlatformSetting.
+#
+# Loyallia Designer Engine transport (OpenAI-compatible provider, e.g. Xiaomi
+# MiMo; models 'mimo-v2.6-flash' / 'mimo-v2.6-pro-ultraspeed'). Preferred over
+# the legacy AI_* provider settings below, which stay as a working fallback
+# until the Designer Engine credentials are provisioned in Vault. Missing
+# configuration altogether degrades to the offline FallbackDesigner.
 
+AI_DESIGNER_API_KEY = get_secret("ai_designer_api_key", default="")
+AI_DESIGNER_BASE_URL = get_secret("ai_designer_base_url", default="")
+AI_DESIGNER_MODEL = get_secret("ai_designer_model", default="mimo-v2.6-flash")
+
+# Legacy AI provider transport (fallback while the Designer Engine
+# credentials are not provisioned).
 AI_API_KEY = get_secret("ai_api_key", default="")
 AI_API_BASE_URL = get_secret("ai_api_base_url", default="https://api.groq.com/openai/v1")
 AI_MODEL = get_secret("ai_model", default="openai/gpt-oss-120b")

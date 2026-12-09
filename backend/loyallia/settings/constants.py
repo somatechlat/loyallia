@@ -122,10 +122,12 @@ PASS_APPLE_LOGO_WIDTH = config("LOYALLIA_PASS_APPLE_LOGO_WIDTH", default=160, ca
 PASS_APPLE_LOGO_HEIGHT = config("LOYALLIA_PASS_APPLE_LOGO_HEIGHT", default=50, cast=int)
 PASS_APPLE_LOGO_2X_WIDTH = config("LOYALLIA_PASS_APPLE_LOGO_2X_WIDTH", default=320, cast=int)
 PASS_APPLE_LOGO_2X_HEIGHT = config("LOYALLIA_PASS_APPLE_LOGO_2X_HEIGHT", default=100, cast=int)
+# Apple Wallet strip sizes (points): spec §2.3 pins the strip role output at
+# 750x196 (@2x = 375x98 @1x) — see docs/08-references/wallet-platform-surfaces-and-image-effects.md
 PASS_APPLE_STRIP_WIDTH = config("LOYALLIA_PASS_APPLE_STRIP_WIDTH", default=375, cast=int)
-PASS_APPLE_STRIP_HEIGHT = config("LOYALLIA_PASS_APPLE_STRIP_HEIGHT", default=123, cast=int)
+PASS_APPLE_STRIP_HEIGHT = config("LOYALLIA_PASS_APPLE_STRIP_HEIGHT", default=98, cast=int)
 PASS_APPLE_STRIP_2X_WIDTH = config("LOYALLIA_PASS_APPLE_STRIP_2X_WIDTH", default=750, cast=int)
-PASS_APPLE_STRIP_2X_HEIGHT = config("LOYALLIA_PASS_APPLE_STRIP_2X_HEIGHT", default=246, cast=int)
+PASS_APPLE_STRIP_2X_HEIGHT = config("LOYALLIA_PASS_APPLE_STRIP_2X_HEIGHT", default=196, cast=int)
 
 PASS_APPLE_DEFAULT_BARCODE = config("LOYALLIA_PASS_APPLE_DEFAULT_BARCODE", default="iso-8859-1")
 PASS_APPLE_NFC_MESSAGE_MAX_BYTES = config("LOYALLIA_PASS_APPLE_NFC_MESSAGE_MAX_BYTES", default=64, cast=int)

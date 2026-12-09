@@ -225,7 +225,7 @@ def platform_integrations(request):
     from apps.customers.pass_engine.apple_pass import (
         get_apple_wallet_diagnostics,
     )
-    from apps.customers.pass_engine.google_pass import (
+    from apps.customers.pass_engine.google_pass_vault import (
         get_google_wallet_diagnostics,
     )
     from common.vault import get_secret

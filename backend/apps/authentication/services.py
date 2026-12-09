@@ -18,8 +18,9 @@ from apps.authentication.helpers import (
     verify_otp,
 )
 from apps.authentication.models import RefreshToken, User, UserManager, UserRole
-from apps.tenants.models import PlatformSetting, Tenant
+from apps.tenants.models import Tenant
 from common.messages import get_message
+from common.platform_config import get_dashboard_url
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,17 @@ def register_user(payload: dict) -> dict:
     }
 
 
+def mark_temp_password_issued(user: User) -> None:
+    """Flag a user whose credential is a freshly issued temporary password.
+
+    The flag forces a password change before normal access is granted, and the
+    timestamp starts the 72-hour expiry window for the temporary credential.
+    """
+    user.must_change_password = True
+    user.temp_password_created_at = dj_timezone.now()
+    user.save(update_fields=["must_change_password", "temp_password_created_at", "updated_at"])
+
+
 def authenticate_user(email: str, password: str) -> dict:
     """Authenticate via email+password.
 
@@ -117,6 +129,13 @@ def authenticate_user(email: str, password: str) -> dict:
     if not user.check_password(password):
         user.record_failed_login()
         return {"error": "INVALID_CREDENTIALS"}
+
+    if user.must_change_password and user.temp_password_created_at is not None:
+        age = dj_timezone.now() - user.temp_password_created_at
+        if age > User.TEMP_PASSWORD_MAX_AGE:
+            # The temporary credential was never replaced in time. Force a fresh
+            # re-issue instead of letting an aged credential authenticate.
+            return {"error": "TEMP_PASSWORD_EXPIRED"}
 
     user.reset_failed_login()
     return {"user": user}
@@ -205,7 +224,7 @@ def send_password_reset(email: str) -> dict:
 
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
-    app_url = PlatformSetting.get("dashboard_url", settings.FRONTEND_URL)
+    app_url = get_dashboard_url()
     reset_link = f"{app_url}/reset-password?uid={uid}&token={token}"
 
     try:
@@ -248,7 +267,11 @@ def reset_user_password(uid: str, token: str, new_password: str) -> dict:
 
     with transaction.atomic():
         user.set_password(new_password)
-        user.save(update_fields=["password", "updated_at"])
+        user.must_change_password = False
+        user.temp_password_created_at = None
+        user.save(
+            update_fields=["password", "must_change_password", "temp_password_created_at", "updated_at"]
+        )
         RefreshToken.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=dj_timezone.now())
     # AI chat hygiene: revoking every refresh token ends the login session, so
     # the chatbot conversations end with it (agent contexts terminated,
