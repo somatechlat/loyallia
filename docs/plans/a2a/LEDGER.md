@@ -107,3 +107,13 @@
 - Ops: removed the zombie `/etc/cron.d/loyallia-backups` entries calling `deploy/disaster_recovery/backup.sh` (deleted in `13875b5a`, failing nightly since 2026-06-11); backup authority is the in-app Celery system (Beat 03:00 backup / 04:00 retention). Installed host `age` 1.1.1 for artefact encryption.
 - **Legacy `loyallia` database dropped** (owner-ordered hard delete) after an age-encrypted safety copy: `/var/backups/loyallia/pg/loyallia_legacy_20261209_125745.sql.gz.age` (552 KB, project public key). Live data untouched at 3/24/61/9/25.
 - Still blocked: offsite MinIO copy (InvalidAccessKeyId — needs key reissue) and host boto3 (can be routed through the api container). Host scripts `production/postgres.sh` / `restore-postgres.sh` still hardcode `-d loyallia` and will fail until retargeted — documented in the runbook §3.3.
+
+## 2026-12-09 — task-backup-dr-db-target (CLOSED)
+
+- **Commits `f4deaac0`, `cd53a6f7`** — host backup + DR scripts retargeted to the live DB. Prod deployed at `cd53a6f7`.
+- **Defect:** every host backup/DR script dumped and restored database `loyallia` (the `POSTGRES_DB` bootstrap default), while app data lives in `loyallia_dev`. Dumps captured a divergent copy and a DR rebuild (`recover.sh` did `CREATE DATABASE loyallia`) brought the app up empty. Fixed by defining `DB_NAME=loyallia_dev` in each `env.sh` and using `-d "$DB_NAME"` at all call sites (production + development: `postgres.sh`, `restore-postgres.sh`, `recover.sh`, `create_rescue.sh`) and aligning the bootstrap readiness probe.
+- `production/env.sh` `VAULT_SECRET_PATH` now `secret/data/loyallia/development` — proven the only path carrying the `offsite_minio_*` keys (57 keys vs the `production` path's 52-key subset with none). Historical naming inversion on this deployment.
+- Evidence for the Vault claim: a probe through `common.vault` returned 57 keys for `…/development` and 52 for `…/production`; the 5-key delta is exactly `offsite_minio_{endpoint,region,bucket,access_key,secret_key}`.
+- **Offsite blocker re-diagnosed:** the failure is `ConnectTimeoutError`, not `InvalidAccessKeyId`. Endpoint `offsite_minio_endpoint` answers ICMP (1 ms) but drops all TCP from `140.82.15.48` — a firewall/security-group issue, not credentials (AK 20 / SK 40 chars, well-formed). Needs owner to open the port or confirm the endpoint.
+- Host CLI still not runnable end to end: `pg_dump`/`pg_restore`/`redis-cli` and host `boto3` are missing, `/run/loyallia-vault/` is empty. `age` 1.1.1 installed. Documented in runbook §3.3; awaiting owner go-ahead to install host packages.
+- Docs: runbook §3.3 + §5.3 rewritten (v1.1). Docs verifier ALL CLEAN (91). No Python touched this batch — prior suite (1369 passed) unaffected.
