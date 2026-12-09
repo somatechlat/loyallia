@@ -242,29 +242,54 @@ systemctl start loyallia-backup    # manual trigger
 > delegates to `deploy/backups/admin/backup-admin.sh`, which does not exist in
 > the repository. Use the systemd installer above.
 
-### 3.3 Known inconsistencies on the live server — verify before relying
+### 3.3 Known gaps on the live server — verify before relying
 
-1. `deploy/backups/production/postgres.sh` and `restore-postgres.sh` hardcode
-   database **`loyallia`**, but the live production database is **`loyallia_dev`**
-   (see `LOYALLIA-DOC-DEPLOYMENT_GUIDE.md`). **As of 2026-12-09 the legacy
-   `loyallia` database no longer exists** — it was dropped after an encrypted
-   safety copy was taken — so these two scripts will fail outright until their
-   `-d` target is corrected. This is why Layer A (§2) is the backup authority.
-   Before trusting any dump from these scripts, confirm it contains production
-   data:
-   ```bash
-   ls -lh /var/backups/loyallia/postgres/
-   pg_restore --list "$(ls -t /var/backups/loyallia/postgres/*.dump | head -1)" | head -20
-   ```
-2. `deploy/backups/backup` auto-detects the environment from `/opt/loyallia/.env`
+**Fixed 2026-12-09.** The host scripts no longer target the wrong database.
+`deploy/backups/{production,development}/env.sh` now define `DB_NAME=loyallia_dev`
+(the live database per `LOYALLIA-DOC-DEPLOYMENT_GUIDE.md`), and every
+`postgres.sh`, `restore-postgres.sh`, `recover.sh` and `create_rescue.sh` uses
+`-d "$DB_NAME"`. Previously these hardcoded `-d loyallia` — the `POSTGRES_DB`
+bootstrap default, not app data — so dumps and DR rebuilds captured a divergent
+database and a recovered box came up empty. The legacy `loyallia` database was
+dropped 2026-12-09 after an encrypted safety copy.
+
+`production/env.sh` also now points `VAULT_SECRET_PATH` at
+`secret/data/loyallia/development` — the only path carrying the `offsite_minio_*`
+keys this CLI needs. (Historical naming: on this deployment the live production
+secrets live under the `development` path. `secret/data/loyallia/production` is a
+52-key subset with no offsite keys.)
+
+Remaining gaps — the host CLI is **not yet runnable end to end** on this server:
+
+1. **Host tooling is missing.** `pg_dump`, `pg_restore` and `redis-cli` are not
+   installed on the host, and `boto3` is absent from the host Python. `age` 1.1.1
+   is present. Until these are installed, `backup --postgres/--redis/--offsite`
+   fail at `require_cmd`. This is why Layer A (§2) is the backup authority.
+2. **`/run/loyallia-vault/` is empty** — the scripts read the Postgres password
+   from `/run/loyallia-vault/postgres_password`, which is not populated on the
+   host (it is a Vault runtime mount inside the containers).
+3. **Offsite MinIO is unreachable.** The endpoint in Vault
+   (`offsite_minio_endpoint`) resolves to a host that answers ICMP but drops all
+   TCP from this server, so `--offsite` fails with a connect timeout. Credentials
+   are well-formed (20/40-char keys); this is a firewall / security-group issue
+   between this server and the offsite host — not a credential problem. Blocked
+   on the owner to open the port or confirm the endpoint.
+4. `deploy/backups/backup` auto-detects the environment from `/opt/loyallia/.env`
    (`COMPOSE_FILE` containing `prod`, or `DJANGO_SETTINGS_MODULE` containing
    `production`). With the serve-override `COMPOSE_FILE` the detection can fall
    back to `development` — check the `Detected environment:` line of the output
    and never run destructive restores based on a wrong detection.
-3. The scripts' compose commands use `docker-compose.yml + docker-compose.prod.yml`
+5. The scripts' compose commands use `docker-compose.yml + docker-compose.prod.yml`
    flags; the live selection is base + `docker-compose.serve.yml`
    (`LOYALLIA-DOC-DEPLOYMENT_GUIDE.md`). For container operations prefer plain
    `docker compose …` in `/opt/loyallia` (which honours `COMPOSE_FILE`).
+
+Before trusting any dump from these scripts, confirm it contains production data:
+
+```bash
+ls -lh /var/backups/loyallia/postgres/
+pg_restore --list "$(ls -t /var/backups/loyallia/postgres/*.dump | head -1)" | head -20
+```
 
 ## 4. Backup Procedures
 
@@ -366,8 +391,9 @@ bash ./deploy/backups/restore --minio
 bash ./deploy/backups/restore --snapshot      # full cluster snapshot
 ```
 
-**Remember §3.3:** verify the script targets `loyallia_dev` on this server before
-using `--postgres`; for the live database prefer §5.1.
+**Remember §3.3:** the host scripts now target `loyallia_dev`, but they still need
+host tooling (`pg_restore`) and the `/run/loyallia-vault` credential mount. For the
+live database prefer §5.1.
 
 ### 5.4 Full disaster recovery
 
