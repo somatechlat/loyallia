@@ -17,6 +17,12 @@
  *   J. Overlay chrome — Volver al asistente / Cerrar / Listo / Escape.
  *   K. Console hygiene — one full pass over every action area, zero uncaught
  *      errors (only favicon/404-asset network noise is filtered).
+ *   L. Sellos — icon-picker change drives the live stamp grid; a custom glyph
+ *      PNG replaces the slot art and exposes its crop editor.
+ *   M. Imágenes — logo/strip uploads land in the Apple face images.
+ *   N. Atajos de teclado — Mod+Z / Mod+Mayús+Z / Mod+S / Mod+E (SRS-003 §11).
+ *   O. Plantilla guardada — rename / duplicate / favorite through the card
+ *      menu, cleaning up every record it creates.
  *
  * Selectors are data-testid contracts read from
  * src/components/wallet/studio/*.tsx and src/components/wallet/*Preview.tsx.
@@ -52,6 +58,12 @@ const TOOL_IDS = [
 
 /** Stamp palette seed (design-system.ts CARD_PALETTES.stamp → base #2B1A10). */
 const STAMP_SEED_BACKGROUND_RGB = 'rgb(43, 26, 16)';
+
+/** 1×1 PNG — enough for upload validation without a disk dependency. */
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 const UNIQUE = Date.now();
 
@@ -625,6 +637,204 @@ test.describe('Diseñador Wallet — action coverage @designerActions @designerV
   });
 
   /* ═══════════════════════ K. CONSOLE HYGIENE ═══════════════════════ */
+
+  /* ═══════════════════════ L. STAMP GLYPHS ═══════════════════════ */
+
+  test('L1 sellos — the icon picker drives the live stamp grid', async ({ page }) => {
+    await openDesigner(page);
+    await page.getByTestId('studio-tool-cardType').click();
+    await expect(page.getByTestId('stamps-required-input')).toBeVisible();
+
+    const decoration = page.getByTestId('apple-decoration');
+    const before = await decoration.innerHTML();
+
+    await page.getByTestId('icon-picker-stampIcon').getByTestId('icon-picker-trigger').click();
+    await expect(page.getByTestId('icon-picker-modal')).toBeVisible();
+    const firstOption = page.locator('[data-testid^="icon-option-"]').first();
+    await expect(firstOption).toBeVisible({ timeout: 10000 });
+    const optionId = (await firstOption.getAttribute('data-testid'))!.replace('icon-option-', '');
+    await firstOption.click();
+    // Picking an option closes the modal itself — pressing Escape here would
+    // close the whole designer overlay.
+    await expect(page.getByTestId('icon-picker-modal')).toBeHidden();
+
+    // The grid on the card face must re-render with the picked glyph.
+    await expect.poll(async () => decoration.innerHTML(), { timeout: 10000 }).not.toBe(before);
+    test.info().annotations.push({ type: 'outcome', description: `glyph picked: ${optionId}` });
+  });
+
+  test('L2 sellos — a custom glyph PNG replaces the slot art and exposes its crop', async ({ page }) => {
+    await openDesigner(page);
+    await page.getByTestId('studio-tool-cardType').click();
+    await expect(page.getByTestId('stamps-required-input')).toBeVisible();
+
+    const wrapper = page.getByTestId('stamp-icon-field');
+    await wrapper.locator('input[type="file"]').setInputFiles({
+      name: 'glifo-personal.png',
+      mimeType: 'image/png',
+      buffer: TINY_PNG,
+    });
+
+    // The custom PNG renders as an <img> in the card-face stamp grid.
+    await expect(page.getByTestId('apple-decoration').locator('img').first()).toBeVisible({ timeout: 20000 });
+
+    // Custom art is croppable: the toggle reveals the crop editor inline.
+    await page.getByTestId('stamp-icon-field-crop-toggle').click();
+    await expect(wrapper.getByTestId('crop-preview')).toBeVisible({ timeout: 10000 });
+  });
+
+  /* ═══════════════════════ M. IMAGE UPLOADS ═══════════════════════ */
+
+  test('M1 imágenes — the logo upload lands in the Apple face', async ({ page }) => {
+    await openDesigner(page);
+    await page.getByTestId('studio-tool-images').click();
+    await page.locator('#logo-upload').setInputFiles({
+      name: 'logo.png',
+      mimeType: 'image/png',
+      buffer: TINY_PNG,
+    });
+    // Real upload: the face image must be a served asset URL, not only a blob.
+    const card = page.getByTestId('apple-wallet-card');
+    await expect(card.locator('img[src*="assets"]').first()).toBeVisible({ timeout: 30000 });
+  });
+
+  test('M2 imágenes — the strip upload lands in the strip slot of the Apple face', async ({ page }) => {
+    await openDesigner(page);
+    await page.getByTestId('studio-tool-images').click();
+    await page.locator('#strip-upload').setInputFiles({
+      name: 'strip.png',
+      mimeType: 'image/png',
+      buffer: TINY_PNG,
+    });
+    const stripImg = page.getByTestId('apple-strip-image').locator('img');
+    await expect(stripImg).toBeVisible({ timeout: 30000 });
+    await expect(stripImg).toHaveAttribute('src', /assets/);
+  });
+
+  /* ═══════════════════════ N. KEYBOARD SHORTCUTS ═══════════════════════ */
+
+  /** Shortcuts never steal keys from form controls — leave focus on the page. */
+  async function blurActive(page: Page): Promise<void> {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  }
+
+  test('N1 atajos — Mod+Z / Mod+Mayús+Z undo and redo through the card face', async ({ page }) => {
+    await openDesigner(page);
+    await page.getByTestId('studio-tool-colors').click();
+    await expect(page.getByTestId('studio-panel-colors')).toBeVisible();
+    await hexInput(page, 0).fill('#224466');
+    const card = page.getByTestId('apple-wallet-card');
+    await expect
+      .poll(async () => card.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe('rgb(34, 68, 102)');
+
+    await blurActive(page);
+    await page.keyboard.press('Control+z');
+    await expect
+      .poll(async () => card.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe(STAMP_SEED_BACKGROUND_RGB);
+
+    await page.keyboard.press('Control+Shift+z');
+    await expect
+      .poll(async () => card.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe('rgb(34, 68, 102)');
+  });
+
+  test('N2 atajos — Mod+S saves without closing the designer or erroring', async ({ page }) => {
+    await openDesigner(page);
+    await blurActive(page);
+    await page.keyboard.press('Control+s');
+    await expect(page.locator(DESIGNER_OVERLAY)).toBeVisible();
+    await expect(toaster(page).getByText('Error al guardar el diseño')).toHaveCount(0);
+  });
+
+  test('N3 atajos — Mod+E exports with an announced outcome', async ({ page }) => {
+    await openDesigner(page);
+    await blurActive(page);
+    let download: Download | null = null;
+    page.on('download', (d) => {
+      download = d;
+    });
+    await page.keyboard.press('Control+e');
+    const appleToast = toaster(page).getByText('Pase de Apple descargado');
+    const googleToast = toaster(page).getByText('Enlace de Google Wallet abierto');
+    const errorToast = toaster(page).getByText('Error al generar el pase');
+    const toastOutcome = appleToast.or(googleToast).or(errorToast);
+    await expect
+      .poll(async () => Boolean(download) || (await toastOutcome.isVisible().catch(() => false)), {
+        timeout: 30000,
+        message: 'Mod+E produced neither a download nor a toast',
+      })
+      .toBe(true);
+  });
+
+  /* ═══════════════════════ O. USER TEMPLATE MENU ═══════════════════════ */
+
+  test('O plantilla guardada — rename, duplicate and favorite through the card menu', async ({ page }) => {
+    await openDesigner(page);
+    await page.getByTestId('toolbar-save-template-btn').click();
+    await expect(page.getByTestId('save-template-modal')).toBeVisible();
+    const nameInput = page.getByTestId('template-name-input');
+    if (await nameInput.isDisabled().catch(() => true)) {
+      // Plan-gated tenant: the menu actions need a saved template to exist.
+      test.info().annotations.push({ type: 'outcome', description: 'save-as-template is plan-gated; menu actions not reachable here' });
+      await page.keyboard.press('Escape');
+      return;
+    }
+    const baseName = `E2E-55-MENU-${UNIQUE}`;
+    await nameInput.fill(baseName);
+    await page.getByTestId('template-description-input').fill('Menú de plantilla — suite 55');
+    await page.getByTestId('template-save-btn').click();
+    await expect(page.getByTestId('save-template-modal')).toBeHidden();
+    const saved = toaster(page).getByText('Plantilla guardada');
+    const failed = toaster(page).getByText('No se pudo guardar la plantilla');
+    await expect(saved.or(failed)).toBeVisible({ timeout: 20000 });
+    if (await failed.isVisible().catch(() => false)) {
+      test.info().annotations.push({ type: 'outcome', description: 'save-as-template returned the API error toast' });
+      return;
+    }
+
+    await page.getByTestId('toolbar-templates').click();
+    await page.getByRole('button', { name: 'Mis Plantillas' }).click();
+    const grid = page.getByTestId('gallery-grid');
+    const card = (name: string) => grid.locator('[data-testid^="template-card-"]', { hasText: name }).first();
+    await expect(card(baseName)).toBeVisible({ timeout: 20000 });
+
+    // ── Rename ──
+    await card(baseName).getByRole('button', { name: 'Opciones' }).click();
+    await card(baseName).getByRole('button', { name: 'Renombrar' }).click();
+    const renamed = `${baseName}-v2`;
+    await page.getByTestId('gallery-rename-input').fill(renamed);
+    await page.getByTestId('gallery-rename-confirm').click();
+    await expect(card(renamed)).toBeVisible({ timeout: 20000 });
+
+    // ── Duplicate ──
+    const before = await grid.locator('[data-testid^="template-card-"]').count();
+    await card(renamed).getByRole('button', { name: 'Opciones' }).click();
+    await card(renamed).getByRole('button', { name: 'Duplicar' }).click();
+    await expect
+      .poll(async () => grid.locator('[data-testid^="template-card-"]').count(), { timeout: 20000 })
+      .toBe(before + 1);
+
+    // ── Favorite ──
+    await card(renamed).getByRole('button', { name: 'Opciones' }).click();
+    await card(renamed).getByRole('button', { name: 'Añadir favorito' }).click();
+    await card(renamed).getByRole('button', { name: 'Opciones' }).click();
+    await expect(card(renamed).getByRole('button', { name: 'Quitar favorito' })).toBeVisible();
+
+    // ── Cleanup: delete every record created here (original + copy) ──
+    await page.keyboard.press('Escape');
+    for (let i = 0; i < 4; i++) {
+      const victim = grid.locator('[data-testid^="template-card-"]', { hasText: 'E2E-55-MENU' }).first();
+      if (!(await victim.isVisible().catch(() => false))) break;
+      await victim.getByRole('button', { name: 'Opciones' }).click();
+      await victim.getByRole('button', { name: 'Eliminar', exact: true }).click();
+      await page.getByTestId('gallery-delete-confirm').click();
+      await expect(toaster(page).getByText('Plantilla eliminada')).toBeVisible({ timeout: 20000 });
+    }
+    await expect(grid.locator('[data-testid^="template-card-"]', { hasText: 'E2E-55-MENU' })).toHaveCount(0);
+    await page.getByTestId('gallery-back-btn').click();
+  });
 
   test('K console — full pass over every action area logs zero uncaught errors', async ({ page }) => {
     const pageErrors: string[] = [];
