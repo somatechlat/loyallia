@@ -89,10 +89,11 @@ export function IPhone15ProFrame({ children, chrome = true, width }: DeviceFrame
       aria-label={t('wallet.preview.device.iphone')}
     >
       <div
+        key="device-shell"
         className={`absolute inset-0 overflow-hidden border border-zinc-500/70 ${CARD_SHADOW.lift}`}
         style={{
           borderRadius: '12%',
-          background: 'linear-gradient(145deg, rgb(161 161 170), rgb(113 113 122), rgb(156 163 175))',
+          backgroundImage: 'linear-gradient(145deg, rgb(161 161 170), rgb(113 113 122), rgb(156 163 175))',
         }}
       >
         {/* Side buttons */}
@@ -107,7 +108,7 @@ export function IPhone15ProFrame({ children, chrome = true, width }: DeviceFrame
           style={{
             inset: '2.2%',
             borderRadius: '10.5%',
-            background: 'linear-gradient(to bottom, rgb(24 24 27), rgb(9 9 11))',
+            backgroundImage: 'linear-gradient(to bottom, rgb(24 24 27), rgb(9 9 11))',
           }}
         >
           <div
@@ -175,10 +176,11 @@ function AndroidFrame({ children, chrome = true, width }: DeviceFrameProps) {
       aria-label={t('wallet.preview.device.android')}
     >
       <div
+        key="device-shell"
         className={`absolute inset-0 overflow-hidden border border-zinc-700 ${CARD_SHADOW.lift}`}
         style={{
           borderRadius: '11%',
-          background: 'linear-gradient(145deg, rgb(63 63 70), rgb(24 24 27), rgb(82 82 91))',
+          backgroundImage: 'linear-gradient(145deg, rgb(63 63 70), rgb(24 24 27), rgb(82 82 91))',
         }}
       >
         {/* Side buttons */}
