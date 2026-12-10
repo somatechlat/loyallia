@@ -11,19 +11,21 @@ describe('applyCropStyle', () => {
   });
 
   it('maps zoom/offset/rotate/flip to ImageCropEditor transform semantics', () => {
+    // Offsets are box fractions rendered as percentage translate — the same
+    // crop lands identically at every render size (and in the baked export).
     const style = applyCropStyle({
       url: '/x.png',
       width: 100,
       height: 100,
-      crop: { zoom: 1.5, offsetX: 12, offsetY: -8, rotate: 90, flipH: true, flipV: false },
+      crop: { zoom: 1.5, offsetX: 0.12, offsetY: -0.08, rotate: 90, flipH: true, flipV: false },
     });
-    expect(style.transform).toBe('translate(12px, -8px) scale(-1.5, 1.5) rotate(90deg)');
+    expect(style.transform).toBe('translate(12%, -8%) scale(-1.5, 1.5) rotate(90deg)');
     expect(style.transformOrigin).toBe('center center');
   });
 
   it('cropToStyle accepts a bare crop object', () => {
     const style = cropToStyle({ zoom: 2, offsetX: 0, offsetY: 0, rotate: 0, flipH: false, flipV: true });
-    expect(style.transform).toBe('translate(0px, 0px) scale(2, -2) rotate(0deg)');
+    expect(style.transform).toBe('translate(0%, 0%) scale(2, -2) rotate(0deg)');
     expect(cropToStyle(undefined)).toEqual({});
   });
 });

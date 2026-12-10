@@ -22,6 +22,12 @@ function lastCrop(onChange: ReturnType<typeof vi.fn>): CropState {
   return onChange.mock.calls[onChange.mock.calls.length - 1]![0] as CropState;
 }
 
+/** jsdom has no layout: give the crop box real dimensions for pan maths. */
+function stubBox(el: HTMLElement, width: number, height: number) {
+  el.getBoundingClientRect = () =>
+    ({ width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect;
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -68,12 +74,12 @@ describe('ImageCropEditor', () => {
     expect(lastCrop(onChange).zoom).toBe(0.5);
   });
 
-  it('moves the crop offset by 10px steps', () => {
+  it('moves the crop offset by 2%-of-box steps (resolution independent)', () => {
     const { onChange } = renderEditor();
     fireEvent.click(screen.getByTestId('crop-move-right'));
-    expect(lastCrop(onChange)).toMatchObject({ offsetX: 10, offsetY: 0 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 0.02, offsetY: 0 });
     fireEvent.click(screen.getByTestId('crop-move-down'));
-    expect(lastCrop(onChange)).toMatchObject({ offsetX: 10, offsetY: 10 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 0.02, offsetY: 0.02 });
   });
 
   it('toggles flips and rotates by 90 degrees', () => {
@@ -110,23 +116,25 @@ describe('ImageCropEditor', () => {
     expect(screen.queryByTestId('crop-dimension-guide')).toBeNull();
   });
 
-  it('pans the crop by dragging with the mouse', () => {
+  it('pans the crop by dragging with the mouse (deltas normalise to box fractions)', () => {
     const { onChange } = renderEditor();
+    stubBox(screen.getByTestId('crop-preview'), 300, 150);
     fireEvent.mouseDown(screen.getByTestId('crop-preview'), { clientX: 100, clientY: 50 });
     fireEvent.mouseMove(window, { clientX: 130, clientY: 60 });
-    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 0.1, offsetY: 1 / 15 });
     fireEvent.mouseUp(window);
     fireEvent.mouseMove(window, { clientX: 200, clientY: 60 });
-    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 0.1, offsetY: 1 / 15 });
   });
 
   it('pans the crop by dragging with touch (mobile, CROP-01)', () => {
     const { onChange } = renderEditor();
+    stubBox(screen.getByTestId('crop-preview'), 300, 150);
     fireEvent.touchStart(screen.getByTestId('crop-preview'), { touches: [{ clientX: 100, clientY: 50 }] });
     fireEvent.touchMove(window, { touches: [{ clientX: 130, clientY: 60 }] });
-    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 0.1, offsetY: 1 / 15 });
     fireEvent.touchEnd(window);
     fireEvent.touchMove(window, { touches: [{ clientX: 200, clientY: 60 }] });
-    expect(lastCrop(onChange)).toMatchObject({ offsetX: 30, offsetY: 10 });
+    expect(lastCrop(onChange)).toMatchObject({ offsetX: 0.1, offsetY: 1 / 15 });
   });
 });

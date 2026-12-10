@@ -252,6 +252,8 @@ interface UploadZoneProps {
   label: string;
   sublabel?: string;
   wide?: boolean;
+  /** WYSIWYG fit for the crop editor — contain for logos, cover for photos. */
+  fit?: 'cover' | 'contain';
   accept?: string;
   maxSizeMB?: number;
   value?: ImageAsset;
@@ -261,7 +263,7 @@ interface UploadZoneProps {
   children?: React.ReactNode;
 }
 
-function UploadZone({ id, label, sublabel, wide, accept = DEFAULT_ACCEPT, maxSizeMB = DEFAULT_MAX_SIZE_MB, value, onChange, onCropChange, cropState, children }: UploadZoneProps) {
+function UploadZone({ id, label, sublabel, wide, fit = 'cover', accept = DEFAULT_ACCEPT, maxSizeMB = DEFAULT_MAX_SIZE_MB, value, onChange, onCropChange, cropState, children }: UploadZoneProps) {
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -374,6 +376,7 @@ function UploadZone({ id, label, sublabel, wide, accept = DEFAULT_ACCEPT, maxSiz
             <ImageCropEditor
               imageUrl={displayUrl}
               aspectRatio={wide ? '375/98' : '1'}
+              fit={fit}
               onChange={(crop) => onCropChange?.(crop)}
               initialState={cropState}
               dimensionGuide={
@@ -497,6 +500,7 @@ export function ImagesTab({ images, onUpdateImages, onOpenAI, cardType }: Images
           id="logo-upload"
           label={t('wallet.studio.upload.dragOrClick')}
           sublabel={t('wallet.studio.images.logoDimensions')}
+          fit="contain"
           value={images.logo}
           onChange={handleLogoUpload}
           onCropChange={handleLogoCrop}
@@ -569,6 +573,7 @@ export function ImagesTab({ images, onUpdateImages, onOpenAI, cardType }: Images
           label={t('wallet.studio.upload.dragPanoramic')}
           sublabel={t('wallet.studio.images.stripDimensions')}
           wide
+          fit="cover"
           value={images.strip ?? images.heroImage}
           onChange={handleStripUpload}
           onCropChange={handleStripCrop}

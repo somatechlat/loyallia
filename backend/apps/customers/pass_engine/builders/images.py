@@ -13,6 +13,7 @@ class build.
 
 import hashlib
 import io
+import json
 import logging
 
 from django.conf import settings
@@ -23,6 +24,7 @@ from apps.customers.pass_engine.apple_image_utils import prepare_role_image
 from apps.customers.pass_engine.image_effects import parse_hex_colour
 
 from .base import (
+    _get_v2_image_crop,
     _get_v2_image_url,
     _get_wallet_studio,
     _resolve_url,
@@ -55,12 +57,14 @@ def _build_class_images(card, payload: dict, base_url: str = "") -> None:
         google_cfg.get("hexBackgroundColor") or v2_colors.get("background") or card.background_color or _DEFAULT_FACE_COLOR
     )
 
+    hero_crop = _get_v2_image_crop(v2_images, "strip") or _get_v2_image_crop(v2_images, "strip2x")
     hero_url = _treated_class_url(
         card,
         "hero",
         _get_v2_image_url(v2_images, "strip") or _get_v2_image_url(v2_images, "strip2x") or card.strip_image_url,
         face_color,
         base_url,
+        crop=hero_crop,
     )
     if hero_url:
         payload["heroImage"] = {
@@ -70,12 +74,14 @@ def _build_class_images(card, payload: dict, base_url: str = "") -> None:
             },
         }
 
+    wide_logo_crop = _get_v2_image_crop(v2_images, "logo") or _get_v2_image_crop(v2_images, "logo2x")
     wide_logo_url = _treated_class_url(
         card,
         "logo",
         _get_v2_image_url(v2_images, "logo") or _get_v2_image_url(v2_images, "logo2x") or card.logo_url,
         face_color,
         base_url,
+        crop=wide_logo_crop,
     )
     if wide_logo_url:
         payload["wideLogo"] = {
@@ -85,6 +91,11 @@ def _build_class_images(card, payload: dict, base_url: str = "") -> None:
             },
         }
 
+    image_module_crop = (
+        _get_v2_image_crop(v2_images, "thumbnail")
+        or _get_v2_image_crop(v2_images, "thumbnail2x")
+        or _get_v2_image_crop(v2_images, "icon")
+    )
     image_module_url = _treated_class_url(
         card,
         "thumbnail",
@@ -94,6 +105,7 @@ def _build_class_images(card, payload: dict, base_url: str = "") -> None:
         or card.icon_url,
         face_color,
         base_url,
+        crop=image_module_crop,
     )
     if image_module_url:
         payload["imageModulesData"] = [
@@ -112,7 +124,7 @@ def _build_class_images(card, payload: dict, base_url: str = "") -> None:
         ]
 
 
-def _treated_class_url(card, role: str, source_url: str, face_color: str, base_url: str = "") -> str:
+def _treated_class_url(card, role: str, source_url: str, face_color: str, base_url: str = "", *, crop: dict | None = None) -> str:
     """
     Resolve the public URL for a treated class image, falling back to the original.
 
@@ -127,11 +139,11 @@ def _treated_class_url(card, role: str, source_url: str, face_color: str, base_u
         Absolute URL of the derived treated object when it could be produced,
         otherwise the resolved original URL (possibly empty).
     """
-    treated_url = _publish_treated_image(card, role, source_url, face_color)
+    treated_url = _publish_treated_image(card, role, source_url, face_color, crop=crop)
     return _resolve_url(treated_url or source_url, base_url)
 
 
-def _publish_treated_image(card, role: str, source_url: str, face_color: str) -> str:
+def _publish_treated_image(card, role: str, source_url: str, face_color: str, *, crop: dict | None = None) -> str:
     """
     Treat a user upload for its role and publish the derived PNG to storage.
 
@@ -148,13 +160,18 @@ def _publish_treated_image(card, role: str, source_url: str, face_color: str) ->
         return ""
 
     face = face_color if parse_hex_colour(face_color) else _DEFAULT_FACE_COLOR
-    treated = prepare_role_image(raw, role, face)
+    treated = prepare_role_image(raw, role, face, crop=crop)
     if treated is None:
         return ""
     try:
         buf = io.BytesIO()
         treated.save(buf, format="PNG")
-        digest = hashlib.sha256(raw + f"|{role}|{face}".encode()).hexdigest()[:32]
+        # Content address covers the treatment inputs (crop included) so two
+        # crops of the same upload can never collide on one derived object.
+        cache_key = f"|{role}|{face}"
+        if crop:
+            cache_key += "|" + json.dumps(crop, sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256(raw + cache_key.encode()).hexdigest()[:32]
         tenant_dirname = str(card.tenant_id) if getattr(card, "tenant_id", None) else "platform"
         object_path = f"uploads/{tenant_dirname}/image-effects/{role}-{digest}.png"
         if not default_storage.exists(object_path):

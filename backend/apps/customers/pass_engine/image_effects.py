@@ -80,6 +80,7 @@ from typing import Literal
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 __all__ = [
+    "apply_image_crop",
     "apply_scrim",
     "clamp01",
     "cover_crop",
@@ -513,6 +514,113 @@ def cover_crop(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
     return scaled.crop((left, top, left + target_w, top + target_h))
 
 
+def apply_image_crop(
+    img: Image.Image,
+    crop: dict | None,
+    box_w: int,
+    box_h: int,
+    *,
+    fit: str = "cover",
+) -> Image.Image:
+    """
+    Bake an ``ImageAsset.crop`` transform into pixels — export parity with the
+    CSS the previews render (``frontend/src/components/wallet/utils/crop-style.ts``,
+    formula below).
+
+    The crop semantics are resolution-independent: ``offsetX``/``offsetY`` are
+    fractions of the box (``0`` centred, ``0.25`` a quarter-box right/down).
+    The CSS composite ``translate(t) scale(±zoom, ±zoom) rotate(θ)`` (about the
+    centre, positive angles clockwise in the y-down image space) is baked with
+    one affine resample whose inverse map output→source is::
+
+        p_src = A · (p_out − C − t) + C
+        A = R(−θ) · diag(fx, fy) / zoom
+        R(−θ) = [[cos, sin], [−sin, cos]]   fx = flipH ? −1 : 1, fy likewise
+
+    with ``C`` the box centre and ``t = (offsetX · box_w, offsetY · box_h)``.
+    Samples outside the source are transparent, exactly as the transformed
+    ``<img>`` reveals the surface behind it in the preview.
+
+    Args:
+        crop: The stored crop dict (``zoom``/``offsetX``/``offsetY``/``rotate``/
+            ``flipH``/``flipV``); missing keys default to the identity. ``None``
+            or an identity crop returns the input pixels unchanged.
+        fit: How the source fills the box before the transform — ``"cover"``
+            (photo roles), ``"contain"`` (letterbox on transparency, logos) or
+            ``"none"`` (the caller already produced a box-sized canvas).
+
+    Raises:
+        ValueError: Unknown ``fit``, or non-positive ``zoom``.
+    """
+    rgba = _to_rgba(img)
+    if not crop:
+        return rgba
+    if fit not in ("cover", "contain", "none"):
+        raise ValueError(f"unknown fit: {fit!r}")
+    zoom = float(crop.get("zoom") if crop.get("zoom") is not None else 1.0)
+    offset_x = float(crop.get("offsetX") or 0.0)
+    offset_y = float(crop.get("offsetY") or 0.0)
+    rotate = float(crop.get("rotate") or 0.0)
+    flip_h = bool(crop.get("flipH"))
+    flip_v = bool(crop.get("flipV"))
+    if zoom <= 0:
+        raise ValueError(f"invalid zoom: {zoom!r}")
+    identity = (
+        zoom == 1.0
+        and offset_x == 0.0
+        and offset_y == 0.0
+        and rotate == 0.0
+        and not flip_h
+        and not flip_v
+    )
+    if identity:
+        return rgba
+    if box_w <= 0 or box_h <= 0:
+        return rgba
+
+    if fit == "cover":
+        base = cover_crop(rgba, box_w, box_h)
+    elif fit == "contain":
+        base = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+        w, h = rgba.size
+        if w > 0 and h > 0:
+            scale = min(box_w / w, box_h / h)
+            fitted_w = max(1, round(w * scale))
+            fitted_h = max(1, round(h * scale))
+            fitted = rgba.resize((fitted_w, fitted_h), Image.LANCZOS)
+            base.paste(fitted, ((box_w - fitted_w) // 2, (box_h - fitted_h) // 2))
+    else:  # "none" — caller-provided box canvas
+        if rgba.size == (box_w, box_h):
+            base = rgba
+        else:
+            base = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+            base.paste(rgba, (0, 0))
+
+    theta = math.radians(rotate % 360.0)
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+    fx = -1.0 if flip_h else 1.0
+    fy = -1.0 if flip_v else 1.0
+    inv = 1.0 / zoom
+    # A = R(−θ) · diag(fx, fy) / zoom, R(−θ) = [[cos, sin], [−sin, cos]]
+    a = cos_t * fx * inv
+    b = sin_t * fy * inv
+    d = -sin_t * fx * inv
+    e = cos_t * fy * inv
+    cx = box_w / 2.0
+    cy = box_h / 2.0
+    tx = offset_x * box_w
+    ty = offset_y * box_h
+    c_off = cx - a * (cx + tx) - b * (cy + ty)
+    e_off = cy - d * (cx + tx) - e * (cy + ty)
+    return base.transform(
+        (box_w, box_h),
+        Image.Transform.AFFINE,
+        (a, b, c_off, d, e, e_off),
+        resample=Image.BICUBIC,
+        fillcolor=(0, 0, 0, 0),
+    )
+
+
 def normalize_to_role(
     img: Image.Image,
     role: Role,
@@ -523,6 +631,7 @@ def normalize_to_role(
     blur_radius: float = BACKGROUND_BLUR_RADIUS,
     global_darken: float = GLOBAL_DARKEN,
     top_highlight: bool = True,
+    crop: dict | None = None,
 ) -> Image.Image:
     """
     Apply the full §2.1 treatment pipeline for one role and return its output.
@@ -548,9 +657,18 @@ def normalize_to_role(
     * ``"thumbnail"`` (180x180): cover-crop, rounded 12px corners and, on dark
       faces only, a 1px ``rgba(255,255,255,0.14)`` border.
 
+    When ``crop`` is given (the designer's ``ImageAsset.crop``), the crop
+    transform is baked right after the role fit and before the treatments —
+    the placement step the previews mirror with CSS (see
+    :func:`apply_image_crop`). For the logo role the transform applies to the
+    trimmed content placed in the box (chip-level placement).
+
     Args:
         dark_face: Face classification override; defaults to
             ``relative_luminance(face_color) < 0.5`` (parity pin B).
+        crop: Optional ``ImageAsset.crop`` dict baked via
+            :func:`apply_image_crop`; ``None`` (default) keeps every existing
+            treatment byte-identical.
 
     Raises:
         ValueError: Unknown ``role``, or any invalid colour/value as documented
@@ -569,17 +687,20 @@ def normalize_to_role(
 
     if role == "strip":
         out = cover_crop(source, *ROLE_SIZES["strip"])
+        out = apply_image_crop(out, crop, *ROLE_SIZES["strip"], fit="none")
         out = fade_edge(out, FADE_RATIO_STRIP, "bottom")
         return _add_strip_highlight(out) if top_highlight else out
 
     if role == "background":
         out = cover_crop(source, *ROLE_SIZES["background"])
+        out = apply_image_crop(out, crop, *ROLE_SIZES["background"], fit="none")
         if float(blur_radius) > 0:
             out = out.filter(ImageFilter.GaussianBlur(radius=float(blur_radius)))
         return apply_scrim(out, face_rgba, global_darken=float(global_darken))
 
     if role == "hero":
         out = cover_crop(source, *ROLE_SIZES["hero"])
+        out = apply_image_crop(out, crop, *ROLE_SIZES["hero"], fit="none")
         if hero_bg_color is None:
             target: tuple[int, int, int, int] = (face_rgba[0], face_rgba[1], face_rgba[2], 255)
         elif isinstance(hero_bg_color, str):
@@ -603,9 +724,11 @@ def normalize_to_role(
         fitted_h = max(1, round(natural_h * scale))
         fitted = content.resize((fitted_w, fitted_h), Image.LANCZOS) if (fitted_w, fitted_h) != content.size else content
         canvas.paste(fitted, ((box_w - fitted_w) // 2, (box_h - fitted_h) // 2))
+        canvas = apply_image_crop(canvas, crop, box_w, box_h, fit="none")
         return glass_plate(canvas, is_dark) if plate_needed else canvas
 
     out = cover_crop(source, *ROLE_SIZES["thumbnail"])
+    out = apply_image_crop(out, crop, *ROLE_SIZES["thumbnail"], fit="none")
     out = round_corners(out, CORNER_RADIUS, border_rgba=DETAIL_BORDER_DARK_FACE if is_dark else None)
     return out
 

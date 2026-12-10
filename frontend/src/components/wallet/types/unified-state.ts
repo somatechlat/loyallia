@@ -87,7 +87,12 @@ export interface ImageAsset {
   url: string;
   width: number;
   height: number;
-  /** Non-destructive crop/transform applied in previews and export */
+  /**
+   * Non-destructive crop/transform applied in previews and export.
+   * Offsets are fractions of the render box (0 = centred, 0.25 = shifted a
+   * quarter of the box right/down) so the same crop lands identically in the
+   * crop editor, both preview faces and the baked pass assets at any size.
+   */
   crop?: {
     zoom: number;
     offsetX: number;

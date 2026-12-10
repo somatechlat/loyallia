@@ -11,7 +11,9 @@ import { useI18n } from '@/lib/i18n';
 
 export interface CropState {
   zoom: number;
+  /** Fraction of the box width (0 = centred) — see ImageAsset.crop. */
   offsetX: number;
+  /** Fraction of the box height (0 = centred) — see ImageAsset.crop. */
   offsetY: number;
   rotate: number;
   flipH: boolean;
@@ -30,12 +32,19 @@ const DEFAULT_CROP: CropState = {
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
 const ZOOM_STEP = 0.1;
-const MOVE_STEP = 10;
+/** Keyboard nudge = 2% of the box (offsets are box fractions). */
+const MOVE_STEP = 0.02;
 const ROTATE_STEP = 90;
 
 export interface ImageCropEditorProps {
   imageUrl: string;
   aspectRatio?: string;
+  /**
+   * How the image fills the box — must match the target surface so the crop
+   * is WYSIWYG: logos render `contain` (Apple/Google logo chips), photo roles
+   * (strip, icon, thumbnail, background, hero, image module) render `cover`.
+   */
+  fit?: 'cover' | 'contain';
   onChange?: (state: CropState) => void;
   initialState?: Partial<CropState>;
   /**
@@ -99,12 +108,12 @@ function ResetIcon() {
   );
 }
 
-export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initialState, dimensionGuide }: ImageCropEditorProps) {
+export function ImageCropEditor({ imageUrl, aspectRatio = '1', fit = 'cover', onChange, initialState, dimensionGuide }: ImageCropEditorProps) {
   const { t } = useI18n();
   const [crop, setCrop] = useState<CropState>({ ...DEFAULT_CROP, ...initialState });
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const dragStartRef = useRef({ x: 0, y: 0, offsetX: 0, offsetY: 0 });
+  const dragStartRef = useRef({ x: 0, y: 0, offsetX: 0, offsetY: 0, w: 1, h: 1 });
 
   const updateCrop = useCallback((partial: Partial<CropState>) => {
     setCrop((prev) => {
@@ -137,7 +146,15 @@ export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initial
   // Drag to pan — mouse and touch (CROP-01 mobile support) share one origin.
   const beginDrag = useCallback((x: number, y: number) => {
     setIsDragging(true);
-    dragStartRef.current = { x, y, offsetX: crop.offsetX, offsetY: crop.offsetY };
+    const rect = containerRef.current?.getBoundingClientRect();
+    dragStartRef.current = {
+      x,
+      y,
+      offsetX: crop.offsetX,
+      offsetY: crop.offsetY,
+      w: rect?.width || 1,
+      h: rect?.height || 1,
+    };
   }, [crop.offsetX, crop.offsetY]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -153,8 +170,10 @@ export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initial
   useEffect(() => {
     if (!isDragging) return;
     const panTo = (x: number, y: number) => {
-      const dx = x - dragStartRef.current.x;
-      const dy = y - dragStartRef.current.y;
+      // Pixel deltas normalise to box fractions: the same gesture on a
+      // phone-sized or desktop-sized editor stores the same crop.
+      const dx = (x - dragStartRef.current.x) / dragStartRef.current.w;
+      const dy = (y - dragStartRef.current.y) / dragStartRef.current.h;
       updateCrop({ offsetX: dragStartRef.current.offsetX + dx, offsetY: dragStartRef.current.offsetY + dy });
     };
     const handleMouseMove = (e: MouseEvent) => panTo(e.clientX, e.clientY);
@@ -198,7 +217,7 @@ export function ImageCropEditor({ imageUrl, aspectRatio = '1', onChange, initial
         <img
           src={imageUrl}
           alt=""
-          className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none"
+          className={`absolute inset-0 w-full h-full ${fit === 'contain' ? 'object-contain' : 'object-cover'} pointer-events-none select-none`}
           style={{ transform, transformOrigin: 'center center', transition: isDragging ? 'none' : 'transform 0.15s ease' }}
           draggable={false}
         />

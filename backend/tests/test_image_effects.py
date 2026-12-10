@@ -24,6 +24,7 @@ from apps.customers.pass_engine.image_effects import (
     SCRIM_A_MAX,
     SCRIM_TOP_FRACTION,
     STRIP_TOP_HIGHLIGHT,
+    apply_image_crop,
     apply_scrim,
     clamp01,
     cover_crop,
@@ -468,3 +469,115 @@ class TestNormalizeToRole:
             first = normalize_to_role(img, role, FACE_DARK)
             second = normalize_to_role(img, role, FACE_DARK)
             assert list(first.get_flattened_data()) == list(second.get_flattened_data()), role
+
+
+class TestApplyImageCrop:
+    """Baked export parity with the preview CSS (crop-style.ts).
+
+    Offsets are box fractions; the composite translate/scale/rotate is baked
+    with one affine resample about the box centre.
+    """
+
+    @staticmethod
+    def _quadrants(size: int = 8):
+        """TL red, TR green, BL blue, BR yellow — transforms map predictably."""
+        from PIL import Image
+
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        half = size // 2
+        for y in range(size):
+            for x in range(size):
+                if x < half and y < half:
+                    img.putpixel((x, y), (255, 0, 0, 255))
+                elif x >= half and y < half:
+                    img.putpixel((x, y), (0, 255, 0, 255))
+                elif x < half:
+                    img.putpixel((x, y), (0, 0, 255, 255))
+                else:
+                    img.putpixel((x, y), (255, 255, 0, 255))
+        return img
+
+    @staticmethod
+    def _half_split(w: int, h: int):
+        """Left half red, right half blue."""
+        from PIL import Image
+
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        for y in range(h):
+            for x in range(w):
+                img.putpixel((x, y), (255, 0, 0, 255) if x < w // 2 else (0, 0, 255, 255))
+        return img
+
+    def test_none_and_identity_crops_are_byte_identical(self):
+        img = self._quadrants()
+        assert list(apply_image_crop(img, None, 8, 8).getdata()) == list(img.getdata())
+        identity = {"zoom": 1, "offsetX": 0, "offsetY": 0, "rotate": 0, "flipH": False, "flipV": False}
+        assert list(apply_image_crop(img, identity, 8, 8).getdata()) == list(img.getdata())
+
+    def test_translate_moves_content_and_reveals_transparency(self):
+        img = self._half_split(8, 8)
+        out = apply_image_crop(img, {"zoom": 1, "offsetX": 0.5, "offsetY": 0}, 8, 8, fit="none")
+        # Content shifted right by half the box: left is empty, right shows the
+        # source's left half (red).
+        assert out.getpixel((1, 4))[3] == 0
+        assert out.getpixel((6, 4))[:3] == (255, 0, 0)
+
+    def test_flip_h_mirrors_the_source(self):
+        img = self._half_split(8, 8)
+        out = apply_image_crop(img, {"zoom": 1, "offsetX": 0, "offsetY": 0, "rotate": 0, "flipH": True, "flipV": False}, 8, 8, fit="none")
+        assert out.getpixel((1, 4))[:3] == (0, 0, 255)
+        assert out.getpixel((6, 4))[:3] == (255, 0, 0)
+
+    def test_rotate_90_is_clockwise_like_css(self):
+        img = self._quadrants()
+        out = apply_image_crop(img, {"zoom": 1, "offsetX": 0, "offsetY": 0, "rotate": 90, "flipH": False, "flipV": False}, 8, 8, fit="none")
+        # CSS rotate(90deg): the source's bottom-left (blue) lands top-left,
+        # top-left (red) lands top-right.
+        assert out.getpixel((1, 1))[:3] == (0, 0, 255)
+        assert out.getpixel((6, 1))[:3] == (255, 0, 0)
+
+    def test_zoom_out_shrinks_content_and_fills_edges_transparent(self):
+        img = self._quadrants()
+        out = apply_image_crop(img, {"zoom": 0.5, "offsetX": 0, "offsetY": 0, "rotate": 0, "flipH": False, "flipV": False}, 8, 8, fit="none")
+        assert out.getpixel((0, 0))[3] == 0
+        assert out.getpixel((2, 2))[:3] == (255, 0, 0)  # inner half = whole source
+
+    def test_offset_is_a_fraction_of_the_box(self):
+        img = self._half_split(16, 16)
+        out = apply_image_crop(img, {"zoom": 1, "offsetX": 0.25, "offsetY": 0}, 16, 16, fit="none")
+        # 0.25 box = 4px right: the seam at x=8 moves to x=12.
+        assert out.getpixel((11, 8))[:3] == (255, 0, 0)
+        assert out.getpixel((13, 8))[:3] == (0, 0, 255)
+
+    def test_invalid_zoom_and_fit_rejected(self):
+        from PIL import Image
+
+        img = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
+        with pytest.raises(ValueError):
+            apply_image_crop(img, {"zoom": 0}, 4, 4)
+        with pytest.raises(ValueError):
+            apply_image_crop(img, {"zoom": 2}, 4, 4, fit="stretch")
+
+    def test_missing_crop_keys_default_to_identity_transform(self):
+        img = self._half_split(8, 8)
+        out = apply_image_crop(img, {"flipH": True}, 8, 8, fit="none")
+        assert out.getpixel((1, 4))[:3] == (0, 0, 255)
+
+    def test_normalize_to_role_bakes_the_crop_into_the_strip(self):
+        from PIL import Image
+
+        w, h = ROLE_SIZES["strip"]
+        src = Image.new("RGBA", (w, h), (255, 0, 0, 255))
+        out = normalize_to_role(src, "strip", FACE_DARK, crop={"zoom": 1, "offsetX": 0.5, "offsetY": 0, "rotate": 0, "flipH": False, "flipV": False})
+        # Shifted right by half: the left edge is transparent above the fade.
+        assert out.getpixel((10, 50))[3] == 0
+        assert out.getpixel((w - 10, 50))[:3] == (255, 0, 0)
+
+    def test_normalize_to_role_without_crop_stays_byte_identical(self):
+        from PIL import Image
+
+        w, h = ROLE_SIZES["strip"]
+        src = Image.new("RGBA", (w, h), (255, 0, 0, 255))
+        assert list(normalize_to_role(src, "strip", FACE_DARK).getdata()) == list(
+            normalize_to_role(src, "strip", FACE_DARK, crop=None).getdata()
+        )

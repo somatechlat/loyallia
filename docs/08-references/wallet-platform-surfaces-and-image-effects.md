@@ -85,9 +85,21 @@ Apple previews show the flipped back; Google previews show the module stack.
 **Principle:** the user uploads a raw image (logo, strip, background, hero,
 detail). Loyallia treats it so it looks designed. Effects are **baked into the
 image bytes at build time** (Pillow), and the preview replicates the identical
-math as a CSS overlay — so what the studio shows is what the pass shows.
+math as a CSS overlay — so what the studio shows is what the pass shows. That
+includes the designer's **crop placement** (`ImageAsset.crop`: zoom / offset /
+rotate / flip): the studio renders it as a CSS transform and the build bakes
+the identical composite into the role asset (`image_effects.apply_image_crop`,
+§2.2).
 
 ### 2.1 Effects per role
+
+**Placement stage (every role):** the source is fitted to the role box
+(`cover` for photo roles, the trim/pad content for the logo) and, when the
+asset carries a crop, the crop transform (§2.2) is baked next — before the
+role treatments below. For the logo the transform places the trimmed content
+in the chip box. Offsets are **fractions of the box** (0 = centred, 0.25 = a
+quarter box right/down), so one crop lands identically in the crop editor,
+both preview faces and the exported assets at any resolution.
 
 | Role | Effects (in order) |
 |---|---|
@@ -113,9 +125,25 @@ overlay alpha a(y) = a_max · clamp01((y − top) / (bottom − top))
 top = H · 0.40,  bottom = H,  a_max = 0.85   (colour = face colour)
 ```
 
+Crop transform (`ImageAsset.crop`, applied in the placement stage). The CSS
+composite `translate(t) scale(±zoom, ±zoom) rotate(θ)` about the centre
+(positive angles clockwise in the y-down image space, flips are negative
+scales) is baked with one affine resample whose inverse map output→source is:
+
+```
+p_src = A · (p_out − C − t) + C
+A = R(−θ) · diag(fx, fy) / zoom,   R(−θ) = [[cos θ, sin θ], [−sin θ, cos θ]]
+t = (offsetX · W, offsetY · H)     fx = flipH ? −1 : 1,  fy = flipV ? −1 : 1
+```
+
+Samples outside the source are transparent — the transformed `<img>` reveals
+the surface behind it in the preview the same way.
+
 CSS mirror in previews (values above are substituted literally):
 
 ```css
+/* crop placement (offsets are box fractions → percentage translate) */
+transform: translate(offsetX%, offsetY%) scale(±zoom, ±zoom) rotate(θdeg);
 /* strip */
 -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
 /* background scrim */

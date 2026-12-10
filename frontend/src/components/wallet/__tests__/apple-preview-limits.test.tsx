@@ -73,7 +73,7 @@ describe('AppleWalletCard field limits', () => {
     const walletDesign: PreviewWalletDesign = {
       appleStripUrl: '/strip.png',
       imageCrops: {
-        strip: { zoom: 1.2, offsetX: 5, offsetY: -3, rotate: 0, flipH: false, flipV: false },
+        strip: { zoom: 1.2, offsetX: 0.05, offsetY: -0.03, rotate: 0, flipH: false, flipV: false },
       },
     };
     render(
@@ -86,7 +86,7 @@ describe('AppleWalletCard field limits', () => {
       </I18nProvider>
     );
     const img = screen.getByTestId('apple-strip-image').querySelector('img');
-    expect(img?.style.transform).toBe('translate(5px, -3px) scale(1.2, 1.2) rotate(0deg)');
+    expect(img?.style.transform).toBe('translate(5%, -3%) scale(1.2, 1.2) rotate(0deg)');
     expect(img?.style.transformOrigin).toBe('center center');
   });
 });

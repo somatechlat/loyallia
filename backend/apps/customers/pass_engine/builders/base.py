@@ -172,6 +172,24 @@ def _get_v2_image_url(v2_images: dict, key: str) -> str:
     return ""
 
 
+def _get_v2_image_crop(v2_images: dict, key: str) -> dict | None:
+    """Extract a non-identity ``ImageAsset.crop`` from a WalletStudio V2 image asset."""
+    asset = v2_images.get(key) if isinstance(v2_images, dict) else None
+    if not isinstance(asset, dict) or not isinstance(asset.get("crop"), dict):
+        return None
+    crop = asset["crop"]
+    if (
+        float(crop.get("zoom") or 1) == 1
+        and float(crop.get("offsetX") or 0) == 0
+        and float(crop.get("offsetY") or 0) == 0
+        and float(crop.get("rotate") or 0) == 0
+        and not crop.get("flipH")
+        and not crop.get("flipV")
+    ):
+        return None
+    return crop
+
+
 def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tenant) -> str:
     """Resolve WalletStudio V2 dynamic templates to real values.
 

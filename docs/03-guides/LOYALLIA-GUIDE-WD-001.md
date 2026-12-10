@@ -183,7 +183,7 @@ itself (LOYALLIA-GUIDE-DS-001).
 | Template | `WalletTemplate` (`types/templates.ts`); `type` is `system` \| `user` \| `ai`. System presets live in `templates/presets-*.ts`. |
 | `paletteKey` | The design-system palette a template renders with; lets one card type ship several art directions without inventing hex. |
 | Stamp glyph | The artwork of one stamp slot: a default shape SVG, an icon-library id, or a custom PNG URL with a non-destructive crop (§6). |
-| Non-destructive crop | `ImageCrop` (`zoom`, `offsetX`, `offsetY`, `rotate`, `flipH`, `flipV`) applied as CSS transform in previews (`utils/crop-style.ts`); never baked into the uploaded bytes. |
+| Non-destructive crop | `ImageCrop` (`zoom`, `offsetX`, `offsetY`, `rotate`, `flipH`, `flipV`); offsets are fractions of the render box. Applied as a CSS transform in previews (`utils/crop-style.ts`) and baked into the **derived** pass assets at build time (`pass_engine/image_effects.apply_image_crop`) — the uploaded originals are never modified. |
 | Image effects pipeline | Pillow treatments baked into image bytes at build time (`pass_engine/image_effects.py`), mirrored 1:1 in CSS for previews (`frontend/.../image-effects.ts`, `useLogoGlassPlate.ts`) — §8. |
 | Design score | `useDesignScore` — 16 quality checks, weighted 0–10 score with level (§4.12). |
 | Pass-schema tokens | `{{namespace.leaf}}` placeholders (the `TOKENS` dictionary in `types/pass-schema.ts`); legacy single-brace `{key}` tokens are migrated/accepted by `apple-wallet-helpers.ts` and `types/pass-schema.ts`. |

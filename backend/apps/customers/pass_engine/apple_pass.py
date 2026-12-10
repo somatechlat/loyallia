@@ -460,6 +460,13 @@ def generate_pkpass(customer_pass) -> bytes | None:
             return asset
         return ""
 
+    def _image_crop(*assets) -> dict | None:
+        """First non-empty ImageAsset crop along the source chain."""
+        for asset in assets:
+            if isinstance(asset, dict) and isinstance(asset.get("crop"), dict):
+                return asset["crop"] or None
+        return None
+
     logo_url = _image_url(v2_images.get("logo")) or card.logo_url
     logo_2x_url = _image_url(v2_images.get("logo2x"))
     logo_3x_url = _image_url(v2_images.get("logo3x"))
@@ -512,7 +519,12 @@ def generate_pkpass(customer_pass) -> bytes | None:
     # in memory per role (fades, glass plate, rounded corners) and emitted at the
     # §2.3 role sizes (@2x) plus exact halves (@1x). Stored originals are never
     # modified, and icons stay plain resizes — they have no effects role.
-    logo_treated = prepare_role_image(logo_2x_bytes or logo_bytes, "logo", bg_color)
+    logo_treated = prepare_role_image(
+        logo_2x_bytes or logo_bytes,
+        "logo",
+        bg_color,
+        crop=_image_crop(v2_images.get("logo"), v2_images.get("logo2x"), v2_images.get("logo3x")),
+    )
     if logo_treated is not None:
         logo_160x50 = _resize_image(logo_treated, settings.PASS_APPLE_LOGO_WIDTH, settings.PASS_APPLE_LOGO_HEIGHT)
         logo_320x100 = _resize_image(
@@ -554,7 +566,12 @@ def generate_pkpass(customer_pass) -> bytes | None:
     # Treated roles carry their spec §2.3 aspect: @2x is the treated output
     # (strip 750x196, thumbnail 180x180) and @1x its exact half.
     if pass_style in ("storeCard", "coupon"):
-        strip_treated = prepare_role_image(strip_2x_bytes or strip_bytes, "strip", bg_color)
+        strip_treated = prepare_role_image(
+            strip_2x_bytes or strip_bytes,
+            "strip",
+            bg_color,
+            crop=_image_crop(v2_images.get("strip"), v2_images.get("strip2x"), v2_images.get("strip3x")),
+        )
         if strip_treated is not None:
             files["strip.png"] = _resize_image(strip_treated, settings.PASS_APPLE_STRIP_WIDTH, settings.PASS_APPLE_STRIP_HEIGHT)
             files["strip@2x.png"] = _resize_image(
@@ -563,7 +580,12 @@ def generate_pkpass(customer_pass) -> bytes | None:
                 settings.PASS_APPLE_STRIP_2X_HEIGHT,
             )
     elif pass_style == "generic":
-        thumb_treated = prepare_role_image(strip_2x_bytes or strip_bytes, "thumbnail", bg_color)
+        thumb_treated = prepare_role_image(
+            strip_2x_bytes or strip_bytes,
+            "thumbnail",
+            bg_color,
+            crop=_image_crop(v2_images.get("thumbnail"), v2_images.get("thumbnail2x")),
+        )
         if thumb_treated is not None:
             # Apple Wallet thumbnail: 90x90 (@1x), 180x180 (@2x)
             files["thumbnail.png"] = _resize_image(thumb_treated, 90, 90)
