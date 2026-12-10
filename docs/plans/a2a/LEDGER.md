@@ -149,3 +149,16 @@
 - **Design-system guide** `docs/03-guides/LOYALLIA-GUIDE-DS-001.md` palette table rewritten to match code exactly.
 - **Playwright proof:** `tests/e2e/suite/53-wallet-studio-proof.spec.ts` + `visual-proof` project; 16/16 captures (front/back × Apple/Google × phone frame on/off) archived to `~/Downloads/loyallia-proof-captures/`. Fixed missing `getE2ECredentials` export in `tests/e2e/helpers/e2e-test-config.ts`.
 - **Tests:** frontend 100 files / 1219 green + tsc clean; backend full battery 1472 passed with the auth workstream's in-flight `test_forced_password_change.py` (7 red at run time) tracked separately in its own entry.
+
+## 2026-12-09 — task-wallet-designer-rebuild — somaplanet (MiMo v2.6 Pro)
+
+**Status:** COMPLETE (frontend green 100/1219; Playwright 53/54/55 run; deploying).
+**Scope:** wallet designer previews rebuilt to the 3 approved mockups; every preview value bound to designer input or real system data; ISO feature spec authored; designer action suite added.
+**Commits (pushed to main):**
+- `2382ea89` Bind every preview value to designer input or real system data — single shared `buildContext` for both platforms; "Loyallia Rewards", "0000 0000 0000", "REF-XXXX", "Sucursal Centro", hardcoded issuer names removed; `useOptionalAuth` added.
+- `997e4ea6` Rebuild the Apple pass anatomy to the approved mockups — content-hugging pass (no `h-full`/flex-1 dead band), compact barcode chip + hairline footer (B.7.4 branding preserved), accent pill header badge (autoForeground contrast), bold filled stamp discs with white checks + numbered rings, validity derived from configured term.
+- `194b3715` Rebuild the Google pass anatomy and clean the pass backs — full-bleed hero band (no floating blob), mockup header row with pill, compact barcode chip, seeded `mailto:`/empty links removed + `visibleBackLinks` filter, value-less back rows dropped.
+- `86c69d66` Wallet Designer feature spec `docs/03-guides/LOYALLIA-GUIDE-WD-001.md` (WD-4.1–4.16) + DS-001/TPL-001 corrections; §5.4 data-binding gap closed in code (AFIL-001/01-01-2025/1,250/demo URL gone, zero-state fallbacks).
+- `e3c0b11e` Studio canvas fit-to-card scaling (no clipping/shear in Ambos), Google surface longhand colors (background shorthand bug), dashboard 401 console bug (bare fetch → auth-aware api client), `55-designer-actions.spec.ts` (20 designer action tests).
+**Files owned this task:** `frontend/src/components/wallet/**` (AppleWalletPreview, GoogleWalletPreview, apple-wallet-helpers, back-content-defaults, design-system, studio/StudioCanvas), `frontend/src/components/ui/StampIcons.tsx`, `frontend/src/hooks/useWalletStudio.ts`, `frontend/src/lib/auth.tsx`, `frontend/src/app/(dashboard)/layout.tsx`, `frontend/tests/e2e/suite/55-designer-actions.spec.ts`, `docs/03-guides/LOYALLIA-GUIDE-WD-001.md` + DS/TPL/INDEX corrections.
+**Notes:** no code outside these paths touched; `docs/plans/a2a/` untouched except this append; frontend palette tests derive from design constants unchanged.
