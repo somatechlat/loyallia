@@ -5,7 +5,7 @@
 
 import type { WalletPassStudioState, BarcodeFormat } from '@/components/wallet/types/unified-state';
 import { getStudioSeedColors } from '@/components/wallet/design-system';
-import { mapFieldsToApple, mapFieldsToGoogle, mapFieldsToPrimaryHero, mapFieldsToHeaderBadge } from '@/components/wallet/utils/field-mappers';
+import { mapFieldsToApple, mapFieldsToGoogleRows, mapFieldsToPrimaryHero, mapFieldsToHeaderBadge } from '@/components/wallet/utils/field-mappers';
 
 type TextAlignment =
   | 'PKTextAlignmentLeft'
@@ -99,7 +99,10 @@ export function buildWalletDesignFromState(state: WalletPassStudioState) {
   // platforms (see mapFieldsToHeaderBadge).
   const headerBadge = mapFieldsToHeaderBadge(state.fields, 'google');
   const appleFields = mapFieldsToApple(state.fields);
-  const googleRows = mapFieldsToGoogle(state.fields);
+  // The additive mapper: custom fields keep their dynamic text-module rows.
+  // The strict mapFieldsToGoogle silently dropped them — a preview that hides
+  // user-entered data is the exact WD-5 failure this builder exists to prevent.
+  const googleRows = mapFieldsToGoogleRows(state.fields);
   const colorChannels = resolvePreviewColorChannels(
     state.colors,
     state.cardType,
