@@ -182,3 +182,13 @@
 - `1ee6431c` Bind every wallet preview to real designer data — hero resolver single-sourced in `utils/hero-metric.ts` (design field → labelled `cardTypeConfig` metric → omit) and used by GoogleWalletPreview + the wizard preview; wizard `WalletPreviewContent` binds title/pill/hero/detail/footer cells/`stampsAtIssue-stampsRequired` progress/real barcode payload with empty slots omitted (decorative type illustration never mixes with real data); every preset/default icon key mapped to real library ids (stamp motif pairs `motif-<name>`/`-empty`, gift `motif-gift`, new `motif-circle`, `globe`, `infinity` entries) pinned by `template-icon-ids.test.ts`; multipass `usesRemaining` / referral `referralsMade` bound to progress visuals + studio inputs; pill precedence (header field → `cardTypeConfig` badge → omit) implemented and documented; WD-001 §6/§7.1 updated to match code.
 **Tests:** frontend 105 files / 1312 green + `tsc --noEmit` clean.
 **Notes:** temp capture specs `frontend/tests/e2e/suite/zz-*.spec.ts` remain untracked and will be deleted before handoff; `docs/plans/a2a/` untouched except this append.
+
+## 2026-12-10 — task-wallet-designer-verify-fixes (cont.) — somaplanet (MiMo v2.6 Pro)
+
+**Status:** IN PROGRESS (designer-action E2E + prod deploy pending).
+**Scope:** studio/shared-builder parity (Google pill + row-leak fix found in personal pixel audit) and image-crop export fidelity.
+**Commits (pushed to main):**
+- `ee3abd26` Make the studio preview design the shared design — StudioCanvas delegates to `buildWalletDesignFromState`; pill/hero/rows can no longer drift between the studio and the review/template surfaces; pinned by `studio-design-parity.test.ts`.
+- `6fb55ecd` Bake the designer's image crop into the exported pass assets — crop offsets are box fractions (resolution independent), `image_effects.apply_image_crop` bakes the CSS composite at build time for every role (Google class images + Apple pass), derived cache keys include the crop, WYSIWYG fit in the crop editor; docs updated to match.
+**Tests:** frontend 106 files / 1314 green + tsc clean; backend 1491 passed / 4 skipped (10 new crop pins). Matrix 62 captures, pixel audit 0 flagged.
+**Notes:** `docs/plans/a2a/` untouched except this append; temp `zz-*` capture specs still untracked and will be deleted before handoff.
