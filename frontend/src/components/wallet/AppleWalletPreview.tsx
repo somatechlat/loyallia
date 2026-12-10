@@ -2,8 +2,10 @@ import { IPhone15ProFrame } from './DeviceFrame';
 import { BarcodeSvg } from './BarcodeRenderer';
 import { CardTypeIcon, APPLE_PASS_STYLES } from '@/components/programs/constants';
 import { useI18n } from '@/lib/i18n';
+import { useOptionalAuth } from '@/lib/auth';
 import { formatFieldValue } from '@/components/wallet/utils/field-formatting';
 import { applyCropStyle, cropToStyle } from '@/components/wallet/utils/crop-style';
+import { autoForeground } from '@/components/wallet/utils/colors';
 import { isCombinedLimitConstrained, getCombinedSecAuxMax } from '@/components/wallet/utils/field-validation';
 import type { CardType, CardTypeConfig } from '@/components/wallet/types/unified-state';
 import {
@@ -48,6 +50,7 @@ import {
 import {
   resolveLegacyTemplate,
   buildContext,
+  resolveValidityDisplay,
   type PreviewAppleField,
   type PreviewWalletDesign,
 } from './apple-wallet-helpers';
@@ -202,7 +205,8 @@ export function AppleWalletCard({
   const appleLogoSrc = walletDesign?.appleLogoUrl || walletDesign?.appleLogo2xUrl || logoPreview;
   const logoPlate = useLogoGlassPlate(appleLogoSrc, face.base);
   const darkFace = isDarkFace(face.base);
-  const ctx = buildContext(form, cardTypeConfig, customerName, t);
+  const auth = useOptionalAuth();
+  const ctx = buildContext(form, cardTypeConfig, customerName, t, auth?.user?.tenant_name);
   const crops = walletDesign?.imageCrops;
 
   // B.7.3 stamp-area colour ("fondo debajo de los sellos"): falls back to the
@@ -273,8 +277,16 @@ export function AppleWalletCard({
   const defaultPrimary = buildDefaultPrimary(form.card_type, cardTypeConfig);
 
   const defaultAux: PreviewAppleField[] = [
-    { key: 'default-aux-customer', label: t('wallet.preview.customer'), value: customerName || t('wallet.preview.customer') },
-    { key: 'default-aux-validity', label: t('wallet.preview.validUntil'), value: t('wallet.preview.validUntilDate') },
+    // WD-5 data binding: a customer row only appears when a real customer is
+    // named — never an invented "Cliente".
+    ...(customerName
+      ? [{ key: 'default-aux-customer', label: t('wallet.preview.customer'), value: customerName }]
+      : []),
+    {
+      key: 'default-aux-validity',
+      label: t('wallet.preview.validUntil'),
+      value: resolveValidityDisplay(cardTypeConfig, t),
+    },
   ];
 
   function buildDefaultHeaderValue(cardType: string, config: CardTypeConfig | undefined): string {
@@ -430,16 +442,16 @@ export function AppleWalletCard({
   return (
     <IPhone15ProFrame chrome={deviceFrame}>
       <div
-        className={`${CARD_RADIUS.apple} ${CARD_SHADOW.card} overflow-hidden flex flex-col h-full relative`}
+        className={`${CARD_RADIUS.apple} ${CARD_SHADOW.card} overflow-hidden flex flex-col relative`}
         style={{
           backgroundImage: face.backgroundImage,
           backgroundColor: face.backgroundColor,
           color: face.text,
           border: '1px solid rgba(255,255,255,0.12)',
-          // Apple PassKit storeCard/coupon: 375pt wide. Height is content-driven
-          // (~220 bare, ~300+ with strip) — never a phone shell.
+          // Apple PassKit storeCard/coupon: 375pt wide, content-driven height
+          // (mockup anatomy) — the pass hugs its content, never a phone shell.
           ...(deviceFrame
-            ? {}
+            ? { width: '100%', height: 'auto' }
             : {
                 width: 375,
                 maxWidth: '100%',
@@ -470,7 +482,7 @@ export function AppleWalletCard({
         {/* Gloss sweep across the card face */}
         <div className={`absolute inset-x-0 top-0 h-24 pointer-events-none z-[1] ${CARD_CHROME.gloss}`} aria-hidden />
 
-        <div className="relative z-10 flex flex-col h-full min-h-0">
+        <div className="relative z-10 flex flex-col">
         {/* Perforated edge for coupon */}
         {isCoupon && (
           <div
@@ -544,8 +556,13 @@ export function AppleWalletCard({
                   <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: face.label }}>
                     {f.label}
                   </p>
-                  <p className={`${CARD_TYPE_SCALE.sm} font-black leading-none line-clamp-2 break-words`}>
-                    {formatFieldValue(resolveLegacyTemplate(f.value, ctx), f.dataType ?? 'text')}
+                  <p className="leading-none">
+                    <span
+                      className={`inline-block ${CARD_TYPE_SCALE.sm} font-black leading-none rounded-full px-2 py-1 line-clamp-2 break-words`}
+                      style={{ backgroundColor: accent, color: autoForeground(accent) }}
+                    >
+                      {formatFieldValue(resolveLegacyTemplate(f.value, ctx), f.dataType ?? 'text')}
+                    </span>
                   </p>
                 </div>
               ))}
@@ -556,8 +573,13 @@ export function AppleWalletCard({
                 <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: face.label }}>
                   {defaultHeaderLabel[form.card_type]}
                 </p>
-                <p className={`${CARD_TYPE_SCALE.sm} font-black leading-none line-clamp-2 break-words`}>
-                  {defaultHeaderValue[form.card_type]}
+                <p className="leading-none">
+                  <span
+                    className={`inline-block ${CARD_TYPE_SCALE.sm} font-black leading-none rounded-full px-2 py-1 line-clamp-2 break-words`}
+                    style={{ backgroundColor: accent, color: autoForeground(accent) }}
+                  >
+                    {defaultHeaderValue[form.card_type]}
+                  </span>
                 </p>
               </div>
             )
@@ -648,26 +670,26 @@ export function AppleWalletCard({
           {renderDecoration()}
         </div>
 
-        {/* Spacer to push barcode to bottom */}
-        <div className="flex-1 min-h-0" />
-
-        {/* ── BARCODE ── */}
-        <div className="relative px-3 pb-3 pt-2 shrink-0" data-testid="apple-barcode">
-          {/* Accent watermark behind the plate */}
-          <div
-            className="absolute inset-x-3 bottom-3 top-1 rounded-xl pointer-events-none"
-            style={{ background: palette.accentSoft }}
-            aria-hidden
-          />
-          <div className={`relative ${CARD_CHROME.barcodePlate} flex flex-col items-center gap-1`}>
-            <BarcodeSvg type={barcodeType} size={barcodeType === 'code_128' || barcodeType === 'pdf417' ? 68 : 38} message={form.barcode_message} />
-            <span className={`${CARD_TYPE_SCALE.xs} font-mono tracking-wider text-neutral-700`}>
-              {form.barcode_alt_text || form.barcode_message || t('wallet.preview.sampleBarcode')}
-            </span>
-            {/* B.7.4: branding line directly below the QR/barcode */}
-            <span className={`${CARD_TYPE_SCALE.xs} font-medium tracking-wide text-neutral-500`} data-testid="powered-by-loyallia">
-              {t('wallet.preview.poweredBy')}
-            </span>
+        {/* ── FOOTER (mockup anatomy): hairline + caption + compact barcode chip ── */}
+        <div className="px-3 pt-2 pb-3 shrink-0">
+          <div className="h-px w-full mb-2.5" style={{ background: `${face.text}22` }} aria-hidden />
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              {(form.barcode_alt_text || form.barcode_message) && (
+                <p className={`${CARD_TYPE_SCALE.xs} font-mono tracking-wider leading-tight`} style={{ color: face.label }}>
+                  {form.barcode_alt_text || form.barcode_message}
+                </p>
+              )}
+            </div>
+            {/* Compact barcode chip, bottom-right (B.7.4 branding directly below) */}
+            <div className="shrink-0 flex flex-col items-center gap-1" data-testid="apple-barcode">
+              <div className={`${CARD_RADIUS.chip} bg-white px-2.5 py-2 shadow-lg`}>
+                <BarcodeSvg type={barcodeType} size={barcodeType === 'code_128' || barcodeType === 'pdf417' ? 60 : 34} message={form.barcode_message} />
+              </div>
+              <span className={`${CARD_TYPE_SCALE.xs} font-medium tracking-wide text-neutral-500`} data-testid="powered-by-loyallia">
+                {t('wallet.preview.poweredBy')}
+              </span>
+            </div>
           </div>
         </div>
         </div>
@@ -705,7 +727,8 @@ export function AppleWalletBackCard({
   const { t } = useI18n();
   const palette = getCardPalette(form.card_type);
   const face = resolveAppleFace(form.card_type, walletDesign?.studioColors, palette.accent);
-  const ctx = buildContext(form, cardTypeConfig, customerName, t);
+  const auth = useOptionalAuth();
+  const ctx = buildContext(form, cardTypeConfig, customerName, t, auth?.user?.tenant_name);
 
   // Unified back content: shared store first, then legacy appleFields entries
   // (templates resolved), de-duplicated so a field never renders twice.

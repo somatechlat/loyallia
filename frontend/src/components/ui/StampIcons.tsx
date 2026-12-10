@@ -40,17 +40,22 @@ export interface StampIconProps {
   /** Soft accent for empty slots (design-system `palette.accentSoft`). */
   emptyColor: string;
   className?: string;
+  /** Slot position (1-based) — rendered inside empty rings, mockup anatomy. */
+  number?: number;
 }
 
 /**
  * @description One stamp slot — filled or empty — as a real SVG glyph.
+ * Filled slots are solid accent discs with a bold white check; empty slots are
+ * numbered rings (approved mockup anatomy).
  */
 export function StampIcon({
   shape = 'circle',
   filled = false,
   filledColor,
   emptyColor,
-  className = 'w-5 h-5',
+  className = 'w-6 h-6',
+  number,
 }: StampIconProps) {
   const path = SHAPE_PATHS[shape] ?? SHAPE_PATHS.circle;
   const color = filled ? filledColor : emptyColor;
@@ -64,20 +69,33 @@ export function StampIcon({
       <path
         d={path}
         fill={filled ? color : 'none'}
-        stroke={color}
-        strokeWidth={filled ? 1.5 : 2}
+        stroke={filled ? color : emptyColor}
+        strokeWidth={filled ? 2 : 2.2}
         strokeLinejoin="round"
       />
       {filled && (
         <path
-          d="M8 12.2l2.4 2.4L16 9"
+          d="M7.8 12.3l2.6 2.6L16.4 8.7"
           fill="none"
-          stroke="rgba(0, 0, 0, 0.55)"
-          strokeWidth={2.2}
+          stroke="#FFFFFF"
+          strokeWidth={2.9}
           strokeLinecap="round"
           strokeLinejoin="round"
-          opacity={0.55}
         />
+      )}
+      {!filled && number != null && (
+        <text
+          x="12"
+          y="12"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize="9"
+          fontWeight="700"
+          fill={filledColor}
+          opacity={0.75}
+        >
+          {number}
+        </text>
       )}
     </svg>
   );
@@ -120,7 +138,7 @@ export function StampProgressGrid({
       role="img"
       aria-label={label}
       data-testid="stamp-progress-grid"
-      className={`flex flex-wrap items-center justify-center gap-1.5 ${className}`}
+      className={`flex flex-wrap items-center justify-center gap-2 ${className}`}
     >
       {slots.map((slot, i) => {
         const glyph = slot === 'filled' ? filledGlyph : emptyGlyph;
@@ -130,7 +148,7 @@ export function StampProgressGrid({
               key={i}
               iconId={glyph.icon}
               outline={slot !== 'filled'}
-              className="w-5 h-5"
+              className="w-6 h-6"
               style={{ color: slot === 'filled' ? filledColor : emptyColor, ...cropToStyle(glyph.crop) }}
             />
           );
@@ -142,7 +160,8 @@ export function StampProgressGrid({
             filled={slot === 'filled'}
             filledColor={filledColor}
             emptyColor={emptyColor}
-            className="w-5 h-5"
+            className="w-6 h-6"
+            number={i + 1}
           />
         );
       })}

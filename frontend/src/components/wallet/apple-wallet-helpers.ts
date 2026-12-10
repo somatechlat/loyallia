@@ -133,6 +133,36 @@ export function resolveLegacyTemplate(
   return out;
 }
 
+export function resolveValidityDisplay(
+  config: CardTypeConfig | undefined,
+  t: (key: string) => string
+): string {
+  // WD-5 data binding: the validity shown is derived from the designer's own
+  // configuration (or today + the configured term) — never a hardcoded date.
+  const fmt = (d: Date) =>
+    `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  const plusDays = (days: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return fmt(d);
+  };
+  if (config) {
+    switch (config.cardType) {
+      case 'coupon':
+        return config.couponEndDate || plusDays(365);
+      case 'gift_certificate':
+        return plusDays(config.expiryDays ?? 365);
+      case 'vip_membership':
+        return config.validityPeriod === 'lifetime'
+          ? t('wallet.preview.lifetime')
+          : plusDays(config.validityPeriod === 'annual' ? 365 : 30);
+      default:
+        break;
+    }
+  }
+  return plusDays(365);
+}
+
 export function buildContext(
   form: { name: string; description: string; card_type: string },
   cardTypeConfig: CardTypeConfig | undefined,
@@ -182,7 +212,7 @@ export function buildContext(
     corporate_discount: '10',
     coupon_usage: '0 / 1',
     coupon_redemption_count: '0',
-    coupon_end_date: t('wallet.preview.validUntilDate'),
+    coupon_end_date: resolveValidityDisplay(cardTypeConfig, t),
     coupon_terms: (form as { terms_conditions?: string }).terms_conditions || '',
     usage_limit: '1',
     referrer_reward: t('wallet.preview.reward'),
@@ -211,7 +241,7 @@ export function buildContext(
     // Card-info runtime fields (INF-01/INF-02) — bound to designer input or
     // real system data; demo metrics follow the approved mockup standard.
     terms: (form as { terms_conditions?: string }).terms_conditions || t('wallet.preview.terms'),
-    expiry: t('wallet.preview.validUntilDate'),
+    expiry: resolveValidityDisplay(cardTypeConfig, t),
     next_reward: t('wallet.preview.reward'),
     points_to_next_reward: '3',
     points_balance: '1,250',
