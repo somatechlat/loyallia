@@ -606,7 +606,7 @@ export function GoogleWalletCard({
         className={`${CARD_RADIUS.google} overflow-hidden flex flex-col ${CARD_SHADOW.card} relative`}
         style={{
           ...surfaceStyle,
-          // Google Wallet pass surface ~1032×336 hero band; full card ~1032×~480.
+          // Google Wallet pass surface 1032×660 hero band (image_effects.py binding).
           // Preview uses scaled real ratio: 360px wide (≈ 0.35×). The pass hugs
           // its content (mockup anatomy) — no phone-screen stretch.
           ...(deviceFrame
@@ -642,7 +642,11 @@ export function GoogleWalletCard({
               palette face IS the canvas (no floating gradient blob). */}
           {heroImage && (
             <div className="relative w-full shrink-0 overflow-hidden" data-testid="google-hero-image">
-              <div className="relative w-full overflow-hidden" style={{ aspectRatio: '1032/336' }}>
+              {/* Hero band pinned to the engine's canonical role size
+                  (1032×660 — ROLE_SIZES/"hero"): the strip upload is treated
+                  to that box before it reaches Google, so the preview frames
+                  the art exactly as the built pass ships it. */}
+              <div className="relative w-full overflow-hidden" style={{ aspectRatio: '1032/660' }}>
                 <img
                   src={heroImage}
                   alt={t('wallet.studio.images.hero')}

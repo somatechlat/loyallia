@@ -328,7 +328,7 @@ parent_document: "N/A"
 | Logo upload | ✅ In `ImagesTab` — logo upload exists | Present |
 | Icon (push notification) upload | ✅ In `ImagesTab` — icon upload exists | Present |
 | Background image upload | ✅ In `ImagesTab` — background upload exists | Present |
-| Image dimension/weight guidance | ✅ Exact px dimensions + recommended weight per slot ("750×246 px · PNG · máx. 5 MB", crop editor dimension guide + live zoom %) | Closed 2026-12-06 (`d7705637`) |
+| Image dimension/weight guidance | ✅ Exact px dimensions + recommended weight per slot ("750×196 px · PNG · máx. 5 MB", crop editor dimension guide + live zoom %) | Closed 2026-12-06 (`d7705637`) |
 | PNG-only validation | ✅ Upload zones and `validateFile` accept `.png` only for stamp/logo/icon/background slots | Closed 2026-12-06 (`d7705637`) |
 
 **Verdict (updated 2026-12-06):** IMPLEMENTED. Custom stamp PNG uploads, the non-destructive crop menu (zoom ±, move, rotate, flip, reset), the first-position stamps-required selector (max 30) and PNG-only uploads with exact px/weight guidance are all shipped.
@@ -656,7 +656,7 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 | Move controls | ✅ Vertical + horizontal move buttons and drag (mouse + touch) | Closed 2026-12-06 (`88ddb7c3`) |
 | Rotate controls | ✅ Rotate 90° (360° in steps) + flip horizontal/vertical | Closed 2026-12-06 (`88ddb7c3`) |
 | Reset button | ✅ Reset restores the default framing | Closed 2026-12-06 (`88ddb7c3`) |
-| Crop overlay with dimension guide | ✅ Overlay shows the slot's exact px dimensions (e.g. "750×246 px") | Closed 2026-12-06 (`88ddb7c3`, `d7705637`) |
+| Crop overlay with dimension guide | ✅ Overlay shows the slot's exact px dimensions (e.g. "750×196 px") | Closed 2026-12-06 (`88ddb7c3`, `d7705637`) |
 
 **Verdict (updated 2026-12-06):** IMPLEMENTED. `ImageCropEditor` provides the full client-requested menu (zoom ±, move, rotate/flip, reset) with a dimension-guide overlay and touch drag. Crops are non-destructive: crop metadata rides alongside the uploaded image (`stampIconCrop`/`stampFilledIconCrop`, logo/icon/background equivalents).
 
@@ -674,7 +674,7 @@ Same as Section 11 — needs "INFORMACIÓN DE TARJETA" for coupons. See Section 
 | Auto-copy Apple → Google | ✅ Uploading the shared slots (logo, icons, stamps, background) fills both platform views from the same asset; a Google-specific override is only needed for slot-dimension mismatches | Closed 2026-12-06 (`d7705637`) |
 | Manual re-upload required | No — with a dimension-mismatch warning explaining when a Google re-crop is advised (`wallet.studio.images.autoTransferDimensionWarning`) | Closed 2026-12-06 (`d7705637`) |
 
-**Verdict (updated 2026-12-06):** IMPLEMENTED. One upload drives both wallets (matching competitor behavior); when the Apple and Google slot specs differ (e.g. banner 750×246 px vs 1032×336 px) the studio flags the mismatch and recommends a Google re-crop instead of silently distorting the art.
+**Verdict (updated 2026-12-06):** IMPLEMENTED. One upload drives both wallets (matching competitor behavior); when the Apple and Google slot specs differ (e.g. banner 750×196 px vs 1032×660 px) the studio flags the mismatch and recommends a Google re-crop instead of silently distorting the art.
 
 **Gap Size:** CLOSED
 

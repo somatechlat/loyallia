@@ -745,7 +745,7 @@
         "thumbnailDesc": "180×180 px, junto a los campos",
         "wideLogoDesc": "1032×150 px, logo extendido",
         "logoDimensions": "320×100 px",
-        "stripDimensions": "750×246 px"
+        "stripDimensions": "750×196 px"
       },
       "smartImageUpload": {},
       "barcode": {
@@ -3186,8 +3186,8 @@
   "wallet.studio.crop.rotateCW": "Rotar derecha",
   "wallet.studio.crop.rotateCCW": "Rotar izquierda",
   "wallet.studio.crop.reset": "Restablecer",
-  "wallet.studio.images.stripAppleHelp": "Apple: Banner detrás de campos (750×246 px)",
-  "wallet.studio.images.stripGoogleHelp": "Google: Banner superior (1032×336 px)",
+  "wallet.studio.images.stripAppleHelp": "Apple: Banner detrás de campos (750×196 px)",
+  "wallet.studio.images.stripGoogleHelp": "Google: Banner superior (1032×660 px)",
   "wallet.studio.colors.title": "Colores",
   "wallet.studio.colors.contrast": "Contraste",
   "wallet.studio.colors.contrastAAA": "Excelente legibilidad",

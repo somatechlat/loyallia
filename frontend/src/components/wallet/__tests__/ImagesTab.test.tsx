@@ -247,8 +247,8 @@ describe('ImagesTab', () => {
 
   it('renders platform helper text for strip section', () => {
     renderWithI18n(<ImagesTab {...baseProps} />);
-    expect(screen.getByText(/Apple: Banner detrás de campos \(750×246 px\)/)).toBeDefined();
-    expect(screen.getByText(/Google: Banner superior \(1032×336 px\)/)).toBeDefined();
+    expect(screen.getByText(/Apple: Banner detrás de campos \(750×196 px\)/)).toBeDefined();
+    expect(screen.getByText(/Google: Banner superior \(1032×660 px\)/)).toBeDefined();
   });
 
   it('renders auto-generate checkbox when logo exists', () => {

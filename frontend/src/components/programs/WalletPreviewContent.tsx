@@ -308,7 +308,7 @@ function ApplePassBody({
       {isCoupon && <Perforation />}
 
       {hasStrip && stripUrl ? (
-        <div className="relative w-full overflow-hidden" style={{ aspectRatio: '375/123' }}>
+        <div className="relative w-full overflow-hidden" style={{ aspectRatio: '375/98' }}>
           <img
             src={stripUrl}
             alt=""
@@ -457,7 +457,7 @@ function PassBody({
       {isCoupon && <Perforation />}
 
       {hasStrip && stripUrl ? (
-        <div className="relative w-full overflow-hidden" style={{ aspectRatio: '375/123' }}>
+        <div className="relative w-full overflow-hidden" style={{ aspectRatio: '375/98' }}>
           <img
             src={stripUrl}
             alt=""

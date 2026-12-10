@@ -828,15 +828,13 @@ honouring each image's non-destructive crop (`utils/crop-style.ts`).
 
 All constants above are pinned at parity by tests on both sides
 (`backend/tests/test_image_effects.py`, 70 unit tests;
-`frontend/src/components/wallet/__tests__/image-effects.test.ts`). One copy
-drift is open and non-normative: the upload guidance strings in
-`lib/i18n/locales/*.json` (`wallet.studio.images.stripDimensions` "750×246 px",
-`stripGoogleHelp` "1032×336 px") and the wide crop aspect hint in
-`studio/ImagesTab.tsx` predate the binding sizes (strip 375×98 pt / 750×196 px
-@2x, hero 1032×660 — `backend/loyallia/settings/constants.py`
-`PASS_APPLE_STRIP_*` and `ROLE_SIZES`). The canonical sizes in §8.2 are
-normative; the hint strings are tracked for copy correction by the frontend
-workstream.
+`frontend/src/components/wallet/__tests__/image-effects.test.ts`). The copy
+drift previously open here is closed: the upload guidance strings in
+`lib/i18n/locales/*.json` (`wallet.studio.images.stripDimensions`,
+`stripAppleHelp`, `stripGoogleHelp`) now state the binding sizes — Apple strip
+750×196 px, Google hero 1032×660 px (`backend/loyallia/settings/constants.py`
+`PASS_APPLE_STRIP_*`, `ROLE_SIZES`) — and `ImagesTab.test.tsx` pins them.
+The canonical sizes in §8.2 remain normative; the hints are asserted at parity.
 
 ## 9. Design tokens
 

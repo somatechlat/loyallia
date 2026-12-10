@@ -745,7 +745,7 @@
         "thumbnailDesc": "180×180 px, next to fields",
         "wideLogoDesc": "1032×150 px, extended logo",
         "logoDimensions": "320×100 px",
-        "stripDimensions": "750×246 px"
+        "stripDimensions": "750×196 px"
       },
       "smartImageUpload": {},
       "barcode": {
@@ -3968,8 +3968,8 @@
   "wallet.studio.crop.rotateCW": "Rotate right",
   "wallet.studio.crop.rotateCCW": "Rotate left",
   "wallet.studio.crop.reset": "Reset",
-  "wallet.studio.images.stripAppleHelp": "Apple: Banner behind fields (750×246 px)",
-  "wallet.studio.images.stripGoogleHelp": "Google: Top banner (1032×336 px)",
+  "wallet.studio.images.stripAppleHelp": "Apple: Banner behind fields (750×196 px)",
+  "wallet.studio.images.stripGoogleHelp": "Google: Top banner (1032×660 px)",
   "wallet.studio.colors.colorSelector": "Color selector",
   "wallet.studio.colors.custom": "Custom",
   "wallet.studio.colors.autoSuggest": "Suggest readable text color",

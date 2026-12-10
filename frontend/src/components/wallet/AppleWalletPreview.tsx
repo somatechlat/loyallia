@@ -493,8 +493,9 @@ export function AppleWalletCard({
         )}
 
         {/* Strip image */}
+        {/* Strip band pinned to the engine's canonical role size (750×196 px @2x = 375×98 pt — ROLE_SIZES/"strip"). */}
         {hasStrip && (
-          <div className="relative w-full shrink-0 overflow-hidden" style={{ aspectRatio: '375/123' }} data-testid="apple-strip-image">
+          <div className="relative w-full shrink-0 overflow-hidden" style={{ aspectRatio: '375/98' }} data-testid="apple-strip-image">
             <img
               src={heroImage}
               alt={t('wallet.studio.images.hero')}

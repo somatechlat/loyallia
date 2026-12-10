@@ -358,7 +358,7 @@ function UploadZone({ id, label, sublabel, wide, accept = DEFAULT_ACCEPT, maxSiz
           {showEditor && (
             <ImageCropEditor
               imageUrl={displayUrl}
-              aspectRatio={wide ? '375/123' : '1'}
+              aspectRatio={wide ? '375/98' : '1'}
               onChange={(crop) => onCropChange?.(crop)}
               initialState={cropState}
               dimensionGuide={
@@ -561,7 +561,7 @@ export function ImagesTab({ images, onUpdateImages, onOpenAI, cardType }: Images
         />
 
         {images.strip && (
-          <CropPreviewPane imageUrl={images.strip.url} appleAspectRatio="375/123" />
+          <CropPreviewPane imageUrl={images.strip.url} appleAspectRatio="375/98" />
         )}
 
         {images.strip && (
