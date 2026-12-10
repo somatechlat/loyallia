@@ -51,7 +51,7 @@ describe('GoogleWalletCard user palette', () => {
       </I18nProvider>,
     );
     const card = screen.getByTestId('google-wallet-card');
-    expect(card.style.background).toMatch(/rgb\(255,\s*255,\s*255\)|#FFFFFF/i);
+    expect(card.style.backgroundColor).toMatch(/rgb\(255,\s*255,\s*255\)|#FFFFFF/i);
 
     // White palette text on a white face would be illegible → derived black.
     const programName = screen.getByText('Cafe Aurora');
@@ -71,7 +71,7 @@ describe('GoogleWalletCard user palette', () => {
       </I18nProvider>,
     );
     const card = screen.getByTestId('google-wallet-card');
-    expect(card.style.background).toMatch(/rgb\(255,\s*242,\s*204\)|#FFF2CC/i);
+    expect(card.style.backgroundColor).toMatch(/rgb\(255,\s*242,\s*204\)|#FFF2CC/i);
     const programName = screen.getByText('Cafe Aurora');
     expect((programName as HTMLElement).style.color).toMatch(/rgb\(0,\s*0,\s*0\)/);
   });

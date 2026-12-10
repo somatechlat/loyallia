@@ -80,8 +80,9 @@ describe('GoogleWalletCard', () => {
       />,
     );
     const card = container.querySelector('[data-testid="google-wallet-card"]') as HTMLElement;
-    // jsdom normalises hex to rgb()
-    expect(card.style.background).toMatch(/rgb\(15,\s*118,\s*110\)|#0F766E/i);
+    // jsdom normalises hex to rgb(); longhand backgroundColor (the shorthand
+    // was removed because it wipes backgroundImage across rerenders).
+    expect(card.style.backgroundColor).toMatch(/rgb\(15,\s*118,\s*110\)|#0F766E/i);
   });
 
   it('shows progress slots for stamp cards', () => {

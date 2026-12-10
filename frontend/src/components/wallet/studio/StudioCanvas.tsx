@@ -26,9 +26,10 @@ export interface StudioCanvasProps {
   zoom?: number;
 }
 
-/** Card stage: up to 380px, scales down responsively in the canvas. */
-const STAGE_WIDTH_SINGLE = 'clamp(280px, 34vw, 380px)';
-const STAGE_WIDTH_DUAL = 'clamp(260px, 26vw, 380px)';
+/** Card stage: up to 380px, fitted to the canvas container (never viewport-based,
+ *  which overflows and shears the cards in the Ambos view). */
+const STAGE_WIDTH_SINGLE = 'min(380px, max(260px, calc(100cqw - 3.5rem)))';
+const STAGE_WIDTH_DUAL = 'min(380px, max(220px, calc((100cqw - 5.5rem) / 2)))';
 
 function mapBarcodeFormat(format: BarcodeFormat): string {
   const mapping: Record<BarcodeFormat, string> = {
@@ -219,6 +220,34 @@ function buildSelectedType(state: WalletPassStudioState) {
 
 export function StudioCanvas({ state, platformView, showBack, showDeviceFrame = true, zoom = 1 }: StudioCanvasProps) {
   const { t } = useI18n();
+  const stageAreaRef = React.useRef<HTMLDivElement>(null);
+  const stageRef = React.useRef<HTMLDivElement>(null);
+  const [fit, setFit] = React.useState(1);
+
+  // Fit-to-canvas: scale the stage down (never up) until it is fully visible.
+  // The stage's transform does not affect its layout size, so offsetWidth /
+  // offsetHeight measure the natural card row inside any container width.
+  React.useLayoutEffect(() => {
+    const area = stageAreaRef.current;
+    const stage = stageRef.current;
+    if (!area || !stage) return;
+    const measure = () => {
+      const availW = area.clientWidth - 48;
+      const availH = area.clientHeight - 48;
+      const w = stage.offsetWidth;
+      const h = stage.offsetHeight;
+      if (availW <= 0 || availH <= 0 || w <= 0 || h <= 0) return;
+      setFit(Math.min(1, availW / w, availH / h));
+    };
+    measure();
+    // jsdom has no ResizeObserver; the one-shot measure above still runs there.
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(area);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [platformView, showBack, showDeviceFrame, state.cardType]);
+
   const form = React.useMemo(() => buildForm(state), [state.name, state.apple.description, state.colors.background, state.colors.foreground, state.colors.label, state.colors.accent, state.colors.centralBackground, state.colors.stampAreaBackground, state.cardType, state.images.strip?.url, state.barcode.message, state.barcode.altText]);
   const selectedType = React.useMemo(() => buildSelectedType(state), [state.cardType]);
   const walletDesign = React.useMemo(() => buildWalletDesign(state), [state]);
@@ -312,11 +341,19 @@ export function StudioCanvas({ state, platformView, showBack, showDeviceFrame = 
         </div>
       )}
 
-      {/* Phone previews — stage up to 380px, zoom scales the whole stage */}
-      <div className="flex-1 flex items-center justify-center p-6 min-h-0">
+      {/* Phone previews — stage up to 380px, zoom scales the whole stage.
+          Fit-to-canvas: the scale is additionally clamped down to the visible
+          area so tall device frames never clip or shear the cards (the zoom
+          control still scales up at the user's request). */}
+      <div
+        ref={stageAreaRef}
+        className="flex-1 flex items-center justify-center p-6 min-h-0 overflow-hidden"
+        style={{ containerType: 'inline-size' }}
+      >
         <div
+          ref={stageRef}
           className={`flex items-center justify-center gap-8 ${platformView === 'both' ? 'flex-row' : 'flex-col'}`}
-          style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
+          style={{ transform: `scale(${zoom * fit})`, transformOrigin: 'center center' }}
           data-testid="studio-canvas-stage"
         >
           {showApple && (

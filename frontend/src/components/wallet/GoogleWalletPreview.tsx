@@ -440,9 +440,11 @@ function resolveGoogleSurface(
     accent: basePalette.accent,
   });
   const bg = hexBackgroundColor?.trim() || user?.background || undefined;
+  // Longhand only: the `background` shorthand wipes `backgroundImage` when the
+  // surface flips between flat and gradient across rerenders (React warned).
   const surfaceStyle: React.CSSProperties = bg
-    ? { background: bg }
-    : { background: basePalette.base, backgroundImage: basePalette.gradient };
+    ? { backgroundColor: bg, backgroundImage: 'none' }
+    : { backgroundColor: basePalette.base, backgroundImage: basePalette.gradient };
   const palette: CardPalette =
     bg && isValidHex(bg)
       ? {
@@ -473,7 +475,7 @@ export function GoogleWalletCard({
   const imageModuleImage = walletDesign?.googleImageModuleUrl;
   const crops = walletDesign?.imageCrops;
   // Image-effects mirror: the face colour used for the baked scrims/fades.
-  const faceColor = typeof surfaceStyle.background === 'string' ? surfaceStyle.background : palette.base;
+  const faceColor = typeof surfaceStyle.backgroundColor === 'string' ? surfaceStyle.backgroundColor : palette.base;
   const darkFace = isDarkFace(faceColor);
   const logoPlate = useLogoGlassPlate(logoImage, faceColor);
   const wideLogoPlate = useLogoGlassPlate(wideLogoImage, faceColor);
@@ -499,7 +501,9 @@ export function GoogleWalletCard({
 
   function buildDefaultRows(cardType: string, config: CardTypeConfig | undefined): Array<{ label: string; value: string }> {
     const rows: Array<{ label: string; value: string }> = [
-      { label: t('wallet.preview.member'), value: customerName || t('wallet.preview.customer') },
+      // WD-5: a member row only when a real customer is named — never an
+      // invented "Cliente".
+      ...(customerName ? [{ label: t('wallet.preview.member'), value: customerName }] : []),
     ];
     switch (cardType) {
       case 'stamp': {
@@ -901,7 +905,7 @@ export function GoogleWalletBackCard({
   const { palette, surfaceStyle } = resolveGoogleSurface(form.card_type, hexBackgroundColor, walletDesign?.studioColors);
   const logoImage = walletDesign?.googleProgramLogoUrl || logoPreview;
   // Image-effects mirror (§2.1 logo): glass plate behind low-contrast marks.
-  const backFaceColor = typeof surfaceStyle.background === 'string' ? surfaceStyle.background : palette.base;
+  const backFaceColor = typeof surfaceStyle.backgroundColor === 'string' ? surfaceStyle.backgroundColor : palette.base;
   const backDarkFace = isDarkFace(backFaceColor);
   const backLogoPlate = useLogoGlassPlate(logoImage, backFaceColor);
 

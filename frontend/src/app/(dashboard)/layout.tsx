@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
+import api from '@/lib/api';
 import { useTheme } from '@/lib/theme';
 import { useI18n } from '@/lib/i18n';
 import { UserRole } from '@/types';
@@ -251,9 +252,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   /* Fetch tenant logo for sidebar branding */
   useEffect(() => {
     if (!user || user.role === UserRole.SUPER_ADMIN) return;
-    fetch('/api/v1/tenants/me/')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
+    // Auth-aware client: a bare fetch omits the Authorization header and logs
+    // a 401 on every dashboard page load.
+    api.get('/api/v1/tenants/me/')
+      .then(({ data }: { data: { logo_url?: string } }) => {
         if (data?.logo_url) {
           let url = data.logo_url;
           url = stripLocalMinioUrl(url);
