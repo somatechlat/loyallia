@@ -12,11 +12,13 @@ import { CardTypeIcon, GOOGLE_WALLET_TYPES, CARD_TYPE_LABEL_KEYS } from '@/compo
 import { useI18n } from '@/lib/i18n';
 import { useOptionalAuth } from '@/lib/auth';
 import { resolveLegacyTemplate, buildContext } from '@/components/wallet/apple-wallet-helpers';
+import { visibleBackLinks } from '@/components/wallet/utils/back-content-defaults';
 import { formatFieldValue } from '@/components/wallet/utils/field-formatting';
 import { applyCropStyle, cropToStyle, type ImageCrop } from '@/components/wallet/utils/crop-style';
 import { StampIcon, type StampShape, type StampGlyph } from '@/components/ui/StampIcons';
 import { IconRenderer } from '@/components/wallet/IconRenderer';
 import {
+  autoForeground,
   ensureReadableText,
   isValidHex,
   resolveReadableCardColors,
@@ -595,13 +597,14 @@ export function GoogleWalletCard({
   return (
     <Pixel7Frame chrome={deviceFrame} width={deviceWidth}>
       <div
-        className={`${CARD_RADIUS.google} overflow-hidden flex flex-col ${CARD_SHADOW.card} h-full relative`}
+        className={`${CARD_RADIUS.google} overflow-hidden flex flex-col ${CARD_SHADOW.card} relative`}
         style={{
           ...surfaceStyle,
           // Google Wallet pass surface ~1032×336 hero band; full card ~1032×~480.
-          // Preview uses scaled real ratio: 360px wide (≈ 0.35×).
+          // Preview uses scaled real ratio: 360px wide (≈ 0.35×). The pass hugs
+          // its content (mockup anatomy) — no phone-screen stretch.
           ...(deviceFrame
-            ? {}
+            ? { width: '100%', height: 'auto' }
             : {
                 width: 360,
                 maxWidth: '100%',
@@ -627,32 +630,54 @@ export function GoogleWalletCard({
           </div>
         )}
 
-        <div className={`relative z-10 flex flex-col h-full min-h-0 ${CARD_SPACE.sm} p-4`}>
-          {/* Hero band */}
-          <div className="relative w-full shrink-0 overflow-hidden rounded-2xl" data-testid="google-hero-image">
-            <div className="relative w-full overflow-hidden" style={{ aspectRatio: '1032/336' }}>
-              {heroImage ? (
-                <>
-                  <img
-                    src={heroImage}
-                    alt={t('wallet.studio.images.hero')}
-                    className="absolute inset-0 w-full h-full object-cover"
-                    style={cropToStyle(crops?.heroImage ?? crops?.strip)}
-                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                  />
-                  {/* Image-effects mirror (§2.1 hero): bottom 18% fade to hexBackgroundColor */}
-                  <div className="absolute inset-0" style={{ backgroundImage: heroFadeCss(faceColor) }} aria-hidden />
-                </>
-              ) : (
-                <div className="absolute inset-0" style={{ background: palette.gradient }} />
-              )}
-              <div className={`absolute inset-0 ${CARD_CHROME.gloss}`} aria-hidden />
-            </div>
+        <div className={`relative z-10 flex flex-col ${CARD_SPACE.sm}`}>
+          {/* Hero band — full-bleed top module (Google Wallet anatomy), flush to
+              the card edges. With no hero image there is no band at all: the
+              palette face IS the canvas (no floating gradient blob). */}
+          {heroImage && (
+            <div className="relative w-full shrink-0 overflow-hidden" data-testid="google-hero-image">
+              <div className="relative w-full overflow-hidden" style={{ aspectRatio: '1032/336' }}>
+                <img
+                  src={heroImage}
+                  alt={t('wallet.studio.images.hero')}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  style={cropToStyle(crops?.heroImage ?? crops?.strip)}
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+                {/* Image-effects mirror (§2.1 hero): bottom 18% fade to hexBackgroundColor */}
+                <div className="absolute inset-0" style={{ backgroundImage: heroFadeCss(faceColor) }} aria-hidden />
+                <div className={`absolute inset-0 ${CARD_CHROME.gloss}`} aria-hidden />
+              </div>
 
-            {/* Logo plate overlapping the hero */}
-            <div className="absolute left-1/2 -translate-x-1/2 -bottom-6 z-10">
+              {/* Logo chip overlapping the hero band bottom-left (Google anatomy) */}
+              <div className="absolute left-4 -bottom-5 z-10">
+                <div
+                  className={`w-12 h-12 rounded-full overflow-hidden ${CARD_CHROME.logoRing} shadow-lg flex items-center justify-center`}
+                  style={logoPlate ? glassPlateCss(darkFace) : { background: palette.glass }}
+                >
+                  {logoImage ? (
+                    <img
+                      src={logoImage}
+                      alt={t('wallet.studio.images.logo')}
+                      className="w-full h-full object-cover"
+                      style={cropToStyle(crops?.logo)}
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <CardTypeIcon icon={selectedType?.icon || 'stamp'} className="w-6 h-6" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Program header (mockup anatomy: logo chip + brand + type + pill) */}
+          <div className={`shrink-0 flex items-center gap-2.5 ${heroImage ? 'pt-7 px-4' : 'pt-4 px-4'}`}>
+            {!heroImage && (
               <div
-                className={`w-14 h-14 rounded-full overflow-hidden ${CARD_CHROME.logoRing} shadow-lg flex items-center justify-center`}
+                className={`shrink-0 w-11 h-11 rounded-full overflow-hidden ${CARD_CHROME.logoRing} shadow flex items-center justify-center`}
                 style={logoPlate ? glassPlateCss(darkFace) : { background: palette.glass }}
               >
                 {logoImage ? (
@@ -665,25 +690,31 @@ export function GoogleWalletCard({
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
-                    <CardTypeIcon icon={selectedType?.icon || 'stamp'} className="w-7 h-7" />
+                    <CardTypeIcon icon={selectedType?.icon || 'stamp'} className="w-5 h-5" />
                   </div>
                 )}
               </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <p className={`${CARD_TYPE_SCALE.lg} font-bold leading-tight line-clamp-2`} style={{ color: palette.text }}>
+                {programName}
+              </p>
+              <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: palette.textMuted }}>
+                {t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? form.card_type]?.labelKey ?? 'wallet.preview.loyaltyProgram')}
+              </p>
             </div>
+            {hero.value && (
+              <span
+                className={`shrink-0 ${CARD_TYPE_SCALE.xs} font-black uppercase tracking-wider leading-none rounded-full px-2.5 py-1.5`}
+                style={{ backgroundColor: palette.accent, color: autoForeground(palette.accent) }}
+              >
+                {t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? form.card_type]?.labelKey ?? 'wallet.preview.loyaltyProgram')}
+              </span>
+            )}
           </div>
 
-          {/* Program header */}
-          <div className="text-center shrink-0 pt-8">
-            <p className={`${CARD_TYPE_SCALE.lg} font-bold leading-tight line-clamp-2`} style={{ color: palette.text }}>
-              {programName}
-            </p>
-            <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider mt-1`} style={{ color: palette.textMuted }}>
-              {t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? form.card_type]?.labelKey ?? 'wallet.preview.loyaltyProgram')}
-            </p>
-          </div>
-
-          {/* Hero value */}
-          <div className="text-center shrink-0" data-testid="google-hero-value">
+          {/* Hero metric (mockup anatomy: big metric + small caps label) */}
+          <div className="text-center shrink-0 px-4 pt-1" data-testid="google-hero-value">
             <p className={`${CARD_TYPE_SCALE.xl} font-extrabold leading-none`} style={{ color: palette.text }}>
               {hero.value}
             </p>
@@ -697,7 +728,7 @@ export function GoogleWalletCard({
               grid is what Google Wallet surfaces as structured loyalty points —
               shapes and filled cells are honoured here in the studio preview. */}
           <div
-            className="shrink-0"
+            className="shrink-0 mx-4"
             data-testid="google-decoration"
             style={decorationBackground ? { backgroundColor: decorationBackground, borderRadius: 12, padding: '8px 10px' } : undefined}
           >
@@ -716,11 +747,13 @@ export function GoogleWalletCard({
           </div>
 
           {/* Message chips (Google Wallet `addMessage` / pass messages) */}
-          <MessageChips messages={messages} palette={palette} label={t('wallet.preview.messages')} />
+          <div className="mx-4">
+            <MessageChips messages={messages} palette={palette} label={t('wallet.preview.messages')} />
+          </div>
 
           {/* Wide logo */}
           {wideLogoImage && (
-            <div className="shrink-0">
+            <div className="shrink-0 mx-4">
               <div
                 className={`w-full h-10 ${CARD_RADIUS.chip} overflow-hidden border border-white/15`}
                 style={wideLogoPlate ? glassPlateCss(darkFace) : undefined}
@@ -738,7 +771,7 @@ export function GoogleWalletCard({
 
           {/* Info fields — 2-column Material grid */}
           <div
-            className="shrink-0"
+            className="shrink-0 mx-4"
             data-testid="google-fields"
             style={form.central_background
               ? { background: form.central_background, borderRadius: 12, padding: '8px 10px' }
@@ -793,7 +826,7 @@ export function GoogleWalletCard({
 
           {/* Image module */}
           {imageModuleImage && (
-            <div className="shrink-0">
+            <div className="shrink-0 mx-4">
               <div className={`w-full ${CARD_RADIUS.plate} overflow-hidden border border-white/15`}>
                 <img
                   src={imageModuleImage}
@@ -806,23 +839,30 @@ export function GoogleWalletCard({
             </div>
           )}
 
-          <div className="flex-1 min-h-0" />
-
-          {/* Barcode */}
-          <div className="shrink-0" data-testid="google-barcode">
-            <div className={`${CARD_CHROME.barcodePlate} flex flex-col items-center gap-1`}>
-              <BarcodeSvg
-                type={barcodeType}
-                size={barcodeType === 'code_128' || barcodeType === 'pdf417' ? 68 : 38}
-                message={form.barcode_message}
-              />
-              <span className={`${CARD_TYPE_SCALE.xs} font-mono tracking-wider text-zinc-700`}>
-                {form.barcode_alt_text || form.barcode_message || '0000 0000 0000'}
-              </span>
-              {/* B.7.4: branding line directly below the QR/barcode */}
-              <span className={`${CARD_TYPE_SCALE.xs} font-medium tracking-wide text-zinc-500`} data-testid="powered-by-loyallia">
-                {t('wallet.preview.poweredBy')}
-              </span>
+          {/* Footer (mockup anatomy): hairline + compact barcode chip */}
+          <div className="shrink-0 px-4 pt-2 pb-4">
+            <div className="h-px w-full mb-2.5" style={{ background: `${palette.text}22` }} aria-hidden />
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                {(form.barcode_alt_text || form.barcode_message) && (
+                  <p className={`${CARD_TYPE_SCALE.xs} font-mono tracking-wider leading-tight`} style={{ color: palette.textMuted }}>
+                    {form.barcode_alt_text || form.barcode_message}
+                  </p>
+                )}
+              </div>
+              <div className="shrink-0 flex flex-col items-center gap-1" data-testid="google-barcode">
+                <div className={`${CARD_RADIUS.chip} bg-white px-2.5 py-2 shadow-lg`}>
+                  <BarcodeSvg
+                    type={barcodeType}
+                    size={barcodeType === 'code_128' || barcodeType === 'pdf417' ? 60 : 34}
+                    message={form.barcode_message}
+                  />
+                </div>
+                {/* B.7.4: branding line directly below the QR/barcode */}
+                <span className={`${CARD_TYPE_SCALE.xs} font-medium tracking-wide text-zinc-500`} data-testid="powered-by-loyallia">
+                  {t('wallet.preview.poweredBy')}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -951,9 +991,9 @@ export function GoogleWalletBackCard({
               )}
             </div>
           )}
-          {backFields && backFields.length > 0 ? (
+          {backFields && backFields.some((f) => (f.value ?? '').trim() !== '') ? (
             <div className="space-y-4">
-              {backFields.map((field, i) => (
+              {backFields.filter((f) => (f.value ?? '').trim() !== '').map((field, i) => (
                 <div key={`${field.label}-${i}`}>
                   <div className="h-px bg-white/15 mb-3" />
                   <p className={`${CARD_TYPE_SCALE.xs} font-bold uppercase tracking-wider mb-1`} style={{ color: palette.textMuted }}>
@@ -973,14 +1013,14 @@ export function GoogleWalletBackCard({
             </div>
           ) : null}
 
-          {backLinks && backLinks.length > 0 && (
+          {visibleBackLinks(backLinks).length > 0 && (
             <>
               <div className="h-px bg-white/15 my-4" />
               <p className={`${CARD_TYPE_SCALE.xs} font-bold uppercase tracking-wider mb-2`} style={{ color: palette.textMuted }}>
                 {t('wallet.preview.links')}
               </p>
               <div className={CARD_SPACE.sm}>
-                {backLinks.map((link, i) => (
+                {visibleBackLinks(backLinks).map((link, i) => (
                   <a
                     key={`${link.url}-${i}`}
                     href={link.url}

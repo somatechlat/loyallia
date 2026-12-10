@@ -5,7 +5,7 @@
  * by default. Users can edit or remove them.
  */
 
-import type { BackField, BackLink, BackContent, LinkType } from '@/components/wallet/types/unified-state';
+import type { BackField, BackContent } from '@/components/wallet/types/unified-state';
 import type { CardType } from '@/components/wallet/types/unified-state';
 
 function makeBackField(label: string, value: string, id?: string): BackField {
@@ -18,8 +18,21 @@ function makeBackField(label: string, value: string, id?: string): BackField {
   };
 }
 
-function makeBackLink(type: LinkType, url: string, label: string): BackLink {
-  return { id: `link-${crypto.randomUUID()}`, type, url, label };
+/**
+ * Drop unfinished back links (no label and no URL, or a bare scheme such as
+ * `mailto:`) so previews never render raw junk rows.
+ *
+ * @param {Array<{label?: string; url?: string}>} [links] - Candidate links
+ * @returns {Array<{label?: string; url?: string}>} Links with real content
+ */
+export function visibleBackLinks<T extends { label?: string; url?: string }>(links: T[] | undefined): T[] {
+  return (links ?? []).filter((l) => {
+    const label = (l.label ?? '').trim();
+    const url = (l.url ?? '').trim();
+    if (!label && !url) return false;
+    if (/^(mailto:|tel:|https?:\/\/)$/i.test(url)) return false;
+    return true;
+  });
 }
 
 const TERMS_LABEL = '';
@@ -28,7 +41,6 @@ const RULES_LABEL = '';
 
 const DEFAULT_TERMS = '';
 const DEFAULT_CONTACT = '';
-const DEFAULT_WEBSITE = '';
 
 const CARD_TYPE_RULES: Record<CardType, string> = {
   stamp: '',
@@ -56,10 +68,9 @@ export function getDefaultBackContent(cardType: CardType): BackContent {
       makeBackField(TERMS_LABEL, DEFAULT_TERMS, `back-terms-${cardType}`),
       makeBackField(CONTACT_LABEL, DEFAULT_CONTACT, `back-contact-${cardType}`),
     ],
-    links: [
-      makeBackLink('website', DEFAULT_WEBSITE, ''),
-      makeBackLink('email', `mailto:${DEFAULT_CONTACT}`, ''),
-    ],
+    // No seeded links: a back link exists only when the user enters it —
+    // seeded `mailto:`/empty rows rendered as raw junk on the back (WD-5).
+    links: [],
     detailImages: [],
   };
 }

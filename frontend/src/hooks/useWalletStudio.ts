@@ -170,7 +170,8 @@ export function makeDefaultStateFor(
     },
     google: {
       passType: meta.googlePassType,
-      programName: 'Loyallia Rewards',
+      // Empty = defer to the program name the user typed (WD-5 data binding).
+      programName: '',
       // '' = no explicit user choice: the Google surface paints the palette
       // gradient until the user picks a background colour.
       hexBackgroundColor: '',

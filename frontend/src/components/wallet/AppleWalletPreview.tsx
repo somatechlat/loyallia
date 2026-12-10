@@ -6,6 +6,7 @@ import { useOptionalAuth } from '@/lib/auth';
 import { formatFieldValue } from '@/components/wallet/utils/field-formatting';
 import { applyCropStyle, cropToStyle } from '@/components/wallet/utils/crop-style';
 import { autoForeground } from '@/components/wallet/utils/colors';
+import { visibleBackLinks } from '@/components/wallet/utils/back-content-defaults';
 import { isCombinedLimitConstrained, getCombinedSecAuxMax } from '@/components/wallet/utils/field-validation';
 import type { CardType, CardTypeConfig } from '@/components/wallet/types/unified-state';
 import {
@@ -736,9 +737,9 @@ export function AppleWalletBackCard({
     resolveLegacyTemplate(value ?? '', ctx);
   const sharedFieldRows = normalizeBackFields(
     (sharedBackFields ?? []).map((f) => ({ label: f.label ?? '', value: resolveValue(f.value) }))
-  );
+  ).filter((f) => f.value.trim() !== '');
   const sharedLinkRows = normalizeBackFields(
-    (sharedBackLinks ?? []).map((l) => ({ label: l.label ?? '', value: l.url ?? '' }))
+    visibleBackLinks(sharedBackLinks).map((l) => ({ label: l.label ?? '', value: l.url ?? '' }))
   );
   const legacyRaw = (walletDesign?.appleFields?.backFields ?? []) as unknown as Array<Record<string, unknown>>;
   const legacyResolved: Array<Record<string, unknown>> = legacyRaw.map((entry) => ({
