@@ -13,6 +13,7 @@ import { useI18n } from '@/lib/i18n';
 import { useOptionalAuth } from '@/lib/auth';
 import { resolveLegacyTemplate, buildContext } from '@/components/wallet/apple-wallet-helpers';
 import { visibleBackLinks } from '@/components/wallet/utils/back-content-defaults';
+import { resolveHeaderBadgeValue } from '@/components/wallet/utils/header-badge';
 import { formatFieldValue } from '@/components/wallet/utils/field-formatting';
 import { applyCropStyle, cropToStyle, type ImageCrop } from '@/components/wallet/utils/crop-style';
 import { StampIcon, type StampShape, type StampGlyph } from '@/components/ui/StampIcons';
@@ -45,6 +46,7 @@ import {
   scrimOverlayCss,
 } from '@/components/wallet/image-effects';
 import { useLogoGlassPlate } from '@/hooks/useLogoGlassPlate';
+import { getStampGridColumns } from '@/components/wallet/preview-decorations';
 
 interface PreviewGoogleFieldItem {
   id: string;
@@ -232,6 +234,8 @@ interface ProgressMetric {
   /** Custom/icon-library glyph overrides (stamp cards, B.7.2). */
   emptyGlyph?: StampGlyph;
   filledGlyph?: StampGlyph;
+  /** Column count from the configured `stampGridLayout` (stamp cards). */
+  columns?: number;
 }
 
 /**
@@ -267,6 +271,7 @@ function resolveProgressMetric(
         stampColor: cfg?.stampColor,
         emptyGlyph: cfg?.stampIcon ? { icon: cfg.stampIcon, crop: cfg.stampIconCrop } : undefined,
         filledGlyph: cfg?.stampFilledIcon ? { icon: cfg.stampFilledIcon, crop: cfg.stampFilledIconCrop } : undefined,
+        columns: getStampGridColumns(cfg?.stampGridLayout, slotCount(cfg?.stampsRequired, 10)),
       };
     }
     case 'referral_pass': {
@@ -299,7 +304,7 @@ function resolveProgressMetric(
   }
 }
 
-function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampColor, emptyGlyph, filledGlyph }: {
+function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampColor, emptyGlyph, filledGlyph, columns }: {
   filled: number;
   total: number;
   label: string;
@@ -308,6 +313,8 @@ function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampC
   stampColor?: string;
   emptyGlyph?: StampGlyph;
   filledGlyph?: StampGlyph;
+  /** Column count from the configured `stampGridLayout`; rows grow to fit. */
+  columns?: number;
 }) {
   // Google's live Wallet API renders loyalty points as a numeric value and has
   // no per-slot shape control — the shape/colour configuration is honoured
@@ -320,7 +327,12 @@ function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampC
       <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: palette.textMuted }}>
         {label}
       </p>
-      <div className="flex flex-wrap items-center gap-1.5" role="img" aria-label={`${label}: ${filled} / ${total}`}>
+      <div
+        className={columns ? 'grid items-center justify-items-center gap-1.5' : 'flex flex-wrap items-center gap-1.5'}
+        style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
+        role="img"
+        aria-label={`${label}: ${filled} / ${total}`}
+      >
         {slots.map((slot, index) => {
           const glyph = slot === 'filled' ? filledGlyph : emptyGlyph;
           if (glyph?.icon) {
@@ -485,6 +497,10 @@ export function GoogleWalletCard({
   const programName = walletDesign?.google?.programName || form.name || t('wallet.preview.programName');
   const messages = walletDesign?.google?.messages ?? walletDesign?.googleAdvanced?.messages ?? [];
   const hero = resolveHeroMetric(form.card_type, passKind, cardTypeConfig, ctx, t);
+  // WD-5: the pill is a status/offer badge derived from the designer's own
+  // config — the same value the Apple preview shows (utils/header-badge.ts).
+  // It never repeats the card-type label sitting under the program name.
+  const headerBadge = resolveHeaderBadgeValue(form.card_type, cardTypeConfig, t);
 
   // B.7.3 stamp-area colour ("fondo debajo de los sellos") on the progress
   // zone: falls back to the central background, and yields entirely to a
@@ -706,19 +722,19 @@ export function GoogleWalletCard({
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <p className={`${CARD_TYPE_SCALE.lg} font-bold leading-tight line-clamp-2`} style={{ color: palette.text }}>
+              <p className={`${CARD_TYPE_SCALE.lg} font-bold leading-tight line-clamp-2 break-words`} style={{ color: palette.text }}>
                 {programName}
               </p>
-              <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: palette.textMuted }}>
+              <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider line-clamp-2 break-words`} style={{ color: palette.textMuted }}>
                 {t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? form.card_type]?.labelKey ?? 'wallet.preview.loyaltyProgram')}
               </p>
             </div>
-            {hero.value && (
+            {headerBadge && (
               <span
-                className={`shrink-0 ${CARD_TYPE_SCALE.xs} font-black uppercase tracking-wider leading-none rounded-full px-2.5 py-1.5`}
+                className={`shrink-0 max-w-[42%] ${CARD_TYPE_SCALE.xs} font-black uppercase tracking-wider leading-none rounded-full px-2.5 py-1.5 line-clamp-2 break-words`}
                 style={{ backgroundColor: palette.accent, color: autoForeground(palette.accent) }}
               >
-                {t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? form.card_type]?.labelKey ?? 'wallet.preview.loyaltyProgram')}
+                {headerBadge}
               </span>
             )}
           </div>
@@ -752,6 +768,7 @@ export function GoogleWalletCard({
                 stampColor={progress.stampColor}
                 emptyGlyph={progress.emptyGlyph}
                 filledGlyph={progress.filledGlyph}
+                columns={progress.columns}
               />
             )}
           </div>

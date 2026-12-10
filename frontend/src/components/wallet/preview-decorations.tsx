@@ -67,6 +67,22 @@ export function getStampSlotCount(layout: string, total: number): number {
   return Math.min(safeTotal, cols * rows);
 }
 
+/**
+ * Column count for a configured stamp grid layout.
+ *
+ * The layout names a column rhythm (`5x2` = 5 columns); rows grow so every
+ * configured slot stays visible — a 12-stamp card on `5x2` renders 5×3 rather
+ * than silently dropping two stamps. `dynamic` picks up to 10 columns like
+ * `StampGridDecoration`.
+ */
+export function getStampGridColumns(layout: string | undefined, total: number): number | undefined {
+  if (!layout) return undefined;
+  const safeTotal = Math.max(1, Math.floor(total) || 1);
+  if (layout === 'dynamic') return Math.min(Math.max(safeTotal, 1), 10);
+  const named = LAYOUT_GRID[layout];
+  return named ? named.cols : undefined;
+}
+
 interface StampGridDecorationProps {
   current: number;
   total: number;

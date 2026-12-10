@@ -19,8 +19,10 @@ import {
   AffiliateDecoration,
   CorporateDiscountDecoration,
   MultipassDecoration,
+  getStampGridColumns,
 } from '@/components/wallet/preview-decorations';
 import { StampProgressGrid, type StampShape } from '@/components/ui/StampIcons';
+import { resolveHeaderBadgeLabel, resolveHeaderBadgeValue } from '@/components/wallet/utils/header-badge';
 import {
   getCardPalette,
   CARD_TYPE_SCALE,
@@ -290,76 +292,10 @@ export function AppleWalletCard({
     },
   ];
 
-  function buildDefaultHeaderValue(cardType: string, config: CardTypeConfig | undefined): string {
-    switch (cardType) {
-      case 'stamp': {
-        const stampsAt = (config as Extract<CardTypeConfig, { cardType: 'stamp' }>)?.stampsAtIssue ?? 0;
-        const stampsReq = (config as Extract<CardTypeConfig, { cardType: 'stamp' }>)?.stampsRequired ?? 10;
-        return `${stampsAt}/${stampsReq}`;
-      }
-      case 'cashback': {
-        const minPurchase = (config as Extract<CardTypeConfig, { cardType: 'cashback' }>)?.minimumPurchase ?? 0;
-        return `${t('wallet.studio.currency.symbol')}${minPurchase.toFixed(2)}`;
-      }
-      case 'coupon': {
-        const val = (config as Extract<CardTypeConfig, { cardType: 'coupon' }>)?.discountValue ?? 10;
-        const type = (config as Extract<CardTypeConfig, { cardType: 'coupon' }>)?.discountType ?? 'percentage';
-        return type === 'percentage' ? `${val}%` : `${t('wallet.studio.currency.symbol')}${val}`;
-      }
-      case 'vip_membership':
-        return t('wallet.preview.vip');
-      case 'referral_pass': {
-        const maxRef = (config as Extract<CardTypeConfig, { cardType: 'referral_pass' }>)?.maxReferralsPerCustomer ?? 5;
-        return `0 / ${maxRef}`;
-      }
-      case 'discount': {
-        const firstTier = (config as Extract<CardTypeConfig, { cardType: 'discount' }>)?.tiers?.[0];
-        return firstTier?.tierName || t('wallet.studio.vip.badgeBronze');
-      }
-      case 'gift_certificate': {
-        const firstDenom = (config as Extract<CardTypeConfig, { cardType: 'gift_certificate' }>)?.denominations?.[0];
-        return firstDenom ? `${t('wallet.studio.currency.symbol')}${firstDenom.toFixed(2)}` : `${t('wallet.studio.currency.symbol')}0`;
-      }
-      case 'affiliate':
-        return form.name?.slice(0, 6) || t('wallet.preview.emptyValue');
-      case 'corporate_discount': {
-        const pct = (config as Extract<CardTypeConfig, { cardType: 'corporate_discount' }>)?.corporateDiscountPercentage ?? 10;
-        return `${pct}%`;
-      }
-      case 'multipass': {
-        const size = (config as Extract<CardTypeConfig, { cardType: 'multipass' }>)?.bundleSize ?? 10;
-        return `${size}/${size}`;
-      }
-      default:
-        return '';
-    }
-  }
-
-  const defaultHeaderValue: Record<string, string> = {
-    stamp: buildDefaultHeaderValue('stamp', cardTypeConfig),
-    cashback: buildDefaultHeaderValue('cashback', cardTypeConfig),
-    coupon: buildDefaultHeaderValue('coupon', cardTypeConfig),
-    vip_membership: buildDefaultHeaderValue('vip_membership', cardTypeConfig),
-    referral_pass: buildDefaultHeaderValue('referral_pass', cardTypeConfig),
-    discount: buildDefaultHeaderValue('discount', cardTypeConfig),
-    gift_certificate: buildDefaultHeaderValue('gift_certificate', cardTypeConfig),
-    affiliate: buildDefaultHeaderValue('affiliate', cardTypeConfig),
-    corporate_discount: buildDefaultHeaderValue('corporate_discount', cardTypeConfig),
-    multipass: buildDefaultHeaderValue('multipass', cardTypeConfig),
-  };
-
-  const defaultHeaderLabel: Record<string, string> = {
-    stamp: t('wallet.preview.defaultHeader.stamp'),
-    cashback: t('wallet.preview.defaultHeader.cashback'),
-    coupon: t('wallet.preview.defaultHeader.coupon'),
-    vip_membership: t('wallet.preview.defaultHeader.vip'),
-    referral_pass: t('wallet.preview.defaultHeader.referral'),
-    discount: t('wallet.preview.defaultHeader.discount'),
-    gift_certificate: t('wallet.preview.defaultHeader.gift'),
-    affiliate: t('wallet.preview.defaultHeader.affiliate'),
-    corporate_discount: t('wallet.preview.defaultHeader.corporate'),
-    multipass: t('wallet.preview.defaultHeader.multipass'),
-  };
+  // WD-5: the header badge is a status/offer value derived from the user's own
+  // cardTypeConfig — shared with the Google preview (utils/header-badge.ts).
+  const defaultHeaderValue = resolveHeaderBadgeValue(form.card_type, cardTypeConfig, t);
+  const defaultHeaderLabel = resolveHeaderBadgeLabel(form.card_type, t);
 
   const auxItems: PreviewAppleField[] = auxiliaryFields || defaultAux;
 
@@ -392,6 +328,7 @@ export function AppleWalletCard({
             emptyColor={palette.accentSoft}
             label={t('wallet.preview.stampProgress', { filled: stampFilled, total: stampTotal })}
             className="py-2 px-1"
+            columns={getStampGridColumns(stampCfg?.stampGridLayout, stampTotal)}
             emptyGlyph={stampCfg?.stampIcon ? { icon: stampCfg.stampIcon, crop: stampCfg.stampIconCrop } : undefined}
             filledGlyph={stampCfg?.stampFilledIcon ? { icon: stampCfg.stampFilledIcon, crop: stampCfg.stampFilledIconCrop } : undefined}
           />
@@ -570,17 +507,17 @@ export function AppleWalletCard({
               ))}
             </div>
           ) : (
-            defaultHeaderValue[form.card_type] && (
+            defaultHeaderValue && (
               <div className="shrink-0 text-right max-w-[88px]">
                 <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: face.label }}>
-                  {defaultHeaderLabel[form.card_type]}
+                  {defaultHeaderLabel}
                 </p>
                 <p className="leading-none">
                   <span
                     className={`inline-block ${CARD_TYPE_SCALE.sm} font-black leading-none rounded-full px-2 py-1 line-clamp-2 break-words`}
                     style={{ backgroundColor: accent, color: autoForeground(accent) }}
                   >
-                    {defaultHeaderValue[form.card_type]}
+                    {defaultHeaderValue}
                   </span>
                 </p>
               </div>

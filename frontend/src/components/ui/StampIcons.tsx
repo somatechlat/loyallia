@@ -114,6 +114,12 @@ export interface StampProgressGridProps {
   emptyGlyph?: StampGlyph;
   /** Glyph override for filled slots (icon-library id or custom PNG URL). */
   filledGlyph?: StampGlyph;
+  /**
+   * Column count from the configured `stampGridLayout` (e.g. `5x2` → 5).
+   * Rows grow to keep every slot visible. When omitted the grid wraps
+   * naturally (the legacy behaviour).
+   */
+  columns?: number;
 }
 
 /**
@@ -131,6 +137,7 @@ export function StampProgressGrid({
   label,
   emptyGlyph,
   filledGlyph,
+  columns,
 }: StampProgressGridProps) {
   const slots = progressSlots(filled, total);
   return (
@@ -138,7 +145,13 @@ export function StampProgressGrid({
       role="img"
       aria-label={label}
       data-testid="stamp-progress-grid"
-      className={`flex flex-wrap items-center justify-center gap-2 ${className}`}
+      data-columns={columns ?? undefined}
+      className={
+        columns
+          ? `grid items-center justify-items-center gap-2 ${className}`
+          : `flex flex-wrap items-center justify-center gap-2 ${className}`
+      }
+      style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
     >
       {slots.map((slot, i) => {
         const glyph = slot === 'filled' ? filledGlyph : emptyGlyph;

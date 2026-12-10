@@ -224,6 +224,26 @@ describe('ImagesTab', () => {
     expect(screen.queryByTestId('image-enhance-ai')).toBeNull();
   });
 
+  it('shows strip previews with the binding role sizes (375×98pt / 1032×660px)', () => {
+    renderWithI18n(
+      <ImagesTab
+        images={{
+          strip: { url: 'https://example.com/strip.png', width: 1500, height: 400 },
+        }}
+        onUpdateImages={baseProps.onUpdateImages}
+      />
+    );
+    expect(screen.getByText('Apple Strip')).toBeDefined();
+    expect(screen.getByText('Google Hero')).toBeDefined();
+    expect(screen.getByText('Original')).toBeDefined();
+    expect(screen.getByText('375×98pt')).toBeDefined();
+    expect(screen.getByText('1032×660px')).toBeDefined();
+    expect(screen.getByText('Full size')).toBeDefined();
+    // The strip pane must never show the logo role labels.
+    expect(screen.queryByText('160×50pt')).toBeNull();
+    expect(screen.queryByText('Google Circle')).toBeNull();
+  });
+
   it('calls onUpdateImages with undefined when logo deleted', () => {
     const onUpdateImages = vi.fn();
     renderWithI18n(

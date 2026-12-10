@@ -426,6 +426,9 @@ services:
       NEXT_PUBLIC_API_URL: http://localhost:33905
       NEXT_PUBLIC_APP_URL: http://localhost:33906
       NEXT_INTERNAL_API_URL: http://api:8000
+      # Server-side /assets/* rewrite target (next.config.js). Must be the
+      # in-network MinIO address: localhost is the web container itself.
+      MINIO_PUBLIC_ENDPOINT: http://minio:9000
       NEXT_PUBLIC_APP_VERSION: ${NEXT_PUBLIC_APP_VERSION:-dev}
       NODE_ENV: development
       WATCHPACK_POLLING: "true"
@@ -459,6 +462,8 @@ services:
         condition: service_healthy
     networks:
       - frontend-net
+      # /assets/* server-side rewrite proxies to MinIO (next.config.js).
+      - backend-net
     restart: unless-stopped
     # LYL-M-INFRA-018: Container hardening
     security_opt:

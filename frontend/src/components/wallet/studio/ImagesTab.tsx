@@ -179,40 +179,55 @@ function validateFile(file: File, accept: string, maxSizeMB: number): Validation
 
 interface CropPreviewPaneProps {
   imageUrl: string;
-  appleAspectRatio?: string;
+  /**
+   * 'logo': Apple wide-logo rect (160×50pt) + Google circle (660×660px).
+   * 'strip': Apple strip rect (375×98pt) + Google hero rect (1032×660px) —
+   * the binding role sizes the pass engine builds (ROLE_SIZES).
+   */
+  variant?: 'logo' | 'strip';
 }
 
-function CropPreviewPane({ imageUrl, appleAspectRatio = '160/50' }: CropPreviewPaneProps) {
+function CropPreviewPane({ imageUrl, variant = 'logo' }: CropPreviewPaneProps) {
   const { t } = useI18n();
+  const isStrip = variant === 'strip';
 
   return (
     <div className="grid grid-cols-3 gap-2">
-      {/* Apple Rect */}
+      {/* Apple */}
       <div className="flex flex-col items-center gap-1">
         <span className="text-[9px] text-neutral-500 dark:text-neutral-400 font-medium">
-          {t('wallet.studio.images.appleRect')}
+          {t(isStrip ? 'wallet.studio.images.appleStrip' : 'wallet.studio.images.appleRect')}
         </span>
         <div
           className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 overflow-hidden"
-          style={{ aspectRatio: appleAspectRatio }}
+          style={{ aspectRatio: isStrip ? '375/98' : '160/50' }}
         >
           <img src={imageUrl} alt="Apple" className="w-full h-full object-contain" />
         </div>
         <span className="text-[9px] text-neutral-400 dark:text-neutral-500">
-          {t('wallet.studio.images.appleRectSize')}
+          {t(isStrip ? 'wallet.studio.images.appleStripSize' : 'wallet.studio.images.appleRectSize')}
         </span>
       </div>
 
-      {/* Google Circle */}
+      {/* Google */}
       <div className="flex flex-col items-center gap-1">
         <span className="text-[9px] text-neutral-500 dark:text-neutral-400 font-medium">
-          {t('wallet.studio.images.googleCircle')}
+          {t(isStrip ? 'wallet.studio.images.googleHero' : 'wallet.studio.images.googleCircle')}
         </span>
-        <div className="w-full aspect-square rounded-full border border-neutral-200 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
-          <img src={imageUrl} alt="Google" className="w-full h-full object-cover" />
-        </div>
+        {isStrip ? (
+          <div
+            className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 overflow-hidden"
+            style={{ aspectRatio: '1032/660' }}
+          >
+            <img src={imageUrl} alt="Google" className="w-full h-full object-cover" />
+          </div>
+        ) : (
+          <div className="w-full aspect-square rounded-full border border-neutral-200 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
+            <img src={imageUrl} alt="Google" className="w-full h-full object-cover" />
+          </div>
+        )}
         <span className="text-[9px] text-neutral-400 dark:text-neutral-500">
-          {t('wallet.studio.images.googleCircleSize')}
+          {t(isStrip ? 'wallet.studio.images.googleHeroSize' : 'wallet.studio.images.googleCircleSize')}
         </span>
       </div>
 
@@ -497,7 +512,7 @@ export function ImagesTab({ images, onUpdateImages, onOpenAI, cardType }: Images
 
         {images.logo && (
           <>
-            <CropPreviewPane imageUrl={images.logo.url} appleAspectRatio="160/50" />
+            <CropPreviewPane imageUrl={images.logo.url} variant="logo" />
 
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -561,7 +576,7 @@ export function ImagesTab({ images, onUpdateImages, onOpenAI, cardType }: Images
         />
 
         {images.strip && (
-          <CropPreviewPane imageUrl={images.strip.url} appleAspectRatio="375/98" />
+          <CropPreviewPane imageUrl={images.strip.url} variant="strip" />
         )}
 
         {images.strip && (
