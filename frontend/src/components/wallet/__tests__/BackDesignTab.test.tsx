@@ -248,7 +248,7 @@ describe('BackDesignTab', () => {
     });
   });
 
-  it('previews enabled card-info fields as module rows with sample values', () => {
+  it('previews enabled card-info fields as module rows with resolved values', () => {
     render(
       <I18nProvider>
         <BackDesignTab
@@ -269,9 +269,11 @@ describe('BackDesignTab', () => {
     expect(rowsPreview.querySelectorAll('div.grid.grid-cols-2')).toHaveLength(2);
     expect(within(rowsPreview).getByText('Visitas totales')).toBeDefined();
     expect(within(rowsPreview).getByText('Balance de puntos')).toBeDefined();
-    // Values render as sample data, never as raw {token} templates.
-    expect(within(rowsPreview).getByText('12')).toBeDefined();
+    // Values render resolved through the preview context (WD-5: zero-state
+    // until real data exists), never as raw {token} templates.
     expect(within(rowsPreview).queryByText('{total_visits}')).toBeNull();
+    expect(within(rowsPreview).queryByText('{points_balance}')).toBeNull();
+    expect(within(rowsPreview).getAllByText('0').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows the empty hint when no card-info fields are enabled', () => {

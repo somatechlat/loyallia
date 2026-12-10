@@ -109,17 +109,19 @@ function resolvePassKind(cardType: string, override?: string): GooglePassKind {
 }
 
 function getGoogleSampleValue(fieldPath: string, ctx: Record<string, string | undefined>, t: (key: string) => string): string {
+  // WD-5 data binding: every sample resolves to the shared preview context
+  // (designer input / system data) — never an invented literal.
   const map: Record<string, string> = {
     'object.accountName': ctx.customer_name || t('wallet.preview.customer'),
-    'object.loyaltyPoints.balance': '1,250',
+    'object.loyaltyPoints.balance': ctx.points_balance ?? '0',
     'object.loyaltyPoints.label': t('wallet.preview.points'),
-    'object.secondaryLoyaltyPoints.balance': '500',
+    'object.secondaryLoyaltyPoints.balance': ctx.points_balance ?? '0',
     'object.secondaryLoyaltyPoints.label': t('wallet.preview.stars'),
-    'class.rewardsTier': t('wallet.studio.vip.badgeGold'),
+    'class.rewardsTier': ctx.current_tier || t('wallet.studio.vip.badgeBronze'),
     'class.rewardsTierLabel': t('wallet.preview.tier'),
     'class.programName': ctx.program_name || t('wallet.preview.programName'),
-    'class.issuerName': t('wallet.preview.business'),
-    'object.balance.money': `${t('wallet.studio.currency.symbol')}25.00`,
+    'class.issuerName': ctx.business_name || t('wallet.preview.business'),
+    'object.balance.money': `${t('wallet.studio.currency.symbol')}${ctx.balance ?? '0.00'}`,
   };
   return map[fieldPath] || ctx[fieldPath.replace(/\./g, '_')] || '—';
 }

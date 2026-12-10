@@ -51,6 +51,7 @@ Feature and developer guides, verified against the code.
 - [WALLET NOTIFICATION ENGINE GUIDE](03-guides/LOYALLIA-GUIDE-NOTIFY-001.md) — This document covers the wallet notification engine added for installed Apple Wallet and Google Wallet passes.
 - [REDEMPTION PERMISSIONS GUIDE](03-guides/LOYALLIA-GUIDE-REDEEMRBAC-001.md) — Source files:
 - [WALLET CARD TEMPLATES GUIDE](03-guides/LOYALLIA-GUIDE-TPL-001.md) — This guide covers the system template library for the Wallet Pass Studio: the preset files, the registry, the `WalletTemplate` type, the palette…
+- [WALLET DESIGNER — FEATURE SPECIFICATION](03-guides/LOYALLIA-GUIDE-WD-001.md) — Feature specification of the Wallet Designer (Diseñador Wallet studio, wallet previews, templates, stamp glyph system, image effects pipeline and CSS mirror): feature inventory WD-4.x, data-binding rule, platform rules, design quality bar and conformance map.
 
 ## 04 — Runbooks
 

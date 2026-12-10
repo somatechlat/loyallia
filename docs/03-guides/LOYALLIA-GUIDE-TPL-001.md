@@ -1,9 +1,9 @@
 ---
 title: "Wallet Card Templates Guide"
 document_id: "LOYALLIA-GUIDE-TPL-001"
-version: "1.1"
+version: "1.2"
 status: "draft"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -17,10 +17,10 @@ parent_document: "N/A"
 # WALLET CARD TEMPLATES GUIDE
 ## Loyallia — System Presets, Registry, Gallery
 **Document ID:** LOYALLIA-GUIDE-TPL-001
-**Version:** 1.0
+**Version:** 1.2
 **Status:** draft
 **Date:** 2026-09-30
-**Last Updated:** 2026-09-30
+**Last Updated:** 2026-12-09
 **Author:** Engineering Lead
 **Owner:** Engineering Lead
 **Approver:** Product Owner
@@ -38,8 +38,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-GUIDE-TPL-001 |
 | **Title** | Wallet Card Templates Guide |
-| **Version** | 1.1 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.2 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -60,6 +60,7 @@ parent_document: "N/A"
 |---------|------|--------|------------------------|
 | 1.0 | 2026-09-30 | Engineering Lead | Initial release. Documents the 31 system presets, `WalletTemplate` shape, registry, gallery components, and the field-application rule. |
 | 1.1 | 2026-12-08 | Engineering Lead | Audit alignment: gallery component line counts corrected (`TemplateGallery` 642, `TemplatePreviewModal` 572). |
+| 1.2 | 2026-12-09 | Engineering Lead | Audit correction: source file line counts fixed — `presets-loyalty.ts` 321 (1.1 table said 302), `palette-utils.ts` 193 (said 197), `TemplatePreviewModal.tsx` 593 (1.1 said 572). |
 
 ### Distribution List
 
@@ -139,12 +140,12 @@ export interface WalletTemplate {
 | File | Exports | Line count |
 |------|---------|------------|
 | `templates/presets-stamp.ts` | `STAMP_PRESETS` | 218 |
-| `templates/presets-loyalty.ts` | `CASHBACK_PRESETS`, `COUPON_PRESETS` | 302 |
+| `templates/presets-loyalty.ts` | `CASHBACK_PRESETS`, `COUPON_PRESETS` | 321 |
 | `templates/presets-membership.ts` | `VIP_PRESETS`, `GIFT_PRESETS` | 294 |
 | `templates/presets-growth.ts` | `DISCOUNT_PRESETS`, `AFFILIATE_PRESETS` | 291 |
 | `templates/presets-advanced.ts` | `CORPORATE_PRESETS`, `REFERRAL_PRESETS`, `MULTIPASS_PRESETS` | 425 |
 | `templates/registry.ts` | `SYSTEM_TEMPLATES`, `CARD_TYPE_ORDER`, category and filter option tables | 91 |
-| `templates/palette-utils.ts` | `colorsFromPalette`, `accentFromPalette`, `baseFromPalette`, `makeField`, `makeBackContent`, `makeBarcode`, `buildSystemTemplate` | 197 |
+| `templates/palette-utils.ts` | `colorsFromPalette`, `accentFromPalette`, `baseFromPalette`, `makeField`, `makeBackContent`, `makeBarcode`, `buildSystemTemplate` | 193 |
 | `templates/gallery-api.ts` | `ApiTemplate`, `apiToWalletTemplate` | 56 |
 
 Every colour on a preset comes from `design-system.ts` via `palette-utils.ts`. Presets never invent hex. Field and back-content helpers keep Spanish display copy consistent across the gallery.
@@ -277,7 +278,7 @@ Modal gallery. Tabs for `system` / `user` / `ai`. Text search across name, descr
 
 Renders a live mini pass preview. `TemplateMiniPreview` builds it from `getCardPalette(template.paletteKey ?? template.cardType)`: gradient background, text and textMuted colours, progress slots using `palette.accent` (filled) and `palette.accentSoft` (empty), and an accent bar. The selected card rings with `palette.accent` and `CARD_SHADOW.lift`-equivalent depth. Option buttons are labelled through `t('wallet.studio.templateCard.options')`.
 
-### `TemplatePreviewModal` at `studio/TemplatePreviewModal.tsx` (572 lines)
+### `TemplatePreviewModal` at `studio/TemplatePreviewModal.tsx` (593 lines)
 
 Full WYSIWYG preview. Pixel-accurate design-system card at iPhone scale with an Apple/Google variant toggle (`data-testid="preview-platform-toggle"`, `aria-pressed` per variant). Apple uses `AppleWalletCard` and the PassKit store-card corner (`CARD_RADIUS.apple`, 18px). Google uses `GoogleWalletCard` and the taller Wallet sheet corner (`CARD_RADIUS.google`, 28px). Fields are mapped through `mapFieldsToApple` / `mapFieldsToGoogle`. A secondary device-frame mode shows the card inside `DeviceFrame`.
 

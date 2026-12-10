@@ -1,9 +1,9 @@
 ---
 title: "Wallet Card Design System Guide"
 document_id: "LOYALLIA-GUIDE-DS-001"
-version: "1.2"
+version: "1.3"
 status: "draft"
-last_updated: "2026-12-08"
+last_updated: "2026-12-09"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -17,10 +17,10 @@ parent_document: "N/A"
 # WALLET CARD DESIGN SYSTEM GUIDE
 ## Loyallia — Frontend Wallet Design Tokens
 **Document ID:** LOYALLIA-GUIDE-DS-001
-**Version:** 1.1
+**Version:** 1.3
 **Status:** draft
 **Date:** 2026-09-30
-**Last Updated:** 2026-09-30
+**Last Updated:** 2026-12-09
 **Author:** Engineering Lead
 **Owner:** Engineering Lead
 **Approver:** Product Owner
@@ -38,8 +38,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-GUIDE-DS-001 |
 | **Title** | Wallet Card Design System Guide |
-| **Version** | 1.2 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.3 |
+| **Date** | 2026-12-09 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -61,6 +61,7 @@ parent_document: "N/A"
 | 1.0 | 2026-09-30 | Engineering Lead | Initial release. Documents `frontend/src/components/wallet/design-system.ts`, card palettes, type scale, opacity floor, chrome tokens, `progressSlots()`, and the brand-mark exception. |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): documented dynamic studio-color application with readable-contrast derivation (`utils/colors.ts`) in Apple/Google previews and the back-of-card preview (`AppleWalletBackCard` / `GoogleWalletBackCard`). |
 | 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: `design-system.ts` line count corrected to 245. |
+| 1.3 | 2026-12-09 | Engineering Lead | Audit correction: `design-system.ts` is 288 lines (the 1.2 figure of 245 was wrong). §5 rewritten: the `MIN_TEXT_OPACITY` export documented since 1.0 does not exist in code — the 72% low-emphasis floor is enforced by the `textMuted` palette alphas (0.85; 0.72 in `affiliate`) and the rules-test ban on `opacity-(30|40|50)`. The "textMuted … 0.82 alpha" claim corrected to 0.85 / 0.72. |
 
 ### Distribution List
 
@@ -96,7 +97,7 @@ parent_document: "N/A"
 
 ## 1. Purpose
 
-`frontend/src/components/wallet/design-system.ts` is the single source of truth for how a loyalty card looks on Apple Wallet and Google Wallet. The file is 245 lines. Every preview component must import from it. Raw hex literals in preview source on a card, sub-11px type, and low-opacity text are banned. Tenant-chosen studio colors are runtime data, not literals — they are applied through `utils/colors.ts` (see §11).
+`frontend/src/components/wallet/design-system.ts` is the single source of truth for how a loyalty card looks on Apple Wallet and Google Wallet. The file is 288 lines. Every preview component must import from it. Raw hex literals in preview source on a card, sub-11px type, and low-opacity text are banned. Tenant-chosen studio colors are runtime data, not literals — they are applied through `utils/colors.ts` (see §11).
 
 The file exists because earlier previews used ad-hoc hex, `text-[8px]`, `opacity-30`, and `max-w-[52px]`. Those choices made cards unreadable at the rendered card width. The design system turns the style rules into named tokens so a test can enforce them.
 
@@ -199,11 +200,12 @@ Floor rule: nothing below 11px on a card. `MIN_CARD_FONT_PX = 11`. The rules tes
 
 ## 5. Opacity floor
 
-```ts
-export const MIN_TEXT_OPACITY = 72;
-```
+Rule (watermark): **no dimming below 72% effective opacity** for text on a card. Text never sits at 30–50% opacity on a gradient.
 
-Text never sits at 30–50% opacity on a gradient. 72 is the floor. `textMuted` in every palette is already at 0.82 alpha. The rules test bans `opacity-(30|40|50)` in the preview sources.
+There is no `MIN_TEXT_OPACITY` constant in `design-system.ts`; the floor is enforced structurally:
+
+- every palette carries low-emphasis text pre-derived at **0.85 alpha** (`textMuted`; the `affiliate` palette uses **0.72**, exactly at the floor), and
+- `design-system.rules.test.ts` bans `opacity-(30|40|50)` dimming classes in the preview sources.
 
 ## 6. Layout, radius, shadow, chrome
 
