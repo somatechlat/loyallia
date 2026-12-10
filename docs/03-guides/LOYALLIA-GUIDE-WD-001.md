@@ -273,8 +273,8 @@ source-of-truth code location, and the tests that prove it.
 | `gift_certificate` | `denominations[]`, `expiryDays`, `boxGraphic`, `ribbonColor`, `occasion`, `denominationBadge` |
 | `vip_membership` | `membershipName`, `monthlyFee`, `annualFee`, `validityPeriod` (`monthly` \| `annual` \| `lifetime`), `perks[]`, `crownIcon`, `memberBadgeStyle` (`gold` \| `silver` \| `platinum` \| `bronze`), `benefitsListIcons[]` |
 | `corporate_discount` | `corporateDiscountPercentage`, `companyName`, `employeeIdRequired`, `companyLogoUrl`, `buildingIcon`, `departmentBadge`, `badgeStyle` (`corporate` \| `standard` \| `minimal`), `idBadgeColor`, `securitySeal` |
-| `referral_pass` | `referrerReward`, `refereeReward`, `maxReferralsPerCustomer`, `referralCodePattern`, `referralIcon`, `shareButtonColor`, `rewardBadgeIcon`, `friendAvatarPlaceholder` |
-| `multipass` | `bundleSize`, `bundlePrice`, `passTypeLabel`, `ticketGraphic`, `punchIcon`, `bundleBadgeStyle` (`numeric` \| `visual` \| `minimal`), `indicatorStyle` |
+| `referral_pass` | `referrerReward`, `refereeReward`, `maxReferralsPerCustomer`, `referralsMade` (preview progress state, default 0), `referralCodePattern` (generation format — never displayed), `referralIcon`, `shareButtonColor`, `rewardBadgeIcon`, `friendAvatarPlaceholder` |
+| `multipass` | `bundleSize`, `bundlePrice`, `passTypeLabel`, `usesRemaining` (preview progress state, defaults to `bundleSize`; clamped ≤ `bundleSize`), `ticketGraphic`, `punchIcon`, `bundleBadgeStyle` (`numeric` \| `visual` \| `minimal`), `indicatorStyle` |
 
 ### WD-4.4 Templates (gallery, preview, apply, save-as-template)
 
@@ -619,7 +619,13 @@ preview resolver is `resolveLegacyTemplate` + `buildContext`
    (i) `cardTypeConfig`-derived values, (ii) system/form values (`form.name`,
    `form.description`, `customerName`), (iii) the neutral empty/zero-state.
 3. Formatting via `utils/field-formatting.ts` (dates, currency, numbers,
-   phone/email/url), then rendering.
+   phone/email/url), then rendering. **Formatting is non-destructive:** only an
+   unambiguous plain number (optional sign, digits, optional dot decimal, or US
+   thousands `1,234.56`) is reformatted. A value already carrying a currency
+   symbol, letters, a comma decimal (`25,50`) or a compound (`3/10`) is display
+   text and renders verbatim. `parseFloat('25,50 €') === 25` used to rewrite the
+   business's own figure as `$25.00` on both platforms; that is now impossible
+   (`parsePlainNumber`, pinned by `field-formatting.test.ts`).
 
 Unknown tokens are rejected at edit time by `validateDynamicTemplates`
 (`utils/field-validation.ts`) and never render raw on a card.
@@ -667,11 +673,11 @@ preview (`ProgressSlots`), and `preview-decorations.tsx`
    (`█`/`░`) are banned (enforced by `design-system.rules.test.ts`).
 2. **Icon-library id** — `stampIcon` / `stampFilledIcon` hold an id resolved by
    `IconRenderer` from `icon-library.ts`: 27 filled stamp motifs + 13
-   dedicated empty/outline variants (paired via `emptyId`/`filledId`), 10
-   shape silhouettes, and the general 225-entry category library (food,
-   retail, transport, health, finance, social, nature, technology, stamp,
-   badge). Artwork is `currentColor` in a 24×24 viewBox so it inherits the
-   slot colours. See LOYALLIA-GUIDE-ICONS-001.
+   dedicated empty/outline variants (paired via `emptyId`/`filledId`), plus 10
+   shape silhouettes — 50 registry ids in total (`ICON_LIBRARY`), tagged across
+   11 categories (food, retail, transport, health, finance, social, nature,
+   technology, stamp, badge, decorative). Artwork is `currentColor` in a 24×24
+   viewBox so it inherits the slot colours. See LOYALLIA-GUIDE-ICONS-001.
 3. **Custom PNG upload** — the merchant's own design (PNG-only, weight-checked
    at the UI level, uploaded via `lib/upload.ts`) with a **non-destructive
    crop** (`stampIconCrop` / `stampFilledIconCrop`: zoom, offsets, rotate,
@@ -686,6 +692,37 @@ filters, search) or a custom PNG upload with the crop editor
 grid layout (`stampGridLayout`: `3x3`, `4x4`, `5x2`, `6x2`, `dynamic`) round
 out the controls; `stampsRequired` is the first control (max 30) and
 `stampsAtIssue` cannot exceed it (inline validation).
+
+**Grid layout is a column rhythm, never a hard cap.** `getStampGridColumns`
+(`preview-decorations.tsx`) maps the layout to a column count and the rows
+grow to hold every configured slot: `5x2` with `stampsRequired = 12` renders
+5×3 (12 slots), never a truncated 10. `StampProgressGrid` (Apple) and
+`ProgressSlots` (Google) both take that `columns` value, so the two platforms
+lay out identically. `dynamic` sizes columns to the slot count (max 10). A
+legacy state with no `stampGridLayout` falls back to `undefined` (wrapping
+grid), which is the only case with no explicit rhythm.
+
+**Progress state is bound, never fabricated.** Every progress visual reads an
+explicit count and fills exactly what its label names — *filled dots = the
+asset the card holds*: stamps → `stampsAtIssue / stampsRequired`; multipass →
+`usesRemaining / bundleSize` (uses left, labelled *Usos restantes*; defaults
+to a fresh card with all uses left); referral →
+`referralsMade / maxReferralsPerCustomer` (default 0). The counts are preview
+state the designer sets (`wallet.studio.multipass.usesRemaining`,
+`wallet.studio.referral.referralsMade`) and are clamped to their totals; real
+redemption/referral counts are runtime data. Before this binding the
+multipass visual always rendered `bundleSize / bundleSize` ("SESIONES
+RESTANTES 10/10" beside a row claiming "4 visitas") and the referral visual
+always rendered 0. Decoration icon slots (`ticketGraphic`, `boxGraphic`,
+`coinIcon`, badges, …) hold **icon-library ids or image URLs** and render
+through `IconRenderer` (URL → image, library id → motif, unknown → fallback
+motif — never a broken image box). Stamp glyph overrides come in matched
+pairs: `motif-<name>` (filled silhouette) with `motif-<name>-empty` (outline),
+e.g. `motif-coffee` / `motif-coffee-empty`. Every icon id baked into system
+templates or default configs is pinned to resolve against the library by
+`__tests__/template-icon-ids.test.ts` — pseudo-ids (`gift-box`,
+`coffee-filled`, `coin`, …) silently rendered as the fallback circle and are
+rejected by that test.
 
 **Tests:** `__tests__/stamp-progress-glyphs.test.tsx` (default shapes, custom
 PNG per slot state with crop applied, icon-library ids, per-state fallback),
@@ -703,6 +740,59 @@ this section states the rules the designer enforces.
 - **Front field slots** — `headerFields`, `primaryFields`, `secondaryFields`,
   `auxiliaryFields` map 1:1 from the field groups. Enforced maxima: §4.6 table
   (`LIMITS`). `primaryFields` renders exactly one hero value.
+- **Header status badge** — the accent pill on the face is a **status / offer
+  badge**, never the card-type label: the type already reads under the program
+  name. It resolves in this order, identically on both platforms
+  (`utils/field-mappers.ts` `mapFieldsToHeaderBadge` → `googleHeaderBadge` /
+  `appleFields.headerFields[0]`, falling back to `utils/header-badge.ts`):
+  1. the design's own **first header-group field** visible on that platform
+     (user input, §5 rule) — so the two surfaces can never badge one card
+     differently ("Con cariño" on Apple once faced "$50.00" on Google);
+  2. otherwise a status derived from the user's `cardTypeConfig`: stamp →
+     `stampsAtIssue / stampsRequired`, coupon → `discountValue`, cashback →
+     `cashbackPercentage` (the **rate** — labelled
+     `wallet.preview.defaultHeader.cashbackRate`, *Reembolso*; the balance is
+     the hero, and `minimumPurchase` is a secondary row, not a badge),
+     discount → first tier name, corporate → `corporateDiscountPercentage`,
+     multipass → `usesRemaining / bundleSize` (uses left — labelled *Usos
+     restantes*, so the label means exactly the fraction shown), referral →
+     `referralsMade / maxReferralsPerCustomer`, VIP → `memberBadgeStyle` level
+     (*Oro / Plata / Platino / Bronce* — the mockup's "★ ORO", never the
+     card-type name);
+  3. otherwise **no badge** — the pill is omitted. Gift certificates carry no
+     status (a denomination is *value*, the hero's job), and an unset rate or
+     tier is omitted rather than filled with invented copy (the old "Bronze"
+     tier fallback and the "gift denomination" chip are gone).
+  On the Google face the hero and pill fields are never repeated in the detail
+  rows (preview-face only; the pass payload keeps every field in `rows`).
+- **Hero metric** — the face's one big value (the primary slot) resolves in
+  this order, identically on Apple and Google (`utils/field-mappers.ts`
+  `mapFieldsToPrimaryHero` → `googlePrimaryField`; `AppleWalletPreview.tsx`
+  `buildDefaultPrimary`):
+  1. the design's own **first primary-group field** visible on that platform
+     (user input, §5 rule) — so the two surfaces can never disagree about what
+     the card is about;
+  2. otherwise a metric derived from `cardTypeConfig`, labelled so the label
+     means exactly the number shown: stamp → `stampsAtIssue / stampsRequired`
+     (*Sellos acumulados*), cashback → `cashbackPercentage` (*Reembolso*),
+     coupon → `discountValue` (*Oferta*), discount → first tier percentage
+     (*Descuento actual*), corporate → percentage, multipass → `bundleSize`
+     (*Pases incluidos*, **not** *Usos restantes*), VIP → `membershipName`.
+     Gift certificates have **no** derived hero: denominations are
+     purchasable *options*, so they appear only as a *Denominaciones* row —
+     no config number can be labelled as **the** card value;
+  3. otherwise **no hero at all** — the block is omitted. A sample code, a
+     `0.00` balance or a relabelled number is invented data and forbidden.
+  The resolver is single-sourced in `utils/hero-metric.ts`
+  (`resolveHeroMetric`). The wizard's wallet preview
+  (`components/programs/WalletPreviewContent.tsx`) binds the same way — user
+  fields first, labelled `cardTypeConfig` metrics second, empty slots omitted
+  — and its stamp progress grid binds `stampsAtIssue / stampsRequired` (never
+  a demo count), its footer cells the design's secondary/auxiliary fields, and
+  its QR the design's real barcode payload (an empty payload omits the QR and
+  keeps only the *Powered by Loyallia* footer, B.7.4). The type illustration
+  shown when no design exists is decorative sample art and never mixes with
+  real designer data.
 - **Combined limit** — secondary + auxiliary combined ≤ **4** for the card
   types mapped to PassKit storeCard/coupon: `stamp`, `cashback`, `coupon`,
   `discount`, `gift_certificate`, `multipass`
@@ -864,11 +954,17 @@ effects pipeline, and pinned by `__tests__/default-design-palette.test.ts`):
 - **D1 — Palette gradient face at template quality.** A design the merchant
   has not customized renders as the pure card-type palette: the multi-stop
   `CARD_PALETTES` gradient with per-type accent and real stamp glyphs. No
-  generic black/blue chrome, no flat default surface.
+  generic black/blue chrome, no flat default surface. Colour is a variable,
+  anatomy is an invariant: **every decoration colour derives from the palette**,
+  exactly as the template presets do (`accentFromPalette(paletteKey)`), so an
+  untouched design can never carry a hex that is not in the design system.
   *Enforced by:* `design-system.ts` (`CARD_PALETTES`, `getStudioSeedColors`),
   `preview-design-builder.ts` (`resolvePreviewColorChannels` — untouched seed
   omits `studioColors`/`hexBackgroundColor` so both platforms paint the
-  gradient), `default-design-palette.test.ts`, `template-presets.test.ts`.
+  gradient), `types/card-type-config.ts` (`stampColor`, `progressRingColor`,
+  `badgeColor`, `progressBarColor`, `ribbonColor`, `idBadgeColor`,
+  `shareButtonColor` all seeded from `getCardPalette(cardType).accent`),
+  `default-design-palette.test.ts`, `template-presets.test.ts`.
 - **D2 — Readable explicit surface once customized.** When the merchant
   customizes any face channel, the explicit flat surface takes over and text/
   label/accent are derived for readability (`ensureReadableText`,

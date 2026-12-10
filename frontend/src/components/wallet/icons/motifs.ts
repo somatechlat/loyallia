@@ -413,6 +413,12 @@ const BELL_GIFT: MotifArtwork = {
   ],
 };
 
+/** Plain round stamp — the geometric pair behind minimal stamp designs. */
+const CIRCLE: MotifArtwork = {
+  filled: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z'],
+  outline: [EMPTY_RING],
+};
+
 /**
  * Path art keyed by full icon id (filled + empty variants).
  */
@@ -457,6 +463,8 @@ export const MOTIF_ART: Record<string, MotifArtwork> = {
   'motif-sparkle': SPARKLE,
   'motif-badge': GEM_HEART_BADGE,
   'motif-bell': BELL_GIFT,
+  'motif-circle': CIRCLE,
+  'motif-circle-empty': { filled: CIRCLE.outline, outline: CIRCLE.outline },
 };
 
 /**
@@ -512,6 +520,8 @@ export const MOTIF_META: Record<string, MotifMeta> = {
   'motif-sparkle': { id: 'motif-sparkle', name: 'Sparkle', group: 'loyalty', outline: false },
   'motif-badge': { id: 'motif-badge', name: 'Badge', group: 'loyalty', outline: false },
   'motif-bell': { id: 'motif-bell', name: 'Bell', group: 'loyalty', outline: false },
+  'motif-circle': { id: 'motif-circle', name: 'Circle', group: 'loyalty', outline: false, emptyId: 'motif-circle-empty' },
+  'motif-circle-empty': { id: 'motif-circle-empty', name: 'Circle', group: 'loyalty', outline: true, filledId: 'motif-circle' },
 };
 
 /** Safe lookup — never returns undefined under `noUncheckedIndexedAccess`. */

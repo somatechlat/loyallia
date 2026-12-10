@@ -35,7 +35,7 @@ function referralConfig(
     cardType: 'referral_pass',
     shareButtonColor: accentFromPalette(paletteKey),
     rewardBadgeIcon: 'gift',
-    friendAvatarPlaceholder: 'avatar-placeholder',
+    friendAvatarPlaceholder: 'user-circle',
     ...overrides,
   };
 }
@@ -47,7 +47,7 @@ function multipassConfig(
   return {
     cardType: 'multipass',
     ticketGraphic: 'ticket',
-    punchIcon: paletteKey === 'vip_membership' ? 'star' : 'check',
+    punchIcon: paletteKey === 'vip_membership' ? 'star' : 'motif-check',
     ...overrides,
   };
 }
@@ -196,6 +196,8 @@ export const REFERRAL_PRESETS: WalletTemplate[] = [
       referrerReward: '15 € de saldo',
       refereeReward: '10 € de bienvenida',
       maxReferralsPerCustomer: 12,
+      // Preview progress state — matches the "REFERIDOS 6 / 12" field above.
+      referralsMade: 6,
       referralCodePattern: 'GANA-{YEAR}',
     }),
     barcode: makeBarcode('QR_CODE', 'Código Refiere y Gana'),
@@ -318,6 +320,9 @@ export const MULTIPASS_PRESETS: WalletTemplate[] = [
       bundleSize: 10,
       bundlePrice: 89,
       passTypeLabel: 'Bono de visitas',
+      // Preview progress state — matches "VISITAS 6 / 10" and
+      // "RESTANTES 4 visitas" above.
+      usesRemaining: 4,
       bundleBadgeStyle: 'visual',
       indicatorStyle: 'visual',
     }),
@@ -357,6 +362,8 @@ export const MULTIPASS_PRESETS: WalletTemplate[] = [
     ],
     cardTypeConfig: multipassConfig('gift_certificate', {
       bundleSize: 3,
+      // Preview progress state — matches "SERVICIOS 3 activos" above.
+      usesRemaining: 3,
       bundlePrice: 29,
       passTypeLabel: 'Multiservicio',
       bundleBadgeStyle: 'minimal',
@@ -400,6 +407,9 @@ export const MULTIPASS_PRESETS: WalletTemplate[] = [
       bundleSize: 50,
       bundlePrice: 199,
       passTypeLabel: 'Acceso anual',
+      // Preview progress state — matches "ACCESOS 24 / 50" and
+      // "RESTANTES 26 accesos" above.
+      usesRemaining: 26,
       bundleBadgeStyle: 'numeric',
       indicatorStyle: 'numeric',
     }),

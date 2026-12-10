@@ -12,13 +12,18 @@ images are treated so every asset looks intentionally designed.
 
 **Front** — `pass.json` field groups (this is the face the user sees):
 
-| Group | Role | Design rule |
-|---|---|---|
-| `headerFields` | top strip (member name / status) | 1–2 fields max |
-| `primaryFields` | the hero value (balance, 3/10) | exactly 1, biggest type |
-| `secondaryFields` | supporting values | 1–2 |
-| `auxiliaryFields` | right-column stats | 1–2 |
-| `backFields` | **the reverse face** | see below |
+| Group | Role | Design rule | Enforced ceiling (`pass_engine/schema.py` `LIMITS`) |
+|---|---|---|---|
+| `headerFields` | top strip (member name / status) | 1–2 fields max | 3 |
+| `primaryFields` | the hero value (balance, 3/10) | exactly 1, biggest type | 1 ("only the first primary field renders") |
+| `secondaryFields` | supporting values | 1–2 | 4 (combined ≤ 4 with auxiliary on storeCard/coupon-mapped types) |
+| `auxiliaryFields` | right-column stats | 1–2 | 4 (same combined cap) |
+| `backFields` | **the reverse face** | see below | 8 |
+
+The *design rule* column is art direction — how many slots look right on a card.
+The *enforced ceiling* column is what the build actually accepts; where they
+differ, `LIMITS` is the contract and the preview never shows more slots than
+allowed.
 
 **Back (`backFields[]`)** — Apple is the only platform with a real *flipped*
 card. Rules:
@@ -26,8 +31,8 @@ card. Rules:
 - Free-form `label` + `value` rows; long text (terms & conditions) is welcome —
   PassKit wraps it.
 - Links: `isLink` fields become tappable (`dataDetectorTypes`).
-- Design limit: ≤ 8 rows + one terms block. Unlimited (`max: 99`) is a PassKit
-  allowance, not a design licence.
+- Design limit: ≤ 8 rows total (`LIMITS.backFields = 8`, the terms block
+  included). Unlimited (`max: 99`) is a PassKit allowance, not a design licence.
 - Label colour `labelColor`, value `foregroundColor` — value text must clear
   ≥ 72% effective contrast on the back (light `backgroundColor` if specified).
 

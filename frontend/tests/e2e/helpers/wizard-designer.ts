@@ -34,10 +34,30 @@ export const STUDIO_TOOL_IDS = [
  * Drive the wizard to step 1 (card-type config + FormBuilder).
  * This is where the "Obligatorio / Opcional" field radios live — NOT the studio.
  */
+/**
+ * Dismiss the draft-recovery banner if a previous run left an unsaved draft.
+ *
+ * The banner renders at the top of `/programs/new` and shifts the wizard
+ * layout; leftover localStorage state must never decide whether a spec can
+ * find the wizard controls.
+ */
+export async function dismissDraftIfPresent(page: Page): Promise<void> {
+  const discard = page.getByTestId('draft-discard-btn');
+  try {
+    if (await discard.isVisible({ timeout: 2000 })) {
+      await discard.click();
+      await discard.waitFor({ state: 'hidden', timeout: 5000 });
+    }
+  } catch {
+    // No banner — nothing to dismiss.
+  }
+}
+
 export async function gotoWizardStep1(page: Page, cardType = 'stamp'): Promise<void> {
   // domcontentloaded + explicit card-type tile: networkidle hangs on the wizard
   // (live preview requests) and the step-0 headline copy is not a stable contract.
   await page.goto('/programs/new', { waitUntil: 'domcontentloaded' });
+  await dismissDraftIfPresent(page);
   await page.locator(`#card-type-${cardType}`).waitFor({ state: 'visible', timeout: 30000 });
   await page.locator(`#card-type-${cardType}`).click();
   await page.getByRole('button', { name: /siguiente/i }).click();

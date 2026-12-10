@@ -350,7 +350,7 @@ parent_document: "N/A"
 | Fields: customer name | ✅ `customer_name` seed (`{{customer.name}}`) | Closed 2026-12-06 |
 | Fields: reward + stamps needed | ✅ `reward` (`{{program.reward_description}}`) + `stamps` (`{{stamp.count}} / {{stamp.total}}`) seeds on stamp cards | Closed 2026-12-06 |
 | Fields: enrollment date | ✅ `enrollment_date` seed (`{{pass.enrolled_date}}` → `CustomerPass.enrolled_at`), stamp cards | Closed 2026-12-06 |
-| Fields: QR/barcode + "Powered By Loyallia" | ✅ QR/barcode per §8 selector; "Powered By Loyallia" footer rendered below the barcode in both wallet previews (`wallet.preview.poweredBy`) | Closed 2026-12-06 — **Platform constraint:** Apple PassKit has no footer text slot under the front barcode on issued passes, so the branding line lives on the back (`created_by`/`issuer_info` card-info fields); Google Wallet shows `loyality_branding` text module. The preview footer mirrors the requested design. |
+| Fields: QR/barcode + "Powered By Loyallia" | ✅ QR/barcode per §8 selector; "Powered By Loyallia" footer rendered below the barcode in both wallet previews (`wallet.preview.poweredBy`) | Closed 2026-12-06 — **Platform constraint:** Apple PassKit has no footer text slot under the front barcode on issued passes, so the branding line lives on the back (`created_by`/`issuer_info` card-info fields); Google Wallet shows the `loyallia_branding` text module. The preview footer mirrors the requested design. |
 | Enable/disable individual fields | ✅ `FieldStudio` has visibility toggles | Present |
 | Editable field labels (program name, reward) | ✅ Field cards edit every label and value (superset of the client's "edit only program name + reward") | Closed 2026-12-06 |
 

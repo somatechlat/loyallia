@@ -112,6 +112,8 @@ export const STAMP_MOTIF_ICONS: IconDefinition[] = [
   { id: 'motif-sparkle', name: 'Sparkle', category: 'stamp', group: 'loyalty', svgPaths: motifArt('motif-sparkle').filled },
   { id: 'motif-badge', name: 'Badge', category: 'stamp', group: 'loyalty', svgPaths: motifArt('motif-badge').filled },
   { id: 'motif-bell', name: 'Bell', category: 'stamp', group: 'loyalty', svgPaths: motifArt('motif-bell').filled },
+  { id: 'motif-circle', name: 'Circle', category: 'stamp', group: 'loyalty', svgPaths: motifArt('motif-circle').filled, emptyId: 'motif-circle-empty' },
+  { id: 'motif-circle-empty', name: 'Circle', category: 'stamp', group: 'loyalty', outline: true, filledId: 'motif-circle', svgPaths: motifArt('motif-circle-empty').outline },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -269,6 +271,8 @@ export const ICON_LIBRARY: IconDefinition[] = [
   lucide('bell', 'Bell', 'social', 'Bell'),
   lucide('calendar', 'Calendar', 'social', 'Calendar'),
   lucide('clock', 'Clock', 'social', 'Clock'),
+  lucide('globe', 'Globe', 'technology', 'Globe'),
+  lucide('infinity', 'Infinity', 'decorative', 'Infinity'),
   lucide('camera', 'Camera', 'social', 'Camera'),
   lucide('video', 'Video', 'social', 'Video'),
   lucide('music', 'Music', 'social', 'Music'),

@@ -228,7 +228,15 @@ export function AppleWalletCard({
   const secondaryFields = appleFields?.secondaryFields?.length ? appleFields.secondaryFields : undefined;
   const auxiliaryFields = appleFields?.auxiliaryFields?.length ? appleFields.auxiliaryFields : undefined;
 
-  function buildDefaultPrimary(cardType: string, config: CardTypeConfig | undefined): { label: string; value: string } {
+  /**
+   * Derived primary field for a design the business has not personalised.
+   *
+   * WD-5: every preview value is designer input or real system data. When the
+   * config carries no headline number there is NO primary field — omit it
+   * rather than print a sample ("REF-XXXX", "5%", "$0.00") or relabel one
+   * number as another (a bundle size as "usos restantes").
+   */
+  function buildDefaultPrimary(cardType: string, config: CardTypeConfig | undefined): { label: string; value: string } | undefined {
     switch (cardType) {
       case 'stamp': {
         const stampsReq = (config as Extract<CardTypeConfig, { cardType: 'stamp' }>)?.stampsRequired ?? 10;
@@ -236,8 +244,10 @@ export function AppleWalletCard({
         return { label: t('wallet.preview.stampAccumulated'), value: `${stampsAt} / ${stampsReq}` };
       }
       case 'cashback': {
-        const minPurchase = (config as Extract<CardTypeConfig, { cardType: 'cashback' }>)?.minimumPurchase ?? 0;
-        return { label: t('wallet.preview.availableBalance'), value: `${t('wallet.studio.currency.symbol')}${minPurchase.toFixed(2)}` };
+        // The rate is the only real headline number the config carries. A
+        // balance is runtime customer data — never invent it.
+        const pct = (config as Extract<CardTypeConfig, { cardType: 'cashback' }>)?.cashbackPercentage ?? 5;
+        return { label: t('wallet.preview.defaultHeader.cashbackRate'), value: `${pct}%` };
       }
       case 'coupon': {
         const val = (config as Extract<CardTypeConfig, { cardType: 'coupon' }>)?.discountValue ?? 10;
@@ -250,33 +260,41 @@ export function AppleWalletCard({
         return { label: t('wallet.preview.membership'), value: name || t('wallet.studio.vip.defaultName') };
       }
       case 'referral_pass': {
-        const pattern = (config as Extract<CardTypeConfig, { cardType: 'referral_pass' }>)?.referralCodePattern;
-        return { label: t('wallet.preview.referralCode'), value: pattern || t('wallet.preview.sampleCode') };
+        // `referralCodePattern` is a generation format ("REF-{name}-{number}"),
+        // not a displayable code — printing it shows braces on the card. Only
+        // the customer's real code (system data) may appear.
+        const code = ctx.referral_code;
+        if (!code) return undefined;
+        return { label: t('wallet.preview.referralCode'), value: code };
       }
       case 'discount': {
         const firstTier = (config as Extract<CardTypeConfig, { cardType: 'discount' }>)?.tiers?.[0];
-        return { label: t('wallet.preview.currentDiscount'), value: firstTier ? `${firstTier.discountPercentage}%` : t('wallet.preview.samplePercent') };
+        if (!firstTier) return undefined;
+        return { label: t('wallet.preview.currentDiscount'), value: `${firstTier.discountPercentage}%` };
       }
       case 'gift_certificate': {
-        const firstDenom = (config as Extract<CardTypeConfig, { cardType: 'gift_certificate' }>)?.denominations?.[0];
-        return { label: t('wallet.preview.giftBalance'), value: firstDenom ? `${t('wallet.studio.currency.symbol')}${firstDenom.toFixed(2)}` : `${t('wallet.studio.currency.symbol')}0.00` };
+        // Denominations are purchasable OPTIONS, not the card's value — no
+        // config number can be labelled as THE value. The hero comes from the
+        // business's own primary field (above); with none, omit it.
+        return undefined;
       }
       case 'affiliate': {
         return { label: t('wallet.preview.affiliateProgram'), value: form.name || t('programs.cardTypes.affiliate') };
       }
       case 'corporate_discount': {
-        const pct = (config as Extract<CardTypeConfig, { cardType: 'corporate_discount' }>)?.corporateDiscountPercentage ?? 10;
+        const pct = (config as Extract<CardTypeConfig, { cardType: 'corporate_discount' }>)?.corporateDiscountPercentage;
+        if (pct == null) return undefined;
         return { label: t('wallet.preview.corporateDiscount'), value: `${pct}%` };
       }
       case 'multipass': {
+        // `bundleSize` is the number of passes INCLUDED, not the number left.
         const size = (config as Extract<CardTypeConfig, { cardType: 'multipass' }>)?.bundleSize ?? 10;
-        return { label: t('wallet.preview.remainingUses'), value: String(size) };
+        return { label: t('wallet.preview.passesIncluded'), value: String(size) };
       }
       default:
-        return { label: '', value: t('wallet.preview.emptyValue') };
+        return undefined;
     }
   }
-
   const defaultPrimary = buildDefaultPrimary(form.card_type, cardTypeConfig);
 
   const defaultAux: PreviewAppleField[] = [
@@ -340,7 +358,7 @@ export function AppleWalletCard({
       }
       case 'coupon': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'coupon' }>;
-        return <CouponDecoration discount={cfg?.discountValue ?? 10} discountType={cfg?.discountType ?? 'percentage'} validUntil={cfg?.couponEndDate || t('wallet.preview.validUntilDate')} color={accent} cutLineStyle={cfg?.cutLineStyle} discountBadgeStyle={cfg?.discountBadgeStyle} offerTag={cfg?.offerTag} />;
+        return <CouponDecoration discount={cfg?.discountValue ?? 10} discountType={cfg?.discountType ?? 'percentage'} validUntil={cfg?.couponEndDate} color={accent} cutLineStyle={cfg?.cutLineStyle} discountBadgeStyle={cfg?.discountBadgeStyle} offerTag={cfg?.offerTag} />;
       }
       case 'vip_membership': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'vip_membership' }>;
@@ -348,13 +366,18 @@ export function AppleWalletCard({
       }
       case 'gift_certificate': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'gift_certificate' }>;
-        const firstDenom = cfg?.denominations?.[0];
-        const balance = firstDenom ? `${t('wallet.studio.currency.symbol')}${firstDenom.toFixed(2)}` : `${t('wallet.studio.currency.symbol')}0.00`;
-        return <GiftCertificateDecoration balance={balance} color={accent} boxGraphic={cfg?.boxGraphic} ribbonColor={cfg?.ribbonColor} denominationBadge={cfg?.denominationBadge} />;
+        // The ribbon is ornament (box + edition badge). The card's value is the
+        // hero's job — a second number here once contradicted it ("$50.00" on a
+        // "75 €" card).
+        return <GiftCertificateDecoration color={accent} boxGraphic={cfg?.boxGraphic} ribbonColor={cfg?.ribbonColor} denominationBadge={cfg?.denominationBadge} />;
       }
       case 'referral_pass': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'referral_pass' }>;
-        return <ReferralPassDecoration code={cfg?.referralCodePattern || t('wallet.preview.sampleCode')} referralsMade={0} maxReferrals={cfg?.maxReferralsPerCustomer ?? 5} color={accent} referralIcon={cfg?.referralIcon} shareButtonColor={cfg?.shareButtonColor} rewardBadgeIcon={cfg?.rewardBadgeIcon} friendAvatarPlaceholder={cfg?.friendAvatarPlaceholder} />;
+        // `referralCodePattern` is a generation FORMAT ("REF-{name}-{number}") —
+        // printing it shows braces on the card. The chip carries the customer's
+        // real code (system data) or nothing at all. `referralsMade` is the
+        // preview's progress state (0 on a fresh pass).
+        return <ReferralPassDecoration code={ctx.referral_code || undefined} referralsMade={cfg?.referralsMade ?? 0} maxReferrals={cfg?.maxReferralsPerCustomer ?? 5} color={accent} referralIcon={cfg?.referralIcon} shareButtonColor={cfg?.shareButtonColor} rewardBadgeIcon={cfg?.rewardBadgeIcon} friendAvatarPlaceholder={cfg?.friendAvatarPlaceholder} />;
       }
       case 'discount': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'discount' }>;
@@ -362,7 +385,7 @@ export function AppleWalletCard({
       }
       case 'affiliate': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'affiliate' }>;
-        return <AffiliateDecoration code={cfg?.affiliateCodePattern || t('wallet.preview.sampleAffiliateCode')} color={accent} referralChainIcon={cfg?.referralChainIcon} badgeColor={cfg?.badgeColor} referralBannerText={cfg?.referralBannerText} ambassadorBadge={cfg?.ambassadorBadge} partnerLogoUrl={cfg?.partnerLogoUrl} />;
+        return <AffiliateDecoration code={ctx.affiliate_code || undefined} color={accent} referralChainIcon={cfg?.referralChainIcon} badgeColor={cfg?.badgeColor} referralBannerText={cfg?.referralBannerText} ambassadorBadge={cfg?.ambassadorBadge} partnerLogoUrl={cfg?.partnerLogoUrl} />;
       }
       case 'corporate_discount': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'corporate_discount' }>;
@@ -370,7 +393,10 @@ export function AppleWalletCard({
       }
       case 'multipass': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'multipass' }>;
-        return <MultipassDecoration remaining={cfg?.bundleSize ?? 10} total={cfg?.bundleSize ?? 10} color={accent} ticketGraphic={cfg?.ticketGraphic} punchIcon={cfg?.punchIcon} bundleBadgeStyle={cfg?.bundleBadgeStyle} indicatorStyle={cfg?.indicatorStyle} />;
+        // `usesRemaining` is the preview's progress state; a fresh card carries
+        // all `bundleSize` uses. Filled dots = uses still on the card.
+        const size = cfg?.bundleSize ?? 10;
+        return <MultipassDecoration remaining={cfg?.usesRemaining ?? size} total={size} color={accent} ticketGraphic={cfg?.ticketGraphic} punchIcon={cfg?.punchIcon} bundleBadgeStyle={cfg?.bundleBadgeStyle} indicatorStyle={cfg?.indicatorStyle} />;
       }
       default:
         return null;
@@ -489,7 +515,7 @@ export function AppleWalletCard({
 
           {/* Header field — right aligned (PassKit: 1 header field) */}
           {headerFields ? (
-            <div className="shrink-0 text-right max-w-[88px]">
+            <div className="shrink-0 text-right max-w-[88px]" data-testid="apple-header-badge">
               {headerFields.slice(0, 1).map((f, i) => (
                 <div key={f.key || i} className="min-w-0">
                   <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: face.label }}>
@@ -508,7 +534,7 @@ export function AppleWalletCard({
             </div>
           ) : (
             defaultHeaderValue && (
-              <div className="shrink-0 text-right max-w-[88px]">
+              <div className="shrink-0 text-right max-w-[88px]" data-testid="apple-header-badge">
                 <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: face.label }}>
                   {defaultHeaderLabel}
                 </p>
@@ -549,7 +575,7 @@ export function AppleWalletCard({
                 </p>
               </div>
             ))
-          ) : (
+          ) : defaultPrimary ? (
             <div>
               <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight mb-1`} style={{ color: face.label }}>
                 {defaultPrimary.label}
@@ -558,7 +584,7 @@ export function AppleWalletCard({
                 {defaultPrimary.value}
               </p>
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* ── SECONDARY FIELDS ── */}
@@ -694,6 +720,7 @@ export function AppleWalletBackCard({
   return (
     <IPhone15ProFrame chrome={deviceFrame}>
       <div
+        data-testid="apple-wallet-back-card"
         className={`${CARD_RADIUS.apple} ${CARD_SHADOW.card} overflow-hidden flex flex-col h-full`}
         style={{
           backgroundImage: face.backgroundImage,

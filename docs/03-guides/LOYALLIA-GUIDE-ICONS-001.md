@@ -189,19 +189,28 @@ In `preview-decorations.tsx`. Props: `current`, `total`, `color`, `stampShape`, 
 
 ### Layouts
 
-`StampGridLayout` is one of seven values:
+`StampGridLayout` is one of **five** selectable values — the union on
+`StampCardConfig['stampGridLayout']` (`types/card-type-config.ts`) and the five
+buttons in `StampTab` (`data-testid="layout-<value>"`):
 
 | Layout | Cols | Rows | Capacity |
 |--------|------|------|----------|
 | `5x2` | 5 | 2 | 10 |
 | `3x3` | 3 | 3 | 9 |
-| `10x1` | 10 | 1 | 10 |
-| `4x2` | 4 | 2 | 8 |
 | `6x2` | 6 | 2 | 12 |
 | `4x4` | 4 | 4 | 16 |
 | `dynamic` | `min(max(total,1),10)` | `ceil(total/cols)` | `total` |
 
+`LAYOUT_GRID` in `preview-decorations.tsx` additionally carries the `10x1` and
+`4x2` keys, which `getGridLayout` accepts as plain strings, but **no studio
+control writes them** — they are decoration-engine keys, not designer options.
+
 `getStampSlotCount(layout, total)` returns the grid capacity capped by `total`. For `dynamic` it returns `total`. `filledCount` is `current` clamped to `[0, slotCount]`.
+
+`getStampGridColumns(layout, total)` returns the column rhythm the previews
+render with (`StampProgressGrid` on Apple, `ProgressSlots` on Google). Rows grow
+to fit, so a 12-stamp card on `5x2` renders 5×3 and **no configured slot is
+dropped** — the layout names a column rhythm, never a hard slot cap.
 
 ### Palette roles
 

@@ -16,12 +16,11 @@ import {
 } from './palette-utils';
 
 function vipConfig(
-  paletteKey: Parameters<typeof accentFromPalette>[0],
   overrides: Omit<VipMembershipCardConfig, 'cardType' | 'crownIcon'>,
 ): VipMembershipCardConfig {
   return {
     cardType: 'vip_membership',
-    crownIcon: paletteKey === 'corporate_discount' ? 'crown-platinum' : 'crown-gold',
+    crownIcon: 'motif-crown',
     ...overrides,
   };
 }
@@ -52,7 +51,7 @@ export const VIP_PRESETS: WalletTemplate[] = [
       makeField({ id: 'v3', label: 'VENCIMIENTO', value: '31 Dic 2026', fieldGroup: 'secondary', order: 2 }),
       makeField({ id: 'v4', label: 'TITULAR', value: 'Socio fundador', fieldGroup: 'auxiliary', order: 3 }),
     ],
-    cardTypeConfig: vipConfig('vip_membership', {
+    cardTypeConfig: vipConfig({
       membershipName: 'Club Dorado',
       monthlyFee: 29,
       annualFee: 290,
@@ -95,14 +94,14 @@ export const VIP_PRESETS: WalletTemplate[] = [
       makeField({ id: 'v3', label: 'VALIDEZ', value: 'Anual', fieldGroup: 'secondary', order: 2 }),
       makeField({ id: 'v4', label: 'ACCESO', value: 'Global', fieldGroup: 'auxiliary', order: 3 }),
     ],
-    cardTypeConfig: vipConfig('corporate_discount', {
+    cardTypeConfig: vipConfig({
       membershipName: 'Platinum Circle',
       monthlyFee: 79,
       annualFee: 790,
       validityPeriod: 'annual',
       perks: ['Acceso global', 'Concierge 24/7', 'Upgrade prioritario', 'Salas de reunión'],
       memberBadgeStyle: 'platinum',
-      benefitsListIcons: ['globe', 'clock', 'arrow-up', 'briefcase'],
+      benefitsListIcons: ['globe', 'clock', 'trending-up', 'building-2'],
     }),
     barcode: makeBarcode('CODE128', 'ID Platinum Circle'),
     backContent: makeBackContent({
@@ -138,7 +137,7 @@ export const VIP_PRESETS: WalletTemplate[] = [
       makeField({ id: 'v3', label: 'RENOVACIÓN', value: '01 Ene 2027', fieldGroup: 'secondary', order: 2 }),
       makeField({ id: 'v4', label: 'SESIONES', value: 'Ilimitadas', fieldGroup: 'auxiliary', order: 3 }),
     ],
-    cardTypeConfig: vipConfig('corporate_discount', {
+    cardTypeConfig: vipConfig({
       membershipName: 'Wellness Black',
       monthlyFee: 99,
       annualFee: 990,
@@ -186,7 +185,7 @@ export const GIFT_PRESETS: WalletTemplate[] = [
     cardTypeConfig: giftConfig('gift_certificate', {
       denominations: [25, 50, 100, 150],
       expiryDays: 365,
-      boxGraphic: 'gift-box',
+      boxGraphic: 'motif-gift',
       denominationBadge: 'Celeste',
       occasion: 'Cumpleaños',
     }),
@@ -227,7 +226,7 @@ export const GIFT_PRESETS: WalletTemplate[] = [
     cardTypeConfig: giftConfig('referral_pass', {
       denominations: [50, 75, 100, 200],
       expiryDays: 365,
-      boxGraphic: 'gift-box',
+      boxGraphic: 'motif-gift',
       denominationBadge: 'Rosa',
       occasion: 'Aniversario',
     }),
@@ -268,7 +267,7 @@ export const GIFT_PRESETS: WalletTemplate[] = [
     cardTypeConfig: giftConfig('cashback', {
       denominations: [80, 120, 180, 250],
       expiryDays: 548,
-      boxGraphic: 'gift-box',
+      boxGraphic: 'motif-gift',
       denominationBadge: 'Esmeralda',
       occasion: 'Experiencia',
     }),

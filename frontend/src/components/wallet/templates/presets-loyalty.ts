@@ -70,8 +70,8 @@ export const CASHBACK_PRESETS: WalletTemplate[] = [
       creditExpiryDays: 90,
       creditExpiryType: 'defined_period',
       tierName: 'Amigo Verde',
-      coinIcon: 'coin',
-      tierBadge: 'badge-bronze',
+      coinIcon: 'coins',
+      tierBadge: 'badge-ribbon',
     }),
     barcode: makeBarcode('QR_CODE', 'Identificador de cashback'),
     backContent: makeBackContent({
@@ -113,8 +113,8 @@ export const CASHBACK_PRESETS: WalletTemplate[] = [
       creditExpiryDays: 365,
       creditExpiryType: 'defined_period',
       tierName: 'Tech Gold',
-      coinIcon: 'coin',
-      tierBadge: 'badge-gold',
+      coinIcon: 'coins',
+      tierBadge: 'badge-award',
     }),
     barcode: makeBarcode('CODE128', 'ID Tech Rewards'),
     backContent: makeBackContent({
@@ -156,8 +156,8 @@ export const CASHBACK_PRESETS: WalletTemplate[] = [
       creditExpiryDays: 180,
       creditExpiryType: 'defined_period',
       tierName: 'Serenidad',
-      coinIcon: 'coin',
-      tierBadge: 'badge-silver',
+      coinIcon: 'coins',
+      tierBadge: 'badge-medal',
     }),
     barcode: makeBarcode('QR_CODE', 'Acceso Spa Cashback'),
     backContent: makeBackContent({

@@ -5,7 +5,7 @@
 
 import type { WalletPassStudioState, BarcodeFormat } from '@/components/wallet/types/unified-state';
 import { getStudioSeedColors } from '@/components/wallet/design-system';
-import { mapFieldsToApple, mapFieldsToGoogle } from '@/components/wallet/utils/field-mappers';
+import { mapFieldsToApple, mapFieldsToGoogle, mapFieldsToPrimaryHero, mapFieldsToHeaderBadge } from '@/components/wallet/utils/field-mappers';
 
 type TextAlignment =
   | 'PKTextAlignmentLeft'
@@ -91,6 +91,13 @@ export function resolvePreviewColorChannels(
 }
 
 export function buildWalletDesignFromState(state: WalletPassStudioState) {
+  // Hero parity: the Google face's big value must be the SAME field the Apple
+  // hero shows (the design's first primary field), never a divergent derived
+  // metric (see mapFieldsToPrimaryHero).
+  const primaryHero = mapFieldsToPrimaryHero(state.fields, 'google');
+  // Pill parity: the same first header-group field feeds the badge on both
+  // platforms (see mapFieldsToHeaderBadge).
+  const headerBadge = mapFieldsToHeaderBadge(state.fields, 'google');
   const appleFields = mapFieldsToApple(state.fields);
   const googleRows = mapFieldsToGoogle(state.fields);
   const colorChannels = resolvePreviewColorChannels(
@@ -160,6 +167,8 @@ export function buildWalletDesignFromState(state: WalletPassStudioState) {
         dataType: item.dataType,
       })),
     })),
+    googlePrimaryField: primaryHero,
+    googleHeaderBadge: headerBadge,
     // Palette channel consumed by the Apple face (resolveAppleFace) and the
     // Google surface text/label colours — see resolvePreviewColorChannels.
     studioColors: colorChannels.studioColors,

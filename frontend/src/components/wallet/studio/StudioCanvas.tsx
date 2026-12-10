@@ -13,7 +13,7 @@ import { buildInfoModuleRows } from '@/lib/wallet-info-module';
 import type { WalletPassStudioState, PlatformView, BarcodeFormat } from '@/components/wallet/types/unified-state';
 import { AppleWalletCard, AppleWalletBackCard } from '@/components/wallet/AppleWalletPreview';
 import { GoogleWalletCard, GoogleWalletBackCard } from '@/components/wallet/GoogleWalletPreview';
-import { mapFieldsToApple, mapFieldsToGoogleRows } from '@/components/wallet/utils/field-mappers';
+import { mapFieldsToApple, mapFieldsToGoogleRows, mapFieldsToPrimaryHero } from '@/components/wallet/utils/field-mappers';
 import { resolvePreviewColorChannels } from '@/components/wallet/preview-design-builder';
 import { buildContext, resolveLegacyTemplate } from '@/components/wallet/apple-wallet-helpers';
 
@@ -49,6 +49,8 @@ function mapBarcodeFormat(format: BarcodeFormat): string {
 type TextAlignment = 'PKTextAlignmentLeft' | 'PKTextAlignmentCenter' | 'PKTextAlignmentRight' | 'PKTextAlignmentNatural';
 
 function buildWalletDesign(state: WalletPassStudioState) {
+  // Hero parity with the Apple face — see mapFieldsToPrimaryHero.
+  const primaryHero = mapFieldsToPrimaryHero(state.fields, 'google');
   const appleFields = mapFieldsToApple(state.fields);
   // Custom fields map to Google `object.textModulesData['<id>']` rows too —
   // the legacy strict mapper dropped them (see field-mappers parity notes).
@@ -141,6 +143,7 @@ function buildWalletDesign(state: WalletPassStudioState) {
         dataType: item.dataType,
       })),
     })),
+    googlePrimaryField: primaryHero,
     google: {
       passType: state.google.passType,
       programName: state.google.programName || state.name,

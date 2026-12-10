@@ -9,6 +9,8 @@ import {
   mapFieldToGoogle,
   mapFieldsToApple,
   mapFieldsToGoogle,
+  mapFieldsToPrimaryHero,
+  mapFieldsToHeaderBadge,
   buildApplePass,
   buildGooglePass,
 } from '@/components/wallet/utils/field-mappers';
@@ -407,5 +409,75 @@ describe('buildGooglePass', () => {
     const secondaryRow = rows.find((r) => r.id === 'row3');
     expect(secondaryRow).toBeDefined();
     expect(secondaryRow!.items).toHaveLength(2);
+  });
+});
+
+describe('mapFieldsToPrimaryHero', () => {
+  it('resolves the FIRST primary field as the hero', () => {
+    const fields = [
+      makeField({ id: 'p1', fieldGroup: 'primary', label: 'SALDO', value: '25,50 €', order: 0 }),
+      makeField({ id: 'p2', fieldGroup: 'primary', label: 'PUNTOS', value: '120', order: 1 }),
+    ];
+    const hero = mapFieldsToPrimaryHero(fields, 'google');
+    expect(hero?.id).toBe('p1');
+    expect(hero?.label).toBe('SALDO');
+    expect(hero?.value).toBe('25,50 €');
+  });
+
+  it('ignores fields hidden on the target platform', () => {
+    const fields = [
+      makeField({ id: 'p1', fieldGroup: 'primary', label: 'SALDO', value: '25,50 €', showOnGoogle: false }),
+      makeField({ id: 'p2', fieldGroup: 'primary', label: 'PUNTOS', value: '120', showOnGoogle: true }),
+    ];
+    expect(mapFieldsToPrimaryHero(fields, 'google')?.id).toBe('p2');
+    // …and the Apple side still sees the field the merchant showed there.
+    expect(mapFieldsToPrimaryHero(fields, 'apple')?.id).toBe('p1');
+  });
+
+  it('skips non-primary groups', () => {
+    const fields = [
+      makeField({ id: 'h1', fieldGroup: 'header', label: 'H', value: 'x' }),
+      makeField({ id: 's1', fieldGroup: 'secondary', label: 'S', value: 'y' }),
+    ];
+    expect(mapFieldsToPrimaryHero(fields, 'google')).toBeUndefined();
+  });
+
+  it('returns undefined when the design has no primary field at all', () => {
+    // Callers then fall back to a cardTypeConfig metric or omit the hero —
+    // never invent one.
+    expect(mapFieldsToPrimaryHero([], 'google')).toBeUndefined();
+    expect(mapFieldsToPrimaryHero([], 'apple')).toBeUndefined();
+  });
+});
+
+describe('mapFieldsToHeaderBadge', () => {
+  it('resolves the FIRST header field as the pill', () => {
+    const fields = [
+      makeField({ id: 'h1', fieldGroup: 'header', label: 'DE', value: 'Con cariño', order: 0 }),
+      makeField({ id: 'h2', fieldGroup: 'header', label: 'TIPO', value: 'Bono flexible', order: 1 }),
+    ];
+    const badge = mapFieldsToHeaderBadge(fields, 'google');
+    expect(badge?.id).toBe('h1');
+    expect(badge?.value).toBe('Con cariño');
+  });
+
+  it('respects per-platform visibility so the pill matches what each face shows', () => {
+    const fields = [
+      makeField({ id: 'h1', fieldGroup: 'header', label: 'DE', value: 'Con cariño', showOnGoogle: false }),
+      makeField({ id: 'h2', fieldGroup: 'header', label: 'ESTADO', value: 'Activo', showOnGoogle: true }),
+    ];
+    expect(mapFieldsToHeaderBadge(fields, 'google')?.id).toBe('h2');
+    expect(mapFieldsToHeaderBadge(fields, 'apple')?.id).toBe('h1');
+  });
+
+  it('skips non-header groups and returns undefined when there is none', () => {
+    // The caller then falls back to the config-derived status badge or omits
+    // the pill — the two platforms resolve the same source, so they cannot
+    // badge one card differently.
+    const fields = [
+      makeField({ id: 'p1', fieldGroup: 'primary', label: 'SALDO', value: '25,50 €' }),
+    ];
+    expect(mapFieldsToHeaderBadge(fields, 'google')).toBeUndefined();
+    expect(mapFieldsToHeaderBadge([], 'apple')).toBeUndefined();
   });
 });

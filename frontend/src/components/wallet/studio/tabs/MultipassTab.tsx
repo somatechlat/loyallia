@@ -52,6 +52,20 @@ export function MultipassTab({ config, onChange }: MultipassTabProps) {
 
       <div className="space-y-1">
         <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
+          {t('wallet.studio.multipass.usesRemaining')}
+        </label>
+        <NumberInput
+          min={0}
+          max={config.bundleSize}
+          value={config.usesRemaining ?? config.bundleSize}
+          onValueChange={(v) => v !== null && onChange({ usesRemaining: Math.min(v, config.bundleSize) })}
+          className="w-full px-2 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs text-neutral-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          data-testid="uses-remaining-input"
+        />
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-[10px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
           {t('wallet.studio.multipass.bundlePrice')}
         </label>
         <NumberInput

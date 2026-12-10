@@ -284,6 +284,62 @@ export function mapFieldsToGoogleRows(fields: UnifiedField[]): GoogleRow[] {
   return buildGoogleRows(fields, mapFieldToGoogleRow);
 }
 
+/**
+ * The card's hero metric — the first `primary`-group field the platform shows.
+ *
+ * The mockups give every card exactly one big hero value. Apple renders it from
+ * `primaryFields[0]`, so the Google face must resolve the SAME field or the two
+ * platforms end up disagreeing about what the card is about (a balance hero on
+ * Apple, a rate hero on Google). WD-5 ordering makes this explicit: the user's
+ * own field outranks anything derived from `cardTypeConfig`.
+ */
+export function mapFieldsToPrimaryHero(
+  fields: UnifiedField[],
+  platform: 'apple' | 'google' = 'google'
+): GoogleRowItem | undefined {
+  const isVisible = platform === 'google' ? 'showOnGoogle' : 'showOnApple';
+  const [first] = getFieldGroupFields(fields, 'primary').filter(
+    (f) => f[isVisible]
+  );
+  if (!first) return undefined;
+  return {
+    id: first.id,
+    fieldPath: resolveGoogleFieldPath(first) ?? '',
+    label: first.label,
+    displayName: first.label,
+    value: first.value,
+    dataType: first.dataType,
+  };
+}
+
+/**
+ * The card's header badge — the pill on the card face.
+ *
+ * Same ordering rule as {@link mapFieldsToPrimaryHero}: the design's own first
+ * `header`-group field visible on the platform is the badge (the user's own
+ * status/offer copy), outranking anything derived from `cardTypeConfig`. Both
+ * platforms resolve the pill from here so it cannot carry one meaning on Apple
+ * and another on Google.
+ */
+export function mapFieldsToHeaderBadge(
+  fields: UnifiedField[],
+  platform: 'apple' | 'google' = 'google'
+): GoogleRowItem | undefined {
+  const isVisible = platform === 'google' ? 'showOnGoogle' : 'showOnApple';
+  const [first] = getFieldGroupFields(fields, 'header').filter(
+    (f) => f[isVisible]
+  );
+  if (!first) return undefined;
+  return {
+    id: first.id,
+    fieldPath: resolveGoogleFieldPath(first) ?? '',
+    label: first.label,
+    displayName: first.label,
+    value: first.value,
+    dataType: first.dataType,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /*  Complete pass builders                                             */
 /* ------------------------------------------------------------------ */

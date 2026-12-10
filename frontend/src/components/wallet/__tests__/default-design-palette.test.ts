@@ -18,6 +18,7 @@ import {
   resolvePreviewColorChannels,
 } from '@/components/wallet/preview-design-builder';
 import { makeDefaultStateFor, createDefaultState } from '@/hooks/useWalletStudio';
+import { getDefaultCardTypeConfig } from '@/components/wallet/types/card-type-config';
 import type { CardType } from '@/components/wallet/types/unified-state';
 
 const CARD_TYPES: CardType[] = [
@@ -57,6 +58,43 @@ describe('makeDefaultStateFor seeds colours from the card-type palette', () => {
     // '' means "no user choice" — the Google surface paints the palette
     // gradient instead of a flat colour.
     expect(makeDefaultStateFor('coupon').google.hexBackgroundColor).toBe('');
+  });
+});
+
+describe('decoration colour defaults derive from the palette, never hardcoded hex', () => {
+  // D1: an untouched design is "pure card-type palette … no generic black/blue
+  // chrome". The per-type decoration colours (stamp fill, progress ring, badge,
+  // ribbon, id badge, share button, progress bar) follow the same rule as the
+  // template presets: `accentFromPalette(paletteKey)`.
+  const DECORATION_KEYS: Array<[CardType, string]> = [
+    ['stamp', 'stampColor'],
+    ['cashback', 'progressRingColor'],
+    ['affiliate', 'badgeColor'],
+    ['discount', 'progressBarColor'],
+    ['gift_certificate', 'ribbonColor'],
+    ['corporate_discount', 'idBadgeColor'],
+    ['referral_pass', 'shareButtonColor'],
+  ];
+
+  for (const [cardType, key] of DECORATION_KEYS) {
+    it(`${cardType}.${key} is the ${cardType} palette accent`, () => {
+      const cfg = getDefaultCardTypeConfig(cardType) as unknown as Record<string, string>;
+      expect(cfg[key]).toBe(getCardPalette(cardType).accent);
+    });
+  }
+
+  it('no default config carries a hex outside the design system', () => {
+    for (const cardType of CARD_TYPES) {
+      const cfg = getDefaultCardTypeConfig(cardType) as unknown as Record<string, unknown>;
+      for (const [key, value] of Object.entries(cfg)) {
+        if (typeof value !== 'string' || !value.startsWith('#')) continue;
+        const isPaletteColour = Object.values(getCardPalette(cardType)).includes(value);
+        expect(
+          isPaletteColour,
+          `${cardType}.${key} = ${value} is not a design-system palette colour`
+        ).toBe(true);
+      }
+    }
   });
 });
 

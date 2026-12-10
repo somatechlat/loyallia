@@ -48,6 +48,10 @@ function toPreviewDesign(state: WalletPassStudioState): PreviewWalletDesign {
       background: state.colors.background,
       foreground: state.colors.foreground,
     },
+    name: state.name,
+    fields: state.fields,
+    cardTypeConfig: state.cardTypeConfig,
+    barcode: state.barcode,
   };
 }
 

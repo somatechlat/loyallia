@@ -100,7 +100,7 @@ function StampIconField({
         onChange(url);
       } catch (err: unknown) {
         console.error('[StampTab] Custom stamp icon upload failed:', err);
-        setError(t('wallet.studio.stamp.uploadError'));
+        setError(t('wallet.studio.upload.uploadError'));
       } finally {
         setUploading(false);
       }

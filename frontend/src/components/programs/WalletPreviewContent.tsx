@@ -10,6 +10,11 @@ import {
   type CardTypeTheme,
 } from './CardTypeMiniPreview';
 import { StampProgressGrid, type StampShape } from '@/components/ui/StampIcons';
+import { mapFieldsToPrimaryHero, mapFieldsToHeaderBadge } from '@/components/wallet/utils/field-mappers';
+import { resolveHeaderBadgeValue, resolveHeaderBadgeLabel } from '@/components/wallet/utils/header-badge';
+import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
+import type { UnifiedField } from '@/components/wallet/types/unified-field';
+import type { CardTypeConfig, BarcodeConfig } from '@/components/wallet/types/unified-state';
 import {
   getCardPalette,
   CARD_TYPE_SCALE,
@@ -37,6 +42,15 @@ export interface PreviewWalletDesign {
     background?: string;
     foreground?: string;
   };
+  /**
+   * Real designer data (WD-5). When present, every pass slot binds to it —
+   * user-entered fields or system config — and empty slots are omitted,
+   * never filled with sample copy.
+   */
+  name?: string;
+  fields?: UnifiedField[];
+  cardTypeConfig?: CardTypeConfig;
+  barcode?: BarcodeConfig;
 }
 
 /* ── Field cell (design-system type scale, line-clamp not truncate) ── */
@@ -94,7 +108,7 @@ function PoweredByFooter() {
   );
 }
 
-/* ── Type-specific copy (i18n only) ────────────────────────────────────── */
+/* ── Pass anatomy: copy slots + progress + barcode payload ─────────────── */
 
 interface TypeCopy {
   title: string;
@@ -109,8 +123,28 @@ interface TypeCopy {
   auxiliaryValue: string;
 }
 
-function useTypeCopy(type: string): TypeCopy {
-  const { t } = useI18n();
+/**
+ * Everything a pass body renders. Empty strings in `copy` mean the slot is
+ * omitted (WD-5) — a preview value is user-entered designer data or real
+ * system data, never sample copy standing in for missing data.
+ */
+interface PreviewAnatomy {
+  copy: TypeCopy;
+  /** Footer cells (secondary/auxiliary fields). Max two, mockup anatomy. */
+  cells: Array<{ label: string; value: string }>;
+  stampFilled: number;
+  stampTotal: number;
+  stampShape: StampShape;
+  /** Barcode payload — empty means the QR is omitted (the footer stays). */
+  barcodeMessage: string;
+  /**
+   * True only for the type illustration (no design passed). The personality
+   * strip is decorative sample art — never shown beside real designer data.
+   */
+  illustration: boolean;
+}
+
+function illustrationCopy(type: string, t: (key: string) => string): TypeCopy {
   const P = 'programs.walletPreview.';
   switch (type) {
     case 'cashback':
@@ -246,6 +280,163 @@ function useTypeCopy(type: string): TypeCopy {
   }
 }
 
+/** Type label — a system label, used as the title when the design has no name. */
+function typeLabel(type: string, t: (key: string) => string): string {
+  switch (type) {
+    case 'cashback':
+      return t('programs.cardTypes.cashback');
+    case 'coupon':
+      return t('portal.cardTypes.coupon');
+    case 'affiliate':
+      return t('programs.cardTypes.affiliate');
+    case 'discount':
+      return t('portal.cardTypes.discount');
+    case 'gift_certificate':
+      return t('portal.cardTypes.gift_certificate');
+    case 'vip_membership':
+      return t('portal.cardTypes.vip_membership');
+    case 'corporate_discount':
+      return t('programs.cardTypes.corporate_discount');
+    case 'referral_pass':
+      return t('portal.cardTypes.referral_pass');
+    case 'multipass':
+      return t('portal.cardTypes.multipass');
+    default:
+      return t('portal.cardTypes.stamp');
+  }
+}
+
+/**
+ * The card type's own descriptive copy (label-free subtitle line), straight
+ * from `cardTypeConfig`. Empty when the business typed nothing — the slot is
+ * then omitted rather than filled with sample text (WD-5).
+ */
+function configDetail(config: CardTypeConfig | undefined): string {
+  if (!config) return '';
+  switch (config.cardType) {
+    case 'stamp':
+      return config.rewardDescription;
+    case 'coupon':
+      return config.couponDescription;
+    case 'affiliate':
+      return config.benefitsDescription;
+    case 'discount':
+      return config.discountBannerText;
+    case 'gift_certificate':
+      return config.occasion ?? '';
+    case 'vip_membership':
+      return config.membershipName;
+    case 'corporate_discount':
+      return config.companyName;
+    case 'multipass':
+      return config.passTypeLabel;
+    case 'cashback':
+      return config.tierName ?? '';
+    case 'referral_pass':
+      return config.referrerReward ?? '';
+    default:
+      return '';
+  }
+}
+
+/** Type illustration (no design passed): the card-type demo anatomy. */
+function buildIllustration(type: string, t: (key: string) => string): PreviewAnatomy {
+  const c = illustrationCopy(type, t);
+  return {
+    copy: {
+      title: c.title,
+      headerLabel: c.headerLabel,
+      headerValue: c.headerValue,
+      detail: c.detail,
+      primaryLabel: c.primaryLabel,
+      primaryValue: c.primaryValue,
+      secondaryLabel: '',
+      secondaryValue: '',
+      auxiliaryLabel: '',
+      auxiliaryValue: '',
+    },
+    cells: [
+      { label: c.secondaryLabel, value: c.secondaryValue },
+      { label: c.auxiliaryLabel, value: c.auxiliaryValue },
+    ],
+    stampFilled: 3,
+    stampTotal: 10,
+    stampShape: 'circle',
+    barcodeMessage: c.primaryValue,
+    illustration: true,
+  };
+}
+
+/** Real-data anatomy (WD-5) — user fields first, labelled config metrics second. */
+function buildDesignAnatomy(
+  design: PreviewWalletDesign,
+  type: string,
+  t: (key: string) => string,
+): PreviewAnatomy {
+  const platform = design.provider === 'google' ? 'google' : 'apple';
+  const fields = design.fields ?? [];
+  const config = design.cardTypeConfig;
+
+  // Hero (WD §7.1): the design's own first primary field, then a
+  // cardTypeConfig metric labelled to mean exactly the number shown, then
+  // omit. Both platforms share this anatomy, so they cannot disagree.
+  const hero = resolveHeroMetric(
+    type,
+    config,
+    {},
+    t,
+    mapFieldsToPrimaryHero(fields, platform),
+  );
+
+  // Header pill (WD §7.1): the design's header field, then the cardTypeConfig
+  // badge, then omit.
+  const badgeField = mapFieldsToHeaderBadge(fields, platform);
+  const fieldBadge = badgeField?.value.trim() ? badgeField : undefined;
+  const configBadge =
+    !fieldBadge && config ? resolveHeaderBadgeValue(type, config, t) : '';
+
+  // Footer cells: the design's secondary/auxiliary fields, empty omitted.
+  const cells = fields
+    .filter(
+      (f) =>
+        (f.fieldGroup === 'secondary' || f.fieldGroup === 'auxiliary') &&
+        f.value.trim() !== '' &&
+        (platform === 'google' ? f.showOnGoogle : f.showOnApple),
+    )
+    .sort((a, b) => a.order - b.order)
+    .map((f) => ({ label: f.label, value: f.value }))
+    .slice(0, 2);
+
+  // Stamp progress binds the configured state, never a demo count.
+  const stampCfg = config?.cardType === 'stamp' ? config : undefined;
+
+  return {
+    copy: {
+      title: design.name?.trim() || typeLabel(type, t),
+      headerLabel: fieldBadge ? fieldBadge.label : configBadge ? resolveHeaderBadgeLabel(type, t) : '',
+      headerValue: fieldBadge ? fieldBadge.value : configBadge,
+      detail: configDetail(config),
+      primaryLabel: hero?.label ?? '',
+      primaryValue: hero?.value ?? '',
+      secondaryLabel: '',
+      secondaryValue: '',
+      auxiliaryLabel: '',
+      auxiliaryValue: '',
+    },
+    cells,
+    stampFilled: stampCfg?.stampsAtIssue ?? 0,
+    stampTotal: stampCfg?.stampsRequired ?? 10,
+    stampShape: (stampCfg?.stampShape as StampShape | undefined) ?? 'circle',
+    barcodeMessage: design.barcode?.message.trim() ?? '',
+    illustration: false,
+  };
+}
+
+function usePreviewAnatomy(type: string, design?: PreviewWalletDesign): PreviewAnatomy {
+  const { t } = useI18n();
+  return design ? buildDesignAnatomy(design, type, t) : buildIllustration(type, t);
+}
+
 /* ── Icon resolver for card types ───────────────────────────────────── */
 
 function resolveIcon(type: string): string {
@@ -265,7 +456,7 @@ function resolveIcon(type: string): string {
 
 function ApplePassBody({
   type,
-  copy,
+  anatomy,
   logoUrl,
   stripUrl,
   logoCrop,
@@ -276,7 +467,7 @@ function ApplePassBody({
   passStyleLabel,
 }: {
   type: string;
-  copy: TypeCopy;
+  anatomy: PreviewAnatomy;
   logoUrl?: string;
   stripUrl?: string;
   logoCrop?: ImageCrop;
@@ -287,8 +478,11 @@ function ApplePassBody({
   passStyleLabel: string;
 }) {
   const palette = getCardPalette(type);
-  const stampDemoFilled = 3;
-  const stampDemoTotal = 10;
+  const { copy, cells, stampFilled, stampTotal, stampShape, barcodeMessage, illustration } = anatomy;
+  const progressLabel =
+    copy.primaryLabel && copy.primaryValue
+      ? `${copy.primaryLabel}: ${copy.primaryValue}`
+      : copy.primaryValue || copy.primaryLabel;
 
   return (
     <div
@@ -339,54 +533,74 @@ function ApplePassBody({
           </p>
           <p className={`${CARD_TYPE_SCALE.md} font-bold leading-tight line-clamp-2 break-words`}>{copy.title}</p>
         </div>
-        <div className="shrink-0 text-right max-w-[88px]">
-          <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: palette.textMuted }}>
-            {copy.headerLabel}
-          </p>
-          <p className={`${CARD_TYPE_SCALE.sm} font-black leading-none line-clamp-2 break-words`} style={{ color: palette.accent }}>
-            {copy.headerValue}
-          </p>
-        </div>
+        {copy.headerLabel || copy.headerValue ? (
+          <div className="shrink-0 text-right max-w-[88px]">
+            <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: palette.textMuted }}>
+              {copy.headerLabel}
+            </p>
+            <p className={`${CARD_TYPE_SCALE.sm} font-black leading-none line-clamp-2 break-words`} style={{ color: palette.accent }}>
+              {copy.headerValue}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       {/* Hero / primary */}
-      <div className="px-3 pt-2.5 pb-1">
-        <p className={`${CARD_TYPE_SCALE.xs} leading-snug line-clamp-2 mb-1.5`} style={{ color: palette.textMuted }}>
-          {copy.detail}
-        </p>
-        <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: palette.textMuted }}>
-          {copy.primaryLabel}
-        </p>
-        <p className={`${CARD_TYPE_SCALE.xl} font-black tracking-tight leading-none line-clamp-2 break-words`} style={{ color: palette.accent }}>
-          {copy.primaryValue}
-        </p>
-      </div>
+      {copy.detail || copy.primaryLabel || copy.primaryValue ? (
+        <div className="px-3 pt-2.5 pb-1">
+          {copy.detail ? (
+            <p className={`${CARD_TYPE_SCALE.xs} leading-snug line-clamp-2 mb-1.5`} style={{ color: palette.textMuted }}>
+              {copy.detail}
+            </p>
+          ) : null}
+          {copy.primaryLabel || copy.primaryValue ? (
+            <>
+              <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: palette.textMuted }}>
+                {copy.primaryLabel}
+              </p>
+              <p className={`${CARD_TYPE_SCALE.xl} font-black tracking-tight leading-none line-clamp-2 break-words`} style={{ color: palette.accent }}>
+                {copy.primaryValue}
+              </p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Stamp / progress — real icons, never block glyphs */}
       {type === 'stamp' ? (
         <div className="px-3 py-2">
           <StampProgressGrid
-            filled={stampDemoFilled}
-            total={stampDemoTotal}
-            shape={'circle' as StampShape}
+            filled={stampFilled}
+            total={stampTotal}
+            shape={stampShape}
             filledColor={palette.accent}
             emptyColor={palette.accentSoft}
-            label={`${copy.primaryLabel}: ${copy.primaryValue}`}
+            label={progressLabel}
             className="justify-start"
           />
         </div>
-      ) : (
+      ) : illustration ? (
         <div className="px-3 py-2">
           <TypePersonality type={type} theme={resolveCardTheme(type)} scale="md" />
         </div>
-      )}
+      ) : null}
 
       {/* Secondary + auxiliary */}
-      <div className="mx-3 h-px bg-white/10" />
-      <div className={`px-3 py-2 grid grid-cols-2 ${CARD_SPACE.sm}`}>
-        <PassFieldCell label={copy.secondaryLabel} value={copy.secondaryValue} valueColor={palette.accent} />
-        <PassFieldCell label={copy.auxiliaryLabel} value={copy.auxiliaryValue} />
-      </div>
+      {cells.length > 0 ? (
+        <>
+          <div className="mx-3 h-px bg-white/10" />
+          <div className={`px-3 py-2 grid grid-cols-2 ${CARD_SPACE.sm}`}>
+            {cells.map((cell, i) => (
+              <PassFieldCell
+                key={`${cell.label}-${i}`}
+                label={cell.label}
+                value={cell.value}
+                valueColor={i === 0 ? palette.accent : undefined}
+              />
+            ))}
+          </div>
+        </>
+      ) : null}
 
       {/* Barcode on white plate */}
       <div className="relative px-3 pb-3 pt-2">
@@ -396,7 +610,7 @@ function ApplePassBody({
           aria-hidden
         />
         <div className={`relative ${CARD_CHROME.barcodePlate} flex flex-col items-center gap-1`}>
-          <BarcodeSvg type="qr_code" size={28} message={copy.primaryValue} />
+          {barcodeMessage ? <BarcodeSvg type="qr_code" size={28} message={barcodeMessage} /> : null}
           <PoweredByFooter />
         </div>
       </div>
@@ -409,7 +623,7 @@ function ApplePassBody({
 function PassBody({
   type,
   theme,
-  copy,
+  anatomy,
   bgColor,
   textColor,
   logoUrl,
@@ -423,7 +637,7 @@ function PassBody({
 }: {
   type: string;
   theme: CardTypeTheme;
-  copy: TypeCopy;
+  anatomy: PreviewAnatomy;
   bgColor: string;
   textColor: string;
   logoUrl?: string;
@@ -436,6 +650,12 @@ function PassBody({
   passStyleLabel: string;
 }) {
   const bg = walletBackground(theme, bgColor);
+  const { copy, cells, stampFilled, stampTotal, stampShape, barcodeMessage, illustration } = anatomy;
+  const [firstCell, secondCell] = cells;
+  const progressLabel =
+    copy.primaryLabel && copy.primaryValue
+      ? `${copy.primaryLabel}: ${copy.primaryValue}`
+      : copy.primaryValue || copy.primaryLabel;
 
   return (
     <div
@@ -486,12 +706,14 @@ function PassBody({
             </p>
             <p className={`${CARD_TYPE_SCALE.sm} font-bold line-clamp-2 break-words`}>{copy.title}</p>
           </div>
-          <div className="text-right shrink-0">
-            <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
-              {copy.headerLabel}
-            </p>
-            <p className={`${CARD_TYPE_SCALE.sm} font-black`} style={{ color: theme.accent }}>{copy.headerValue}</p>
-          </div>
+          {copy.headerLabel || copy.headerValue ? (
+            <div className="text-right shrink-0">
+              <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
+                {copy.headerLabel}
+              </p>
+              <p className={`${CARD_TYPE_SCALE.sm} font-black`} style={{ color: theme.accent }}>{copy.headerValue}</p>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -518,7 +740,7 @@ function PassBody({
           </p>
           <p className={`${CARD_TYPE_SCALE.sm} font-bold leading-tight line-clamp-2 break-words`}>{copy.title}</p>
         </div>
-        {!isGeneric && (
+        {!isGeneric && (copy.headerLabel || copy.headerValue) ? (
           <div className="text-right shrink-0 pt-0.5 max-w-[88px]">
             <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
               {copy.headerLabel}
@@ -527,58 +749,72 @@ function PassBody({
               {copy.headerValue}
             </p>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Primary field */}
-      <div className="px-3 pt-1.5 pb-1">
-        <p className={`${CARD_TYPE_SCALE.xs} mb-1.5 line-clamp-2`} style={{ color: 'rgba(255,255,255,0.72)' }}>{copy.detail}</p>
-        <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
-          {copy.primaryLabel}
-        </p>
-        <p
-          className={`${CARD_TYPE_SCALE.xl} font-black tracking-tight leading-none line-clamp-2 break-words`}
-          style={{ color: theme.accent, textShadow: `0 0 20px ${theme.glow}` }}
-        >
-          {copy.primaryValue}
-        </p>
-      </div>
+      {copy.detail || copy.primaryLabel || copy.primaryValue ? (
+        <div className="px-3 pt-1.5 pb-1">
+          {copy.detail ? (
+            <p className={`${CARD_TYPE_SCALE.xs} mb-1.5 line-clamp-2`} style={{ color: 'rgba(255,255,255,0.72)' }}>{copy.detail}</p>
+          ) : null}
+          {copy.primaryLabel || copy.primaryValue ? (
+            <>
+              <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
+                {copy.primaryLabel}
+              </p>
+              <p
+                className={`${CARD_TYPE_SCALE.xl} font-black tracking-tight leading-none line-clamp-2 break-words`}
+                style={{ color: theme.accent, textShadow: `0 0 20px ${theme.glow}` }}
+              >
+                {copy.primaryValue}
+              </p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Type personality visual */}
       <div className="px-3 py-2">
         {type === 'stamp' ? (
           <StampProgressGrid
-            filled={3}
-            total={10}
-            shape={'circle' as StampShape}
+            filled={stampFilled}
+            total={stampTotal}
+            shape={stampShape}
             filledColor={theme.accent}
             emptyColor={theme.accentSoft}
-            label={`${copy.primaryLabel}: ${copy.primaryValue}`}
+            label={progressLabel}
             className="justify-start"
           />
-        ) : (
+        ) : illustration ? (
           <TypePersonality type={type} theme={theme} scale="md" />
-        )}
+        ) : null}
       </div>
 
       {/* Secondary + auxiliary */}
-      <div className="mx-3 h-px bg-white/10" />
-      <div className="px-3 py-2">
-        <div className="flex justify-between items-start gap-3">
-          <PassFieldCell label={copy.secondaryLabel} value={copy.secondaryValue} valueColor={theme.accent} />
-          <div className="text-right min-w-0">
-            <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
-              {copy.auxiliaryLabel}
-            </p>
-            <p className={`${CARD_TYPE_SCALE.sm} font-bold line-clamp-2 break-words`}>{copy.auxiliaryValue}</p>
+      {firstCell ? (
+        <>
+          <div className="mx-3 h-px bg-white/10" />
+          <div className="px-3 py-2">
+            <div className="flex justify-between items-start gap-3">
+              <PassFieldCell label={firstCell.label} value={firstCell.value} valueColor={theme.accent} />
+              {secondCell ? (
+                <div className="text-right min-w-0">
+                  <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
+                    {secondCell.label}
+                  </p>
+                  <p className={`${CARD_TYPE_SCALE.sm} font-bold line-clamp-2 break-words`}>{secondCell.value}</p>
+                </div>
+              ) : null}
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      ) : null}
 
       {/* Barcode */}
       <div className="flex justify-center pb-3 pt-1">
         <div className="bg-white rounded-lg p-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.28)] ring-1 ring-black/5 flex flex-col items-center gap-1">
-          <BarcodeSvg type="qr_code" size={28} message={copy.primaryValue} />
+          {barcodeMessage ? <BarcodeSvg type="qr_code" size={28} message={barcodeMessage} /> : null}
           <PoweredByFooter />
         </div>
       </div>
@@ -612,7 +848,7 @@ function StatusIcons() {
 
 function AppleChrome({
   type,
-  copy,
+  anatomy,
   logoUrl,
   stripUrl,
   logoCrop,
@@ -624,7 +860,7 @@ function AppleChrome({
   walletLabel,
 }: {
   type: string;
-  copy: TypeCopy;
+  anatomy: PreviewAnatomy;
   logoUrl?: string;
   stripUrl?: string;
   logoCrop?: ImageCrop;
@@ -660,7 +896,7 @@ function AppleChrome({
         <div className="flex-1 overflow-y-auto px-3 pt-1 pb-1.5 min-h-0">
           <ApplePassBody
             type={type}
-            copy={copy}
+            anatomy={anatomy}
             logoUrl={logoUrl}
             stripUrl={stripUrl}
             logoCrop={logoCrop}
@@ -685,7 +921,7 @@ function AppleChrome({
 function GoogleChrome({
   type,
   theme,
-  copy,
+  anatomy,
   bgColor,
   textColor,
   logoUrl,
@@ -700,7 +936,7 @@ function GoogleChrome({
 }: {
   type: string;
   theme: CardTypeTheme;
-  copy: TypeCopy;
+  anatomy: PreviewAnatomy;
   bgColor: string;
   textColor: string;
   logoUrl?: string;
@@ -741,7 +977,7 @@ function GoogleChrome({
           <PassBody
             type={type}
             theme={theme}
-            copy={copy}
+            anatomy={anatomy}
             bgColor={bgColor}
             textColor={textColor}
             logoUrl={logoUrl}
@@ -767,7 +1003,7 @@ function GoogleChrome({
 
 function WalletPreviewContent({ type, walletDesign }: { type: string; walletDesign?: PreviewWalletDesign }) {
   const { t } = useI18n();
-  const copy = useTypeCopy(type);
+  const anatomy = usePreviewAnatomy(type, walletDesign);
   const theme = resolveCardTheme(type);
   const passStyle = APPLE_PASS_STYLES[type] || 'generic';
   const bgColor = walletDesign?.colors?.background || theme.bgFrom;
@@ -793,7 +1029,7 @@ function WalletPreviewContent({ type, walletDesign }: { type: string; walletDesi
 
   const shared = {
     type,
-    copy,
+    anatomy,
     bgColor,
     textColor,
     logoUrl,

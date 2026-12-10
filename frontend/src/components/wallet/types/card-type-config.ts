@@ -3,6 +3,7 @@
  */
 
 import type { CardType, ImageAsset } from './unified-state';
+import { getCardPalette } from '../design-system';
 
 /**
  * Maximum stamps required for a reward (STP-02) — the client caps a stamp
@@ -171,6 +172,11 @@ export interface ReferralPassCardConfig {
   refereeReward: string;
   maxReferralsPerCustomer: number;
   referralCodePattern: string;
+  /**
+   * Referrals made so far — the preview's progress state. Defaults to 0
+   * (a fresh pass). Real referral counts are runtime data.
+   */
+  referralsMade?: number;
   /** Visual customization: referral icon URL */
   referralIcon?: string;
   /** Visual customization: share button color */
@@ -186,6 +192,12 @@ export interface MultipassCardConfig {
   bundleSize: number;
   bundlePrice: number;
   passTypeLabel: string;
+  /**
+   * Uses left on the card — the preview's progress state. With no value the
+   * card is fresh (all `bundleSize` uses remaining). Real redemption counts are
+   * runtime data; this is the state the designer previews.
+   */
+  usesRemaining?: number;
   /** Visual customization: ticket graphic URL */
   ticketGraphic: string;
   /** Visual customization: punch or check icon URL */
@@ -224,7 +236,7 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         stampShape: 'circle',
         stampIcon: '',
         stampFilledIcon: '',
-        stampColor: '#3B82F6',
+        stampColor: getCardPalette('stamp').accent,
         stampGridLayout: '5x2',
       };
     case 'cashback':
@@ -236,7 +248,7 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         creditExpiryType: 'defined_period' as const,
         coinIcon: '',
         tierBadge: '',
-        progressRingColor: '#10B981',
+        progressRingColor: getCardPalette('cashback').accent,
       };
     case 'coupon':
       return {
@@ -262,7 +274,7 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         affiliateCodePattern: '',
         benefitsDescription: '',
         partnerLogoUrl: '',
-        badgeColor: '#8B5CF6',
+        badgeColor: getCardPalette('affiliate').accent,
         referralBannerText: '',
       };
     case 'discount':
@@ -270,7 +282,7 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         cardType: 'discount',
         tiers: [],
         tierBadgeIcons: [],
-        progressBarColor: '#F59E0B',
+        progressBarColor: getCardPalette('discount').accent,
         discountBannerText: '',
       };
     case 'gift_certificate':
@@ -279,7 +291,7 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         denominations: [],
         expiryDays: 365,
         boxGraphic: '',
-        ribbonColor: '#EF4444',
+        ribbonColor: getCardPalette('gift_certificate').accent,
         denominationBadge: '',
       };
     case 'vip_membership':
@@ -302,7 +314,7 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         employeeIdRequired: true,
         companyLogoUrl: '',
         badgeStyle: 'corporate',
-        idBadgeColor: '#6366F1',
+        idBadgeColor: getCardPalette('corporate_discount').accent,
       };
     case 'referral_pass':
       return {
@@ -311,7 +323,7 @@ export function getDefaultCardTypeConfig(cardType: CardType): CardTypeConfig {
         refereeReward: '',
         maxReferralsPerCustomer: 5,
         referralCodePattern: '',
-        shareButtonColor: '#3B82F6',
+        shareButtonColor: getCardPalette('referral_pass').accent,
         rewardBadgeIcon: '',
         friendAvatarPlaceholder: '',
       };

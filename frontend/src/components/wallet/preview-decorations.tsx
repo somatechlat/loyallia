@@ -234,7 +234,8 @@ export function CashbackDecoration({ percentage, tierName, color, coinIcon, tier
 interface CouponDecorationProps {
   discount: number;
   discountType: string;
-  validUntil: string;
+  /** Configured coupon end date. The validity line is omitted when unset. */
+  validUntil?: string;
   color: string;
   cutLineStyle?: string;
   discountBadgeStyle?: string;
@@ -282,16 +283,20 @@ export function CouponDecoration({ discount, discountType, validUntil, color, cu
       {offerTag && (
         <span className={`${CARD_TYPE_SCALE.xs} px-1.5 py-0.5 rounded-full bg-white/10`} style={{ color }}>{offerTag}</span>
       )}
-      <div className={`flex items-center gap-1 ${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.75 }}>
-        <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="6" cy="6" r="3" />
-          <path d="M8.12 8.12 12 12" />
-          <path d="M20 4 8.12 15.88" />
-          <circle cx="6" cy="18" r="3" />
-          <path d="M14.8 14.8 20 20" />
-        </svg>
-        <span>{t('wallet.preview.validUntil')} {validUntil}</span>
-      </div>
+      {/* Validity line — only with a real configured end date. A hardcoded
+          calendar date is invented data (WD-5). */}
+      {validUntil && (
+        <div className={`flex items-center gap-1 ${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.75 }}>
+          <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="6" cy="6" r="3" />
+            <path d="M8.12 8.12 12 12" />
+            <path d="M20 4 8.12 15.88" />
+            <circle cx="6" cy="18" r="3" />
+            <path d="M14.8 14.8 20 20" />
+          </svg>
+          <span>{t('wallet.preview.validUntil')} {validUntil}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -341,7 +346,7 @@ export function VIPMembershipDecoration({ tierName, perks, color, crownIcon, mem
         <div className="flex flex-wrap gap-1 justify-center">
           {perks.slice(0, 3).map((perk, i) => (
             <span key={i} className={`flex items-center gap-0.5 ${CARD_TYPE_SCALE.xs} px-1.5 py-0.5 rounded-full bg-white/10`} style={{ color }}>
-              {benefitsListIcons?.[i] && <img src={benefitsListIcons[i]} alt="" className="w-2.5 h-2.5 object-contain" />}
+              {benefitsListIcons?.[i] && <IconRenderer iconId={benefitsListIcons[i]} className="w-2.5 h-2.5 object-contain" />}
               {resolvePerkLabel(perk, t)}
             </span>
           ))}
@@ -354,21 +359,25 @@ export function VIPMembershipDecoration({ tierName, perks, color, crownIcon, mem
 /* ── Gift Certificate Card ───────────────────────────────────────── */
 
 interface GiftCertificateDecorationProps {
-  balance: string;
   color: string;
+  /** Box graphic: an icon-library id or image URL. */
   boxGraphic?: string;
   ribbonColor?: string;
   denominationBadge?: string;
 }
 
-export function GiftCertificateDecoration({ balance, color, boxGraphic, ribbonColor, denominationBadge }: GiftCertificateDecorationProps) {
-  const { t } = useI18n();
+/**
+ * Gift ribbon ornament: box graphic + edition badge. The card's value is the
+ * hero's job — a second number here contradicted it ("$50.00" printed on a
+ * "75 €" card).
+ */
+export function GiftCertificateDecoration({ color, boxGraphic, ribbonColor, denominationBadge }: GiftCertificateDecorationProps) {
   const accentColor = ribbonColor || color;
   return (
     <div className="flex flex-col items-center gap-1 py-2">
       <div className="flex items-center gap-1.5">
         {boxGraphic ? (
-          <img src={boxGraphic} alt="" className="w-5 h-5 object-contain" />
+          <IconRenderer iconId={boxGraphic} className="w-5 h-5 object-contain" />
         ) : (
           <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color: accentColor }}>
             <rect x="3" y="8" width="18" height="13" rx="2" />
@@ -379,12 +388,10 @@ export function GiftCertificateDecoration({ balance, color, boxGraphic, ribbonCo
             <path d="M12 8V6a2 2 0 0 0-2-2h-.5" />
           </svg>
         )}
-        <span className={`${CARD_TYPE_SCALE.sm} font-bold`} style={{ color }}>{balance}</span>
       </div>
       {denominationBadge && (
         <span className={`${CARD_TYPE_SCALE.xs} px-1.5 py-0.5 rounded-full bg-white/10`} style={{ color: accentColor }}>{denominationBadge}</span>
       )}
-      <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.7 }}>{t('wallet.preview.availableBalance')}</span>
     </div>
   );
 }
@@ -392,7 +399,8 @@ export function GiftCertificateDecoration({ balance, color, boxGraphic, ribbonCo
 /* ── Referral Pass Card ──────────────────────────────────────────── */
 
 interface ReferralPassDecorationProps {
-  code: string;
+  /** Designer-entered referral code pattern. Omitted from the chip when unset. */
+  code?: string;
   referralsMade: number;
   maxReferrals: number;
   color: string;
@@ -410,7 +418,7 @@ export function ReferralPassDecoration({ code, referralsMade, maxReferrals, colo
     <div className="flex flex-col items-center gap-1.5 py-2">
       <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/10 ${CARD_RADIUS.chip}`}>
         {referralIcon ? (
-          <img src={referralIcon} alt="" className="w-4 h-4 object-contain" />
+          <IconRenderer iconId={referralIcon} className="w-4 h-4 object-contain" />
         ) : (
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color }}>
             <path d="M18 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0z" />
@@ -419,12 +427,16 @@ export function ReferralPassDecoration({ code, referralsMade, maxReferrals, colo
             <path d="M12 11v6" />
           </svg>
         )}
-        <span className={`${CARD_TYPE_SCALE.xs} font-mono font-semibold`} style={{ color }}>{code}</span>
-        {rewardBadgeIcon && <img src={rewardBadgeIcon} alt="" className="w-3 h-3 object-contain" />}
+        {/* The code is designer input. With no pattern configured the chip
+            shows no code at all — a sample like "REF-XXXX" is invented data. */}
+        {code && (
+          <span className={`${CARD_TYPE_SCALE.xs} font-mono font-semibold`} style={{ color }}>{code}</span>
+        )}
+        {rewardBadgeIcon && <IconRenderer iconId={rewardBadgeIcon} className="w-3 h-3 object-contain" />}
       </div>
       <div className="flex items-center gap-1 w-full max-w-[140px]">
         {friendAvatarPlaceholder && (
-          <img src={friendAvatarPlaceholder} alt="" className="w-3 h-3 rounded-full object-contain" style={{ opacity: 0.7 }} />
+          <IconRenderer iconId={friendAvatarPlaceholder} className="w-3 h-3 rounded-full object-contain" style={{ opacity: 0.7 }} />
         )}
         <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
           <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: barColor }} />
@@ -463,7 +475,7 @@ export function DiscountDecoration({ tiers, color, tierBadgeIcons, progressBarCo
       {activeTier && (
         <div className="flex items-center gap-1.5">
           {tierBadgeIcons?.[0] ? (
-            <img src={tierBadgeIcons[0]} alt="" className="w-5 h-5 object-contain" />
+            <IconRenderer iconId={tierBadgeIcons[0]} className="w-5 h-5 object-contain" />
           ) : (
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color: barColor }}>
               <path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z" />
@@ -500,7 +512,8 @@ export function DiscountDecoration({ tiers, color, tierBadgeIcons, progressBarCo
 /* ── Affiliate Card ──────────────────────────────────────────────── */
 
 interface AffiliateDecorationProps {
-  code: string;
+  /** The affiliate's real code (system data). Omitted from the chip when unset. */
+  code?: string;
   color: string;
   referralChainIcon?: string;
   badgeColor?: string;
@@ -518,21 +531,27 @@ export function AffiliateDecoration({ code, color, referralChainIcon, badgeColor
         <span className={`${CARD_TYPE_SCALE.xs} px-2 py-0.5 rounded-full bg-white/10 font-medium`} style={{ color: accentColor }}>{referralBannerText}</span>
       )}
       {partnerLogoUrl && (
-        <img src={partnerLogoUrl} alt="" className="w-5 h-5 rounded object-contain" />
+        <IconRenderer iconId={partnerLogoUrl} className="w-5 h-5 rounded object-contain" />
       )}
       <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/10 ${CARD_RADIUS.chip}`}>
         {referralChainIcon ? (
-          <img src={referralChainIcon} alt="" className="w-4 h-4 object-contain" />
+          <IconRenderer iconId={referralChainIcon} className="w-4 h-4 object-contain" />
         ) : (
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color: accentColor }}>
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
           </svg>
         )}
-        <span className={`${CARD_TYPE_SCALE.xs} font-mono font-semibold`} style={{ color: accentColor }}>{code}</span>
-        {ambassadorBadge && <img src={ambassadorBadge} alt="" className="w-3 h-3 object-contain" />}
+        {/* The code is system data. With none there is no code chip — a sample
+            like "AFIL-001" is invented data (WD-5). */}
+        {code && (
+          <span className={`${CARD_TYPE_SCALE.xs} font-mono font-semibold`} style={{ color: accentColor }}>{code}</span>
+        )}
+        {ambassadorBadge && <IconRenderer iconId={ambassadorBadge} className="w-3 h-3 object-contain" />}
       </div>
-      <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.7 }}>{t('wallet.preview.affiliateCode')}</span>
+      {code && (
+        <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.7 }}>{t('wallet.preview.affiliateCode')}</span>
+      )}
     </div>
   );
 }
@@ -559,9 +578,9 @@ export function CorporateDiscountDecoration({ companyName, discountPercentage, c
     <div className={`flex ${style === 'minimal' ? 'flex-row items-center' : 'flex-col items-center'} gap-1 py-2`}>
       <div className="flex items-center gap-1.5">
         {companyLogoUrl ? (
-          <img src={companyLogoUrl} alt="" className={`${style === 'corporate' ? 'w-6 h-6 rounded-lg' : 'w-5 h-5 rounded'} object-contain`} />
+          <IconRenderer iconId={companyLogoUrl} className={`${style === 'corporate' ? 'w-6 h-6 rounded-lg' : 'w-5 h-5 rounded'} object-contain`} />
         ) : buildingIcon ? (
-          <img src={buildingIcon} alt="" className="w-5 h-5 object-contain" />
+          <IconRenderer iconId={buildingIcon} className="w-5 h-5 object-contain" />
         ) : (
           <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color: accentColor }}>
             <path d="M3 21h18" />
@@ -581,7 +600,7 @@ export function CorporateDiscountDecoration({ companyName, discountPercentage, c
           </svg>
         )}
         {departmentBadge && (
-          <img src={departmentBadge} alt="" className="w-3 h-3 object-contain" />
+          <IconRenderer iconId={departmentBadge} className="w-3 h-3 object-contain" />
         )}
       </div>
     </div>
@@ -609,7 +628,7 @@ export function MultipassDecoration({ remaining, total, color, ticketGraphic, pu
     <div className="flex flex-col items-center gap-1.5 py-2">
       <div className="flex items-center gap-1.5">
         {ticketGraphic ? (
-          <img src={ticketGraphic} alt="" className="w-5 h-5 object-contain" />
+          <IconRenderer iconId={ticketGraphic} className="w-5 h-5 object-contain" />
         ) : (
           <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color }}>
             <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -638,12 +657,12 @@ export function MultipassDecoration({ remaining, total, color, ticketGraphic, pu
             <span className={`${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.7 }}>/ {total}</span>
           </>
         )}
-        {punchIcon && <img src={punchIcon} alt="" className="w-3 h-3 object-contain" />}
+        {punchIcon && <IconRenderer iconId={punchIcon} className="w-3 h-3 object-contain" />}
       </div>
       <div className="w-full max-w-[140px] h-1 rounded-full bg-white/10 overflow-hidden">
         <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: color }} />
       </div>
-      <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.7 }}>{t('wallet.preview.sessionsRemaining')}</span>
+      <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.7 }}>{t('wallet.preview.remainingUses')}</span>
     </div>
   );
 }

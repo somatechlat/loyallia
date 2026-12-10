@@ -45,6 +45,26 @@ describe('resolveHeaderBadgeValue', () => {
     expect(resolveHeaderBadgeValue('coupon', cfg, t)).toBe('25%');
   });
 
+  it('derives the cashback badge from the RATE, not the minimum purchase', () => {
+    // The mockup pairs rate → badge ("5% BACK") and balance → hero. The badge
+    // used to show `minimumPurchase` ("$60.00"), an unlabelled figure that
+    // means "minimum purchase" while its label said "Saldo" (balance).
+    const cfg = {
+      cardType: 'cashback',
+      cashbackPercentage: 10,
+      minimumPurchase: 60,
+      creditExpiryDays: 365,
+      creditExpiryType: 'unlimited',
+      coinIcon: '',
+      tierBadge: '',
+      progressRingColor: '',
+    } as unknown as CardTypeConfig;
+    expect(resolveHeaderBadgeValue('cashback', cfg, t)).toBe('10%');
+    // And the label must say "rate", never "balance".
+    expect(resolveHeaderBadgeLabel('cashback', t)).toBe('wallet.preview.defaultHeader.cashbackRate');
+    expect(resolveHeaderBadgeLabel('cashback', t)).not.toBe('wallet.preview.defaultHeader.cashback');
+  });
+
   it('never returns the card-type label as the badge', () => {
     const label = resolveHeaderBadgeLabel('stamp', t);
     expect(label).toBe('wallet.preview.defaultHeader.stamp');
@@ -63,6 +83,61 @@ describe('resolveHeaderBadgeValue', () => {
 
   it('falls back to zero-state numbers when config is missing (never blank card)', () => {
     expect(resolveHeaderBadgeValue('stamp', undefined, t)).toBe('0/10');
+  });
+
+  it('never invents a gift denomination — the value is the hero\'s job', () => {
+    // The denomination chip contradicted cards whose real hero said "75 €"
+    // while the pill read "$50.00" (denominations[0]). No status → no badge.
+    const cfg = {
+      cardType: 'gift_certificate',
+      denominations: [50, 75],
+    } as unknown as CardTypeConfig;
+    expect(resolveHeaderBadgeValue('gift_certificate', cfg, t)).toBe('');
+  });
+
+  it('never invents a discount tier name', () => {
+    // The old fallback printed a fabricated "Bronze" tier (WD-5).
+    const cfg = { cardType: 'discount', tiers: [] } as unknown as CardTypeConfig;
+    expect(resolveHeaderBadgeValue('discount', cfg, t)).toBe('');
+    const withTier = {
+      cardType: 'discount',
+      tiers: [{ tierName: 'Oro', threshold: 100, discountPercentage: 15 }],
+    } as unknown as CardTypeConfig;
+    expect(resolveHeaderBadgeValue('discount', withTier, t)).toBe('Oro');
+  });
+
+  it('badges VIP with the membership level, never the card-type name', () => {
+    // Mockup language: "★ ORO" — the level is the status.
+    const cfg = { cardType: 'vip_membership', memberBadgeStyle: 'gold' } as unknown as CardTypeConfig;
+    expect(resolveHeaderBadgeValue('vip_membership', cfg, t)).toBe('wallet.studio.vip.badgeGold');
+    expect(resolveHeaderBadgeValue('vip_membership', cfg, t)).not.toBe('wallet.preview.vip');
+  });
+
+  it('multipass badge counts uses LEFT and the label says exactly that', () => {
+    // The badge used to read "10/10" (bundleSize over itself) beside a hero
+    // claiming "6 / 10" — two disagreeing fractions on one face.
+    const cfg = {
+      cardType: 'multipass',
+      bundleSize: 10,
+      usesRemaining: 4,
+    } as unknown as CardTypeConfig;
+    expect(resolveHeaderBadgeValue('multipass', cfg, t)).toBe('4 / 10');
+    expect(resolveHeaderBadgeLabel('multipass', t)).toBe('wallet.preview.remainingUses');
+  });
+
+  it('referral badge counts referrals made against the cap', () => {
+    const cfg = {
+      cardType: 'referral_pass',
+      maxReferralsPerCustomer: 12,
+      referralsMade: 6,
+    } as unknown as CardTypeConfig;
+    expect(resolveHeaderBadgeValue('referral_pass', cfg, t)).toBe('6 / 12');
+  });
+
+  it('omits the badge when a config rate is unset instead of inventing one', () => {
+    expect(resolveHeaderBadgeValue('cashback', { cardType: 'cashback' } as unknown as CardTypeConfig, t)).toBe('');
+    expect(resolveHeaderBadgeValue('coupon', { cardType: 'coupon' } as unknown as CardTypeConfig, t)).toBe('');
+    expect(resolveHeaderBadgeValue('corporate_discount', { cardType: 'corporate_discount' } as unknown as CardTypeConfig, t)).toBe('');
   });
 });
 
