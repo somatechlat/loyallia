@@ -119,6 +119,20 @@ api.interceptors.response.use(
       }
     }
 
+    // SEC/UX: until a temporary credential is replaced the API refuses every
+    // surface with code MUST_CHANGE_PASSWORD. Route to the dedicated change
+    // screen once — never surface a storm of per-request errors.
+    const body = error.response?.data as { code?: string } | undefined;
+    if (
+      error.response?.status === 403 &&
+      body?.code === 'MUST_CHANGE_PASSWORD' &&
+      typeof window !== 'undefined' &&
+      !window.location.pathname.startsWith('/change-password-required')
+    ) {
+      window.location.replace('/change-password-required');
+      return Promise.reject(error);
+    }
+
     // Retry on retryable errors — NEVER on WhatsApp pairing endpoints
     // (retries restart Baileys sockets and can pin the browser).
     const retryCount = original._retryCount ?? 0;

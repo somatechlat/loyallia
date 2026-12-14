@@ -169,9 +169,9 @@ test.describe('Password Recovery — Forgot Password UI @password-recovery', () 
       page.getByText(`Si ${ownerCreds.email} está registrado, recibirás un enlace para restablecer tu contraseña.`),
     ).toBeVisible({ timeout: 5000 });
 
-    // Should show spam note
+    // Should show spam note + what to expect from the link (clarity contract)
     await expect(
-      page.getByText('Revisa también tu carpeta de spam.'),
+      page.getByText(/^Revisa también tu carpeta de spam\. El enlace expira en 24 horas y solo puede usarse una vez\.$/),
     ).toBeVisible({ timeout: 5000 });
 
     // Should show back to login button
@@ -213,12 +213,12 @@ test.describe('Password Recovery — Reset Password Page @password-recovery', ()
   test('4a. Reset password page without params shows invalid link', async ({ page }) => {
     await page.goto('/reset-password', { waitUntil: 'domcontentloaded' });
 
-    // Should show "Enlace inválido" since no uid/token params
-    await expect(page.getByText('Enlace inválido')).toBeVisible({ timeout: 10000 });
+    // Should show the explicit "link no longer valid" screen (clarity contract)
+    await expect(page.getByText('El enlace ya no es válido')).toBeVisible({ timeout: 10000 });
 
-    // Should show description
+    // Should show description: why it failed and what to do next
     await expect(
-      page.getByText('Este enlace de restablecimiento no es válido.'),
+      page.getByText(/puede haber expirado o haberse usado antes/),
     ).toBeVisible({ timeout: 5000 });
 
     // Should show "Solicitar nuevo enlace" button

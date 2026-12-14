@@ -109,6 +109,9 @@ class ForcedChangeBlocksNormalAccessTest(TestCase):
 
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(resp.json()["detail"], get_message("AUTH_MUST_CHANGE_PASSWORD"))
+        # Machine-readable contract: the frontend routes to the forced-change
+        # screen on this code instead of showing an error per request.
+        self.assertEqual(resp.json()["code"], "MUST_CHANGE_PASSWORD")
 
     def test_ai_design_endpoint_is_refused(self):
         resp = self.client.post(
@@ -161,6 +164,9 @@ class TempPasswordExpiryTest(TestCase):
         message = resp.json()["detail"]
         self.assertEqual(message, get_message("AUTH_TEMP_PASSWORD_EXPIRED"))
         self.assertIn("expirado", message)
+        # The login screen keys its "create a new password" recovery action on
+        # this code.
+        self.assertEqual(resp.json()["code"], "TEMP_PASSWORD_EXPIRED")
 
     def test_unexpired_temp_password_still_logs_in_with_flag(self):
         self._flag(timezone.now() - timedelta(hours=71))

@@ -26,6 +26,9 @@ export default function LoginPage() {
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [googleClientId, setGoogleClientId] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
+  // A temporary credential that was never replaced dies after 72h: the sign-in
+  // form then offers the self-service recovery action instead of a dead end.
+  const [tempPasswordExpired, setTempPasswordExpired] = useState(false);
 
   const {
     register,
@@ -60,6 +63,10 @@ export default function LoginPage() {
     setGoogleLoading(true);
     try {
       const user = await loginWithGoogle(response.credential, undefined, true);
+      if (user.must_change_password) {
+        router.replace('/change-password-required');
+        return;
+      }
       if (user.role === UserRole.STAFF) {
         router.replace('/scanner/scan');
       } else if (user.role === UserRole.SUPER_ADMIN) {
@@ -88,8 +95,15 @@ export default function LoginPage() {
 
   const onSubmit = async (data: LoginFormData) => {
     setLoading(true);
+    setTempPasswordExpired(false);
     try {
       const user = await login(data.email, data.password);
+      // SEC: a temporary credential must be replaced before the panel opens —
+      // route straight to the screen that says so (never a dashboard of errors).
+      if (user.must_change_password) {
+        router.replace('/change-password-required');
+        return;
+      }
       if (user.role === UserRole.STAFF) {
         router.replace('/scanner/scan');
       } else if (user.role === UserRole.SUPER_ADMIN) {
@@ -98,12 +112,13 @@ export default function LoginPage() {
         router.replace('/');
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error && 'response' in err
-        ? (err as unknown as { response?: { data?: { detail?: string } } }).response?.data?.detail
+      const data = err instanceof Error && 'response' in err
+        ? (err as unknown as { response?: { data?: { detail?: string; code?: string } } }).response?.data
         : undefined;
-      const errorMsg = msg || t('auth.login.credentialsError');
+      const errorMsg = data?.detail || t('auth.login.credentialsError');
       setError('root', { message: errorMsg });
       toast.error(errorMsg);
+      if (data?.code === 'TEMP_PASSWORD_EXPIRED') setTempPasswordExpired(true);
     } finally {
       setLoading(false);
     }
@@ -203,6 +218,19 @@ export default function LoginPage() {
         <p role="alert" className="text-sm text-red-500 text-center bg-red-50 dark:bg-red-900/20 rounded-xl p-3">
           {errors.root.message}
         </p>
+      )}
+
+      {/* Expired temporary credential: the server message above explains what
+          happened; this panel is the action that fixes it. */}
+      {tempPasswordExpired && (
+        <div className="rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4 text-center space-y-2">
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            {t('auth.login.tempPasswordExpiredHelp')}
+          </p>
+          <Link href="/forgot-password" className="btn-primary inline-flex items-center gap-2">
+            {t('auth.login.recoverPasswordButton')}
+          </Link>
+        </div>
       )}
 
       <button type="submit" className="btn-primary w-full justify-center py-3" disabled={loading} id="login-btn">

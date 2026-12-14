@@ -216,6 +216,11 @@ AUTH_RATE_LIMIT_CACHE_TTL = config("LOYALLIA_AUTH_RATE_LIMIT_CACHE_TTL", default
 AUTH_PWD_RESET_MAX_ATTEMPTS = config("LOYALLIA_AUTH_PWD_RESET_MAX_ATTEMPTS", default=3, cast=int)
 AUTH_GOOGLE_OAUTH_MAX_ATTEMPTS = config("LOYALLIA_AUTH_GOOGLE_OAUTH_MAX_ATTEMPTS", default=20, cast=int)
 
+# Password-reset link lifetime (Django's default is 3 days). The reset email
+# and the user-facing copy promise a 24-hour, single-use link — this pins the
+# promise so the message and the token agree.
+PASSWORD_RESET_TIMEOUT = config("LOYALLIA_PASSWORD_RESET_TIMEOUT", default=86_400, cast=int)  # 24 hours
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # 15. OTP SETTINGS
 # ═══════════════════════════════════════════════════════════════════════════════

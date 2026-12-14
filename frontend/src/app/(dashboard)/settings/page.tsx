@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/lib/auth';
-import api from '@/lib/api';
+import api, { authApi } from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useI18n, type SupportedLocale } from '@/lib/i18n';
 import WhatsAppWizard from '@/components/settings/WhatsAppWizard';
@@ -126,7 +126,10 @@ export default function SettingsPage() {
     setChangingPw(true);
     const toastId = toast.loading(t('settings.changingPassword'));
     try {
-      await api.post('/api/v1/auth/change-password/', {
+      // The change-password endpoint lives on the auth/users router
+      // (/api/v1/auth/users/change-password/) — the old bare path 404'd and the
+      // form reported a generic failure.
+      await authApi.changePassword({
         current_password: passwordForm.current,
         new_password: passwordForm.new_password,
       });
@@ -134,7 +137,11 @@ export default function SettingsPage() {
       setPasswordForm({ current: '', new_password: '', confirm: '' });
       setShowPwSection(false);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t('settings.passwordChangeError');
+      // Surface the server's exact reason (wrong current password, policy…)
+      // instead of the axios status line.
+      const data = (err as { response?: { data?: { detail?: string; message?: string } } })
+        ?.response?.data;
+      const msg = data?.detail || data?.message || t('settings.passwordChangeError');
       toast.error(msg, { id: toastId });
     } finally { setChangingPw(false); }
   };

@@ -1,10 +1,14 @@
 "use client";
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
+
+/** SEC: the surfaces a user still holding a temporary password may open —
+ *  the forced-change screen itself plus the emailed-recovery routes. */
+const FLAGGED_ALLOWED_PATHS = ['/change-password-required', '/forgot-password', '/reset-password'];
 
 export default function AuthLayout({
   children,
@@ -14,9 +18,23 @@ export default function AuthLayout({
   const { t } = useI18n();
   const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+
+  // SEC: a user still holding a temporary password is routed to the
+  // forced-change screen. The recovery surfaces stay reachable: the emailed
+  // reset link also replaces the temporary credential.
   useEffect(() => {
-    if (!loading && user) router.replace("/");
-  }, [user, loading, router]);
+    if (loading || !user) return;
+    if (user.must_change_password) {
+      if (!FLAGGED_ALLOWED_PATHS.some((p) => pathname.startsWith(p))) {
+        router.replace('/change-password-required');
+      }
+      return;
+    }
+    if (pathname !== '/change-password-required') {
+      router.replace('/');
+    }
+  }, [user, loading, pathname, router]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-brand-600 via-brand-500 to-purple-600 flex items-center justify-center p-4">

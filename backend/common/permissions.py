@@ -99,7 +99,9 @@ class JWTAuth(HttpBearer):
         # consumers reading either "error" or "detail" surface it to the user.
         if forced_password_change_pending(user, request.path):
             message = get_message("AUTH_MUST_CHANGE_PASSWORD")
-            raise HttpError(403, {"message": message, "detail": message})
+            # `code` is the machine-readable contract the frontend keys off to
+            # route to the forced-change screen (never an error toast storm).
+            raise HttpError(403, {"message": message, "detail": message, "code": "MUST_CHANGE_PASSWORD"})
         return user
 
 

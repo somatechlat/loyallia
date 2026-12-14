@@ -249,6 +249,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (!loading && !user) router.replace('/login');
   }, [user, loading, router]);
 
+  // SEC: a user still holding a temporary password must replace it before any
+  // tenant surface loads. The dashboard shell (and every page's API calls)
+  // stays unmounted for them — the dedicated screen explains what to do.
+  const mustChangePassword = Boolean(user?.must_change_password);
+  useEffect(() => {
+    if (!loading && mustChangePassword) router.replace('/change-password-required');
+  }, [loading, mustChangePassword, router]);
+
   /* Fetch tenant logo for sidebar branding */
   useEffect(() => {
     if (!user || user.role === UserRole.SUPER_ADMIN) return;
@@ -301,6 +309,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </div>
     );
   }
+
+  // Forced credential change in flight: render nothing while the dedicated
+  // screen takes over (no shell, no pages, no API burst — just the redirect).
+  if (mustChangePassword) return null;
 
   if (!user) return null;
 

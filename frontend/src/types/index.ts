@@ -19,4 +19,7 @@ export interface User {
   is_email_verified: boolean;
   phone_number: string;
   is_phone_verified: boolean;
+  /** True while the user still holds a temporary credential (SEC: the API
+   *  refuses every surface until it is replaced — see /change-password-required). */
+  must_change_password: boolean;
 }

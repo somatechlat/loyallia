@@ -18,6 +18,10 @@ function ResetForm() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  // A link the server rejects (expired, already used, tampered) can never
+  // work again: show the explicit recovery screen instead of a toast over a
+  // form that will keep failing.
+  const [linkError, setLinkError] = useState(false);
 
   // LYL-L-SEC-020: Prevent referrer header from leaking reset token on navigation
   useEffect(() => {
@@ -43,7 +47,13 @@ function ResetForm() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.detail || t('auth.resetPassword.toast.invalidLink'));
+        // 400 = the link itself is dead (expired/already used). The server
+        // text names it; the screen below says what to do next.
+        if (res.status === 400) {
+          setLinkError(true);
+          return;
+        }
+        throw new Error(data?.detail || t('auth.resetPassword.toast.genericError'));
       }
       setDone(true);
     } catch (err: unknown) {
@@ -54,7 +64,7 @@ function ResetForm() {
     }
   };
 
-  if (missingParams) {
+  if (missingParams || linkError) {
     return (
       <div className="text-center space-y-4">
         <div className="w-14 h-14 mx-auto bg-red-50 rounded-full flex items-center justify-center">

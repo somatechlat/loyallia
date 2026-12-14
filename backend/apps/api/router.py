@@ -259,16 +259,19 @@ def validation_error_handler(request: HttpRequest, exc: ValidationError) -> Json
 def http_error_handler(request: HttpRequest, exc: HttpError) -> JsonResponse:
     # Structured errors ({message, detail}) keep the user-facing text and add
     # a traceable detail payload (e.g. Google Wallet error codes that match
-    # the ERROR logs carrying the Google API response body).
+    # the ERROR logs carrying the Google API response body). Machine-readable
+    # keys such as `code` ride along so clients can act precisely (e.g. route
+    # to the forced-password-change screen) instead of sniffing text.
     if isinstance(exc.message, dict):
-        return JsonResponse(
-            {
-                "success": False,
-                "error": str(exc.message.get("message", "")),
-                "detail": exc.message.get("detail", ""),
-            },
-            status=exc.status_code,
-        )
+        payload = {
+            "success": False,
+            "error": str(exc.message.get("message", "")),
+            "detail": exc.message.get("detail", ""),
+        }
+        for key, value in exc.message.items():
+            if key not in ("message", "detail"):
+                payload[key] = value
+        return JsonResponse(payload, status=exc.status_code)
     return JsonResponse(
         {"success": False, "error": str(exc.message)},
         status=exc.status_code,

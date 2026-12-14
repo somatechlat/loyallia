@@ -13,7 +13,7 @@ _MESSAGES_ES: dict[str, str] = {
     "AUTH_PASSWORD_RESET_SENT": "Se ha enviado un enlace de restablecimiento a {email}.",
     "AUTH_PASSWORD_RESET_SUCCESS": "Contraseña restablecida exitosamente.",
     "AUTH_PASSWORD_RESET_EXPIRED": "El enlace de restablecimiento ha expirado. Solicita uno nuevo.",
-    "AUTH_TEMP_PASSWORD_EXPIRED": "Tu contraseña temporal ha expirado. Solicita una nueva al administrador.",
+    "AUTH_TEMP_PASSWORD_EXPIRED": "Tu contraseña temporal ha expirado por seguridad. Crea una contraseña nueva con «¿Olvidaste tu contraseña?» en la pantalla de acceso.",  # noqa: E501
     "AUTH_MUST_CHANGE_PASSWORD": "Debes cambiar tu contraseña temporal antes de continuar.",
     "AUTH_TOKEN_INVALID": "Token de autenticación inválido o expirado.",
     "AGENT_API_KEY_INVALID": "Clave de API de agente inválida.",
@@ -68,8 +68,8 @@ _MESSAGES_ES: dict[str, str] = {
     # Email templates (subjects + bodies)
     "AUTH_EMAIL_VERIFY_SUBJECT": "Verifica tu correo -- Loyallia",
     "AUTH_EMAIL_VERIFY_BODY": "Hola {name},\n\nTu codigo de verificacion es: {otp}\n\nEste codigo expira en 15 minutos.\n\n-- Loyallia",
-    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia -- Restablecer contrasena",
-    "AUTH_EMAIL_RESET_BODY": "Hola {name},\n\nRecibimos una solicitud para restablecer tu contrasena.\nHaz clic en el siguiente enlace:\n\n{reset_link}\n\nEste enlace expira en 24 horas.\nSi no solicitaste esto, ignora este correo.\n\n-- Loyallia",
+    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia — Restablecer tu contraseña",
+    "AUTH_EMAIL_RESET_BODY": "Hola {name},\n\nRecibimos una solicitud para restablecer tu contraseña.\nHaz clic en el siguiente enlace para crear una contraseña nueva:\n\n{reset_link}\n\nEste enlace expira en 24 horas y solo puede usarse una vez.\nSi no solicitaste esto, ignora este correo: tu contraseña actual no cambia.\n\n-- Loyallia",
     "AUTH_EMAIL_LOCKOUT_SUBJECT": "Cuenta temporalmente bloqueada -- Loyallia",
     "AUTH_EMAIL_LOCKOUT_BODY": "Hola {name},\n\nTu cuenta ha sido temporalmente bloqueada debido a múltiples intentos de inicio de sesión fallidos.\n\nSe desbloqueará automáticamente en 15 minutos.\n\nSi no fuiste tú, te recomendamos cambiar tu contraseña.\n\nEquipo de Loyallia",
     # Security PIN
@@ -92,7 +92,7 @@ _MESSAGES_EN: dict[str, str] = {
     "AUTH_PASSWORD_RESET_SENT": "A reset link has been sent to {email}.",
     "AUTH_PASSWORD_RESET_SUCCESS": "Password reset successfully.",
     "AUTH_PASSWORD_RESET_EXPIRED": "The reset link has expired. Please request a new one.",
-    "AUTH_TEMP_PASSWORD_EXPIRED": "Your temporary password has expired. Please request a new one from the administrator.",
+    "AUTH_TEMP_PASSWORD_EXPIRED": "Your temporary password has expired for security. Create a new password using “Forgot your password?” on the sign-in screen.",  # noqa: E501
     "AUTH_MUST_CHANGE_PASSWORD": "You must change your temporary password before continuing.",
     "AUTH_TOKEN_INVALID": "Invalid or expired authentication token.",
     "AGENT_API_KEY_INVALID": "Invalid agent API key.",
@@ -143,8 +143,8 @@ _MESSAGES_EN: dict[str, str] = {
     "VERIFY_OTP_VALID": "Verification completed successfully.",
     "AUTH_EMAIL_VERIFY_SUBJECT": "Verify your email -- Loyallia",
     "AUTH_EMAIL_VERIFY_BODY": "Hello {name},\n\nYour verification code is: {otp}\n\nThis code expires in 15 minutes.\n\n-- Loyallia",
-    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia -- Reset password",
-    "AUTH_EMAIL_RESET_BODY": "Hello {name},\n\nWe received a request to reset your password.\nClick the link below:\n\n{reset_link}\n\nThis link expires in 24 hours.\nIf you did not request this, ignore this email.\n\n-- Loyallia",
+    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia — Reset your password",
+    "AUTH_EMAIL_RESET_BODY": "Hello {name},\n\nWe received a request to reset your password.\nClick the link below to create a new password:\n\n{reset_link}\n\nThis link expires in 24 hours and can only be used once.\nIf you did not request this, ignore this email: your current password stays unchanged.\n\n-- Loyallia",
     "AUTH_EMAIL_LOCKOUT_SUBJECT": "Account temporarily locked -- Loyallia",
     "AUTH_EMAIL_LOCKOUT_BODY": "Hello {name},\n\nYour account has been temporarily locked due to multiple failed sign-in attempts.\n\nIt will unlock automatically in 15 minutes.\n\nIf this was not you, we recommend changing your password.\n\nLoyallia team",
     "VERIFY_NOT_CONFIGURED": "Twilio Verify is not configured. Set the Service SID in the integration.",
@@ -188,7 +188,7 @@ _MESSAGES_FR: dict[str, str] = {
     "AUTH_LOGOUT_SUCCESS": "Déconnexion réussie.",
     "AUTH_PASSWORD_CHANGED": "Password changed successfully.",
     "AUTH_PASSWORD_RESET_EXPIRED": "The reset link has expired. Please request a new one.",
-    "AUTH_TEMP_PASSWORD_EXPIRED": "Your temporary password has expired. Please request a new one from the administrator.",
+    "AUTH_TEMP_PASSWORD_EXPIRED": "Your temporary password has expired for security. Create a new password using “Forgot your password?” on the sign-in screen.",  # noqa: E501
     "AUTH_MUST_CHANGE_PASSWORD": "You must change your temporary password before continuing.",
     "AUTH_PASSWORD_RESET_SENT": "A reset link has been sent to {email}.",
     "AUTH_PASSWORD_RESET_SUCCESS": "Password reset successfully.",
@@ -230,8 +230,8 @@ _MESSAGES_FR: dict[str, str] = {
     "VERIFY_RATE_LIMITED": "Too many verification attempts. Wait {minutes} minutes.",
     "AUTH_EMAIL_VERIFY_SUBJECT": "Verify your email -- Loyallia",
     "AUTH_EMAIL_VERIFY_BODY": "Hello {name},\n\nYour verification code is: {otp}\n\nThis code expires in 15 minutes.\n\n-- Loyallia",
-    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia -- Reset password",
-    "AUTH_EMAIL_RESET_BODY": "Hello {name},\n\nWe received a request to reset your password.\nClick the link below:\n\n{reset_link}\n\nThis link expires in 24 hours.\nIf you did not request this, ignore this email.\n\n-- Loyallia",
+    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia — Reset your password",
+    "AUTH_EMAIL_RESET_BODY": "Hello {name},\n\nWe received a request to reset your password.\nClick the link below to create a new password:\n\n{reset_link}\n\nThis link expires in 24 hours and can only be used once.\nIf you did not request this, ignore this email: your current password stays unchanged.\n\n-- Loyallia",
     "AUTH_EMAIL_LOCKOUT_SUBJECT": "Account temporarily locked -- Loyallia",
     "AUTH_EMAIL_LOCKOUT_BODY": "Hello {name},\n\nYour account has been temporarily locked due to multiple failed sign-in attempts.\n\nIt will unlock automatically in 15 minutes.\n\nIf this was not you, we recommend changing your password.\n\nLoyallia team",
 }
@@ -265,7 +265,7 @@ _MESSAGES_DE: dict[str, str] = {
     "AUTH_LOGOUT_SUCCESS": "Erfolgreich abgemeldet.",
     "AUTH_PASSWORD_CHANGED": "Password changed successfully.",
     "AUTH_PASSWORD_RESET_EXPIRED": "The reset link has expired. Please request a new one.",
-    "AUTH_TEMP_PASSWORD_EXPIRED": "Your temporary password has expired. Please request a new one from the administrator.",
+    "AUTH_TEMP_PASSWORD_EXPIRED": "Your temporary password has expired for security. Create a new password using “Forgot your password?” on the sign-in screen.",  # noqa: E501
     "AUTH_MUST_CHANGE_PASSWORD": "You must change your temporary password before continuing.",
     "AUTH_PASSWORD_RESET_SENT": "A reset link has been sent to {email}.",
     "AUTH_PASSWORD_RESET_SUCCESS": "Password reset successfully.",
@@ -307,8 +307,8 @@ _MESSAGES_DE: dict[str, str] = {
     "VERIFY_RATE_LIMITED": "Too many verification attempts. Wait {minutes} minutes.",
     "AUTH_EMAIL_VERIFY_SUBJECT": "Verify your email -- Loyallia",
     "AUTH_EMAIL_VERIFY_BODY": "Hello {name},\n\nYour verification code is: {otp}\n\nThis code expires in 15 minutes.\n\n-- Loyallia",
-    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia -- Reset password",
-    "AUTH_EMAIL_RESET_BODY": "Hello {name},\n\nWe received a request to reset your password.\nClick the link below:\n\n{reset_link}\n\nThis link expires in 24 hours.\nIf you did not request this, ignore this email.\n\n-- Loyallia",
+    "AUTH_EMAIL_RESET_SUBJECT": "Loyallia — Reset your password",
+    "AUTH_EMAIL_RESET_BODY": "Hello {name},\n\nWe received a request to reset your password.\nClick the link below to create a new password:\n\n{reset_link}\n\nThis link expires in 24 hours and can only be used once.\nIf you did not request this, ignore this email: your current password stays unchanged.\n\n-- Loyallia",
     "AUTH_EMAIL_LOCKOUT_SUBJECT": "Account temporarily locked -- Loyallia",
     "AUTH_EMAIL_LOCKOUT_BODY": "Hello {name},\n\nYour account has been temporarily locked due to multiple failed sign-in attempts.\n\nIt will unlock automatically in 15 minutes.\n\nIf this was not you, we recommend changing your password.\n\nLoyallia team",
 }
