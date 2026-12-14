@@ -22,7 +22,8 @@ import {
   getStampGridColumns,
 } from '@/components/wallet/preview-decorations';
 import { StampProgressGrid, type StampShape } from '@/components/ui/StampIcons';
-import { resolveHeaderBadgeLabel, resolveHeaderBadgeValue } from '@/components/wallet/utils/header-badge';
+import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
+import { resolvePillSlot, isBlankField, resolveFieldDisplay } from '@/components/wallet/utils/design-slots';
 import {
   getCardPalette,
   CARD_TYPE_SCALE,
@@ -223,79 +224,17 @@ export function AppleWalletCard({
       : form.central_background || '';
 
   const appleFields = walletDesign?.appleFields;
-  const headerFields = appleFields?.headerFields?.length ? appleFields.headerFields : undefined;
-  const primaryFields = appleFields?.primaryFields?.length ? appleFields.primaryFields : undefined;
   const secondaryFields = appleFields?.secondaryFields?.length ? appleFields.secondaryFields : undefined;
   const auxiliaryFields = appleFields?.auxiliaryFields?.length ? appleFields.auxiliaryFields : undefined;
 
-  /**
-   * Derived primary field for a design the business has not personalised.
-   *
-   * WD-5: every preview value is designer input or real system data. When the
-   * config carries no headline number there is NO primary field — omit it
-   * rather than print a sample ("REF-XXXX", "5%", "$0.00") or relabel one
-   * number as another (a bundle size as "usos restantes").
-   */
-  function buildDefaultPrimary(cardType: string, config: CardTypeConfig | undefined): { label: string; value: string } | undefined {
-    switch (cardType) {
-      case 'stamp': {
-        const stampsReq = (config as Extract<CardTypeConfig, { cardType: 'stamp' }>)?.stampsRequired ?? 10;
-        const stampsAt = (config as Extract<CardTypeConfig, { cardType: 'stamp' }>)?.stampsAtIssue ?? 0;
-        return { label: t('wallet.preview.stampAccumulated'), value: `${stampsAt} / ${stampsReq}` };
-      }
-      case 'cashback': {
-        // The rate is the only real headline number the config carries. A
-        // balance is runtime customer data — never invent it.
-        const pct = (config as Extract<CardTypeConfig, { cardType: 'cashback' }>)?.cashbackPercentage ?? 5;
-        return { label: t('wallet.preview.defaultHeader.cashbackRate'), value: `${pct}%` };
-      }
-      case 'coupon': {
-        const val = (config as Extract<CardTypeConfig, { cardType: 'coupon' }>)?.discountValue ?? 10;
-        const type = (config as Extract<CardTypeConfig, { cardType: 'coupon' }>)?.discountType ?? 'percentage';
-        const displayVal = type === 'percentage' ? `${val}% ${t('wallet.studio.coupon.off')}` : `${t('wallet.studio.currency.symbol')}${val.toFixed(2)} ${t('wallet.studio.coupon.off')}`;
-        return { label: form.description || t('wallet.preview.specialDiscount'), value: displayVal };
-      }
-      case 'vip_membership': {
-        const name = (config as Extract<CardTypeConfig, { cardType: 'vip_membership' }>)?.membershipName;
-        return { label: t('wallet.preview.membership'), value: name || t('wallet.studio.vip.defaultName') };
-      }
-      case 'referral_pass': {
-        // `referralCodePattern` is a generation format ("REF-{name}-{number}"),
-        // not a displayable code — printing it shows braces on the card. Only
-        // the customer's real code (system data) may appear.
-        const code = ctx.referral_code;
-        if (!code) return undefined;
-        return { label: t('wallet.preview.referralCode'), value: code };
-      }
-      case 'discount': {
-        const firstTier = (config as Extract<CardTypeConfig, { cardType: 'discount' }>)?.tiers?.[0];
-        if (!firstTier) return undefined;
-        return { label: t('wallet.preview.currentDiscount'), value: `${firstTier.discountPercentage}%` };
-      }
-      case 'gift_certificate': {
-        // Denominations are purchasable OPTIONS, not the card's value — no
-        // config number can be labelled as THE value. The hero comes from the
-        // business's own primary field (above); with none, omit it.
-        return undefined;
-      }
-      case 'affiliate': {
-        return { label: t('wallet.preview.affiliateProgram'), value: form.name || t('programs.cardTypes.affiliate') };
-      }
-      case 'corporate_discount': {
-        const pct = (config as Extract<CardTypeConfig, { cardType: 'corporate_discount' }>)?.corporateDiscountPercentage;
-        if (pct == null) return undefined;
-        return { label: t('wallet.preview.corporateDiscount'), value: `${pct}%` };
-      }
-      case 'multipass': {
-        // `bundleSize` is the number of passes INCLUDED, not the number left.
-        const size = (config as Extract<CardTypeConfig, { cardType: 'multipass' }>)?.bundleSize ?? 10;
-        return { label: t('wallet.preview.passesIncluded'), value: String(size) };
-      }
-      default:
-        return undefined;
-    }
-  }
-  const defaultPrimary = buildDefaultPrimary(form.card_type, cardTypeConfig);
+  // WD §7.1 pill + hero — one rule for every surface AND for the exported
+  // pass (utils/design-slots.ts / utils/hero-metric.ts, mirrored byte-for-byte
+  // by backend/apps/customers/pass_engine/preview_slots.py): the design's own
+  // field first (blank-resolved fields omitted, WD-5), a labelled
+  // cardTypeConfig metric second, empty → the slot is omitted. Never a sample
+  // ("REF-XXXX", "5%", "$0.00"), never one number relabelled as another.
+  const pill = resolvePillSlot(appleFields?.headerFields, form.card_type, cardTypeConfig, ctx, t);
+  const hero = resolveHeroMetric(form.card_type, cardTypeConfig, ctx, t, appleFields?.primaryFields?.[0]);
 
   const defaultAux: PreviewAppleField[] = [
     // WD-5 data binding: a customer row only appears when a real customer is
@@ -310,11 +249,6 @@ export function AppleWalletCard({
     },
   ];
 
-  // WD-5: the header badge is a status/offer value derived from the user's own
-  // cardTypeConfig — shared with the Google preview (utils/header-badge.ts).
-  const defaultHeaderValue = resolveHeaderBadgeValue(form.card_type, cardTypeConfig, t);
-  const defaultHeaderLabel = resolveHeaderBadgeLabel(form.card_type, t);
-
   const auxItems: PreviewAppleField[] = auxiliaryFields || defaultAux;
 
   // Mirror validateFieldGroupLimits / COMBINED_LIMIT_4:
@@ -323,8 +257,10 @@ export function AppleWalletCard({
   const secAuxMax = isCombinedLimitConstrained(cardTypeKey)
     ? getCombinedSecAuxMax(cardTypeKey)
     : 8;
-  const secList = secondaryFields ?? [];
-  const auxList = auxItems;
+  // WD-5 blank rule (utils/design-slots.ts): a field whose RESOLVED value is
+  // blank is omitted entirely — never a label over an empty body.
+  const secList = (secondaryFields ?? []).filter((f) => !isBlankField(f.value, ctx));
+  const auxList = auxItems.filter((f) => !isBlankField(f.value, ctx));
   const secShown = secList.slice(0, secAuxMax);
   const auxShown = auxList.slice(0, Math.max(0, secAuxMax - secShown.length));
 
@@ -332,11 +268,14 @@ export function AppleWalletCard({
     ? (cardTypeConfig as Extract<CardTypeConfig, { cardType: 'stamp' }>)
     : undefined;
   const stampFilled = stampCfg?.stampsAtIssue ?? 0;
-  const stampTotal = stampCfg?.stampsRequired ?? 10;
+  // WD-5: no configured goal → no grid (the case below returns null), never a
+  // fabricated 10-slot card. The wizard mini preview follows the same rule.
+  const stampTotal = stampCfg?.stampsRequired ?? 0;
 
   function renderDecoration() {
     switch (form.card_type) {
       case 'stamp': {
+        if (stampTotal <= 0) return null;
         return (
           <StampProgressGrid
             filled={stampFilled}
@@ -354,15 +293,17 @@ export function AppleWalletCard({
       }
       case 'cashback': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'cashback' }>;
-        return <CashbackDecoration percentage={cfg?.cashbackPercentage ?? 5} tierName={cfg?.tierName || t('wallet.studio.vip.defaultName')} color={accent} coinIcon={cfg?.coinIcon} tierBadge={cfg?.tierBadge} progressRingColor={cfg?.progressRingColor} />;
+        // WD-5: no configured rate / tier → the decoration shows no invented
+        // "5%" and no invented tier name (utils/hero-metric.ts owns the rate).
+        return <CashbackDecoration percentage={cfg?.cashbackPercentage} tierName={cfg?.tierName} color={accent} coinIcon={cfg?.coinIcon} tierBadge={cfg?.tierBadge} progressRingColor={cfg?.progressRingColor} />;
       }
       case 'coupon': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'coupon' }>;
-        return <CouponDecoration discount={cfg?.discountValue ?? 10} discountType={cfg?.discountType ?? 'percentage'} validUntil={cfg?.couponEndDate} color={accent} cutLineStyle={cfg?.cutLineStyle} discountBadgeStyle={cfg?.discountBadgeStyle} offerTag={cfg?.offerTag} />;
+        return <CouponDecoration discount={cfg?.discountValue} discountType={cfg?.discountType ?? 'percentage'} validUntil={cfg?.couponEndDate} color={accent} cutLineStyle={cfg?.cutLineStyle} discountBadgeStyle={cfg?.discountBadgeStyle} offerTag={cfg?.offerTag} />;
       }
       case 'vip_membership': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'vip_membership' }>;
-        return <VIPMembershipDecoration tierName={cfg?.membershipName || t('wallet.studio.vip.defaultName')} perks={cfg?.perks || []} color={accent} crownIcon={cfg?.crownIcon} memberBadgeStyle={cfg?.memberBadgeStyle} benefitsListIcons={cfg?.benefitsListIcons} />;
+        return <VIPMembershipDecoration tierName={cfg?.membershipName} perks={cfg?.perks || []} color={accent} crownIcon={cfg?.crownIcon} memberBadgeStyle={cfg?.memberBadgeStyle} benefitsListIcons={cfg?.benefitsListIcons} />;
       }
       case 'gift_certificate': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'gift_certificate' }>;
@@ -377,7 +318,7 @@ export function AppleWalletCard({
         // printing it shows braces on the card. The chip carries the customer's
         // real code (system data) or nothing at all. `referralsMade` is the
         // preview's progress state (0 on a fresh pass).
-        return <ReferralPassDecoration code={ctx.referral_code || undefined} referralsMade={cfg?.referralsMade ?? 0} maxReferrals={cfg?.maxReferralsPerCustomer ?? 5} color={accent} referralIcon={cfg?.referralIcon} shareButtonColor={cfg?.shareButtonColor} rewardBadgeIcon={cfg?.rewardBadgeIcon} friendAvatarPlaceholder={cfg?.friendAvatarPlaceholder} />;
+        return <ReferralPassDecoration code={ctx.referral_code || undefined} referralsMade={cfg?.referralsMade ?? 0} maxReferrals={cfg?.maxReferralsPerCustomer} color={accent} referralIcon={cfg?.referralIcon} shareButtonColor={cfg?.shareButtonColor} rewardBadgeIcon={cfg?.rewardBadgeIcon} friendAvatarPlaceholder={cfg?.friendAvatarPlaceholder} />;
       }
       case 'discount': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'discount' }>;
@@ -389,13 +330,16 @@ export function AppleWalletCard({
       }
       case 'corporate_discount': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'corporate_discount' }>;
-        return <CorporateDiscountDecoration companyName={cfg?.companyName || t('wallet.preview.company')} discountPercentage={cfg?.corporateDiscountPercentage ?? 10} color={accent} companyLogoUrl={cfg?.companyLogoUrl} buildingIcon={cfg?.buildingIcon} badgeStyle={cfg?.badgeStyle} idBadgeColor={cfg?.idBadgeColor} securitySeal={cfg?.securitySeal} departmentBadge={cfg?.departmentBadge} />;
+        // WD-5: no configured company / rate → nothing invented (the hero
+        // metric owns the rate, utils/hero-metric.ts).
+        return <CorporateDiscountDecoration companyName={cfg?.companyName} discountPercentage={cfg?.corporateDiscountPercentage} color={accent} companyLogoUrl={cfg?.companyLogoUrl} buildingIcon={cfg?.buildingIcon} badgeStyle={cfg?.badgeStyle} idBadgeColor={cfg?.idBadgeColor} securitySeal={cfg?.securitySeal} departmentBadge={cfg?.departmentBadge} />;
       }
       case 'multipass': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'multipass' }>;
         // `usesRemaining` is the preview's progress state; a fresh card carries
-        // all `bundleSize` uses. Filled dots = uses still on the card.
-        const size = cfg?.bundleSize ?? 10;
+        // all `bundleSize` uses. Filled dots = uses still on the card. With no
+        // configured bundle the indicators are omitted — never a "10" (WD-5).
+        const size = cfg?.bundleSize;
         return <MultipassDecoration remaining={cfg?.usesRemaining ?? size} total={size} color={accent} ticketGraphic={cfg?.ticketGraphic} punchIcon={cfg?.punchIcon} bundleBadgeStyle={cfg?.bundleBadgeStyle} indicatorStyle={cfg?.indicatorStyle} />;
       }
       default:
@@ -513,41 +457,25 @@ export function AppleWalletCard({
             </p>
           </div>
 
-          {/* Header field — right aligned (PassKit: 1 header field) */}
-          {headerFields ? (
+          {/* Header status badge — right aligned (PassKit: 1 header field).
+              WD §7.1: the design's own header field, else the cardTypeConfig
+              status, else omitted (utils/design-slots.ts). */}
+          {pill && (
             <div className="shrink-0 text-right max-w-[88px]" data-testid="apple-header-badge">
-              {headerFields.slice(0, 1).map((f, i) => (
-                <div key={f.key || i} className="min-w-0">
-                  <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: face.label }}>
-                    {f.label}
-                  </p>
-                  <p className="leading-none">
-                    <span
-                      className={`inline-block ${CARD_TYPE_SCALE.sm} font-black leading-none rounded-full px-2 py-1 line-clamp-2 break-words`}
-                      style={{ backgroundColor: accent, color: autoForeground(accent) }}
-                    >
-                      {formatFieldValue(resolveLegacyTemplate(f.value, ctx), f.dataType ?? 'text')}
-                    </span>
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            defaultHeaderValue && (
-              <div className="shrink-0 text-right max-w-[88px]" data-testid="apple-header-badge">
+              <div className="min-w-0">
                 <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight`} style={{ color: face.label }}>
-                  {defaultHeaderLabel}
+                  {pill.label}
                 </p>
                 <p className="leading-none">
                   <span
                     className={`inline-block ${CARD_TYPE_SCALE.sm} font-black leading-none rounded-full px-2 py-1 line-clamp-2 break-words`}
                     style={{ backgroundColor: accent, color: autoForeground(accent) }}
                   >
-                    {defaultHeaderValue}
+                    {pill.value}
                   </span>
                 </p>
               </div>
-            )
+            </div>
           )}
 
           {/* Thumbnail — generic only */}
@@ -562,29 +490,20 @@ export function AppleWalletCard({
           )}
         </div>
 
-        {/* ── HERO / PRIMARY FIELD ── */}
+        {/* ── HERO / PRIMARY FIELD ── WD §7.1: the design's own primary
+            field, else a labelled cardTypeConfig metric, else omitted
+            (utils/hero-metric.ts). */}
         <div className="px-3 pt-2.5 pb-1 shrink-0" data-testid="apple-primary-field">
-          {primaryFields ? (
-            primaryFields.slice(0, 1).map((f, i) => (
-              <div key={f.key || i}>
-                <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight mb-1`} style={{ color: face.label }}>
-                  {f.label}
-                </p>
-                <p className={`${CARD_TYPE_SCALE.xl} font-black leading-none tracking-tight line-clamp-2 break-words`}>
-                  {formatFieldValue(resolveLegacyTemplate(f.value, ctx), f.dataType ?? 'text')}
-                </p>
-              </div>
-            ))
-          ) : defaultPrimary ? (
+          {hero && (
             <div>
               <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider leading-tight mb-1`} style={{ color: face.label }}>
-                {defaultPrimary.label}
+                {hero.label}
               </p>
               <p className={`${CARD_TYPE_SCALE.xl} font-black leading-none tracking-tight line-clamp-2 break-words`} style={{ color: accent }}>
-                {defaultPrimary.value}
+                {hero.value}
               </p>
             </div>
-          ) : null}
+          )}
         </div>
 
         {/* ── SECONDARY FIELDS ── */}
@@ -595,7 +514,7 @@ export function AppleWalletCard({
                 <FieldCell
                   key={f.key || i}
                   label={f.label}
-                  value={formatFieldValue(resolveLegacyTemplate(f.value, ctx), f.dataType ?? 'text')}
+                  value={resolveFieldDisplay(f.value, f.dataType, ctx)}
                 />
               ))}
             </div>
@@ -610,7 +529,7 @@ export function AppleWalletCard({
                 <FieldCell
                   key={f.key || i}
                   label={f.label}
-                  value={formatFieldValue(resolveLegacyTemplate(f.value, ctx), f.dataType ?? 'text')}
+                  value={resolveFieldDisplay(f.value, f.dataType, ctx)}
                 />
               ))}
             </div>

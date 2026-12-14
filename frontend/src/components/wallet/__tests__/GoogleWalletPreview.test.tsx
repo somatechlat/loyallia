@@ -32,7 +32,7 @@ describe('GoogleWalletCard', () => {
       />,
     );
     expect(screen.getByTestId('google-wallet-card')).toBeTruthy();
-    expect(screen.getByTestId('google-hero-value').textContent).toContain('3/5');
+    expect(screen.getByTestId('google-hero-value').textContent).toContain('3 / 5');
     expect(screen.getByText('Cafe Aurora')).toBeTruthy();
   });
 
@@ -280,6 +280,25 @@ describe('GoogleWalletCard', () => {
       />,
     );
     expect(screen.queryByTestId('google-hero-value')).toBeNull();
+  });
+
+  it('default rows never repeat the hero/pill metrics (WD §7.1)', () => {
+    // Un-personalised design (no fields): the metric lives in the hero and the
+    // pill — printing it again as a row is the "overlap" this face is graded
+    // on. Real secondary facts (the reward) still render.
+    renderCard(
+      <GoogleWalletCard
+        form={baseForm}
+        barcodeType="qr_code"
+        cardTypeConfig={{ cardType: 'stamp', stampsAtIssue: 3, stampsRequired: 5, rewardDescription: 'Café gratis' }}
+        deviceFrame={false}
+      />,
+    );
+    expect(screen.getByTestId('google-hero-value').textContent).toContain('3 / 5');
+    const rows = screen.getByTestId('google-fields').textContent ?? '';
+    expect(rows).not.toContain('3 / 5');
+    expect(rows).not.toContain('Sellos acumulados');
+    expect(rows).toContain('Café gratis');
   });
 });
 

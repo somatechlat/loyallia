@@ -10,9 +10,10 @@ import {
   type CardTypeTheme,
 } from './CardTypeMiniPreview';
 import { StampProgressGrid, type StampShape } from '@/components/ui/StampIcons';
-import { mapFieldsToPrimaryHero, mapFieldsToHeaderBadge } from '@/components/wallet/utils/field-mappers';
-import { resolveHeaderBadgeValue, resolveHeaderBadgeLabel } from '@/components/wallet/utils/header-badge';
+import { mapFieldsToPrimaryHero, mapFieldsToHeaderBadgeCandidates } from '@/components/wallet/utils/field-mappers';
 import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
+import { resolvePillSlot, isBlankField, resolveFieldDisplay } from '@/components/wallet/utils/design-slots';
+import { buildContext } from '@/components/wallet/apple-wallet-helpers';
 import type { UnifiedField } from '@/components/wallet/types/unified-field';
 import type { CardTypeConfig, BarcodeConfig } from '@/components/wallet/types/unified-state';
 import {
@@ -134,6 +135,12 @@ interface PreviewAnatomy {
   cells: Array<{ label: string; value: string }>;
   stampFilled: number;
   stampTotal: number;
+  /**
+   * Accessibility label for the stamp progress grid — describes the GRID
+   * exactly ("Sellos: 3 / 5": 3 filled of 5), never the hero metric (the hero
+   * carries its own label, WD §7.1). A label means exactly what it labels.
+   */
+  progressLabel: string;
   stampShape: StampShape;
   /** Barcode payload — empty means the QR is omitted (the footer stays). */
   barcodeMessage: string;
@@ -340,7 +347,7 @@ function configDetail(config: CardTypeConfig | undefined): string {
 }
 
 /** Type illustration (no design passed): the card-type demo anatomy. */
-function buildIllustration(type: string, t: (key: string) => string): PreviewAnatomy {
+function buildIllustration(type: string, t: (key: string, vars?: Record<string, string | number>) => string): PreviewAnatomy {
   const c = illustrationCopy(type, t);
   return {
     copy: {
@@ -361,6 +368,9 @@ function buildIllustration(type: string, t: (key: string) => string): PreviewAna
     ],
     stampFilled: 3,
     stampTotal: 10,
+    // Same grid label as the designer face (wallet.preview.stampProgress) —
+    // one concept, one label, every surface.
+    progressLabel: t('wallet.preview.stampProgress', { filled: 3, total: 10 }),
     stampShape: 'circle',
     barcodeMessage: c.primaryValue,
     illustration: true,
@@ -371,40 +381,54 @@ function buildIllustration(type: string, t: (key: string) => string): PreviewAna
 function buildDesignAnatomy(
   design: PreviewWalletDesign,
   type: string,
-  t: (key: string) => string,
+  t: (key: string, vars?: Record<string, string | number>) => string,
 ): PreviewAnatomy {
   const platform = design.provider === 'google' ? 'google' : 'apple';
   const fields = design.fields ?? [];
   const config = design.cardTypeConfig;
 
-  // Hero (WD §7.1): the design's own first primary field, then a
-  // cardTypeConfig metric labelled to mean exactly the number shown, then
-  // omit. Both platforms share this anatomy, so they cannot disagree.
+  // WD-5 token parity (utils/design-slots.ts): the wizard resolves template
+  // tokens exactly like the designer previews and the export — a raw
+  // `{{customer.name}}` never renders, and a token with no data counts as an
+  // empty slot (omitted, never invented).
+  const ctx = buildContext(
+    { name: design.name ?? '', description: '', card_type: type },
+    config,
+    undefined,
+    t,
+  );
+
+  // Hero (WD §7.1): the design's own first primary field (blank ⇒ omitted),
+  // then a cardTypeConfig metric labelled to mean exactly the number shown,
+  // then omit. Both platforms share this anatomy, so they cannot disagree.
   const hero = resolveHeroMetric(
     type,
     config,
-    {},
+    ctx,
     t,
     mapFieldsToPrimaryHero(fields, platform),
   );
 
-  // Header pill (WD §7.1): the design's header field, then the cardTypeConfig
-  // badge, then omit.
-  const badgeField = mapFieldsToHeaderBadge(fields, platform);
-  const fieldBadge = badgeField?.value.trim() ? badgeField : undefined;
-  const configBadge =
-    !fieldBadge && config ? resolveHeaderBadgeValue(type, config, t) : '';
+  // Header pill (WD §7.1): the design's first non-blank header field, then
+  // the cardTypeConfig badge, then omit (utils/design-slots.ts).
+  const pill = resolvePillSlot(
+    mapFieldsToHeaderBadgeCandidates(fields, platform),
+    type,
+    config,
+    ctx,
+    t,
+  );
 
-  // Footer cells: the design's secondary/auxiliary fields, empty omitted.
+  // Footer cells: the design's secondary/auxiliary fields, blank omitted.
   const cells = fields
     .filter(
       (f) =>
         (f.fieldGroup === 'secondary' || f.fieldGroup === 'auxiliary') &&
-        f.value.trim() !== '' &&
-        (platform === 'google' ? f.showOnGoogle : f.showOnApple),
+        (platform === 'google' ? f.showOnGoogle : f.showOnApple) &&
+        !isBlankField(f.value, ctx),
     )
     .sort((a, b) => a.order - b.order)
-    .map((f) => ({ label: f.label, value: f.value }))
+    .map((f) => ({ label: f.label, value: resolveFieldDisplay(f.value, f.dataType, ctx) }))
     .slice(0, 2);
 
   // Stamp progress binds the configured state, never a demo count.
@@ -413,8 +437,8 @@ function buildDesignAnatomy(
   return {
     copy: {
       title: design.name?.trim() || typeLabel(type, t),
-      headerLabel: fieldBadge ? fieldBadge.label : configBadge ? resolveHeaderBadgeLabel(type, t) : '',
-      headerValue: fieldBadge ? fieldBadge.value : configBadge,
+      headerLabel: pill?.label ?? '',
+      headerValue: pill?.value ?? '',
       detail: configDetail(config),
       primaryLabel: hero?.label ?? '',
       primaryValue: hero?.value ?? '',
@@ -425,7 +449,15 @@ function buildDesignAnatomy(
     },
     cells,
     stampFilled: stampCfg?.stampsAtIssue ?? 0,
-    stampTotal: stampCfg?.stampsRequired ?? 10,
+    // No configured goal → 0 slots render (the grid is omitted), never a
+    // fabricated "10" (WD-5: a number shown must be the user's number).
+    stampTotal: stampCfg?.stampsRequired ?? 0,
+    // Same grid label as the designer face (wallet.preview.stampProgress):
+    // "Progreso de sellos: 3 de 5" means exactly the slots shown.
+    progressLabel: t('wallet.preview.stampProgress', {
+      filled: stampCfg?.stampsAtIssue ?? 0,
+      total: stampCfg?.stampsRequired ?? 0,
+    }),
     stampShape: (stampCfg?.stampShape as StampShape | undefined) ?? 'circle',
     barcodeMessage: design.barcode?.message.trim() ?? '',
     illustration: false,
@@ -478,11 +510,7 @@ function ApplePassBody({
   passStyleLabel: string;
 }) {
   const palette = getCardPalette(type);
-  const { copy, cells, stampFilled, stampTotal, stampShape, barcodeMessage, illustration } = anatomy;
-  const progressLabel =
-    copy.primaryLabel && copy.primaryValue
-      ? `${copy.primaryLabel}: ${copy.primaryValue}`
-      : copy.primaryValue || copy.primaryLabel;
+  const { copy, cells, stampFilled, stampTotal, stampShape, progressLabel, barcodeMessage, illustration } = anatomy;
 
   return (
     <div
@@ -566,8 +594,9 @@ function ApplePassBody({
         </div>
       ) : null}
 
-      {/* Stamp / progress — real icons, never block glyphs */}
-      {type === 'stamp' ? (
+      {/* Stamp / progress — real icons, never block glyphs. WD-5: no
+          configured goal → no grid, never a fabricated slot count. */}
+      {type === 'stamp' && stampTotal > 0 ? (
         <div className="px-3 py-2">
           <StampProgressGrid
             filled={stampFilled}
@@ -650,12 +679,8 @@ function PassBody({
   passStyleLabel: string;
 }) {
   const bg = walletBackground(theme, bgColor);
-  const { copy, cells, stampFilled, stampTotal, stampShape, barcodeMessage, illustration } = anatomy;
+  const { copy, cells, stampFilled, stampTotal, stampShape, progressLabel, barcodeMessage, illustration } = anatomy;
   const [firstCell, secondCell] = cells;
-  const progressLabel =
-    copy.primaryLabel && copy.primaryValue
-      ? `${copy.primaryLabel}: ${copy.primaryValue}`
-      : copy.primaryValue || copy.primaryLabel;
 
   return (
     <div
@@ -776,7 +801,7 @@ function PassBody({
 
       {/* Type personality visual */}
       <div className="px-3 py-2">
-        {type === 'stamp' ? (
+        {type === 'stamp' && stampTotal > 0 ? (
           <StampProgressGrid
             filled={stampFilled}
             total={stampTotal}

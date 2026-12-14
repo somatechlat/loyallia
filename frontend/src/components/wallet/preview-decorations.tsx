@@ -195,8 +195,10 @@ export function StampGridDecoration({
 /* ── Cashback Card ───────────────────────────────────────────────── */
 
 interface CashbackDecorationProps {
-  percentage: number;
-  tierName: string;
+  /** Configured rate. Omitted with its bar when unset — never invented (WD-5). */
+  percentage?: number;
+  /** Configured tier name. Omitted when unset (WD-5). */
+  tierName?: string;
   color: string;
   coinIcon?: string;
   tierBadge?: string;
@@ -218,13 +220,19 @@ export function CashbackDecoration({ percentage, tierName, color, coinIcon, tier
             <text x="12" y="16" textAnchor="middle" fill="currentColor" fontSize="10" fontWeight="bold">{currencySymbol}</text>
           </svg>
         )}
-        <span className={`${CARD_TYPE_SCALE.sm} font-bold`} style={{ color }}>{percentage}%</span>
+        {percentage != null && (
+          <span className={`${CARD_TYPE_SCALE.sm} font-bold`} style={{ color }}>{percentage}%</span>
+        )}
         {tierBadge && <IconRenderer iconId={tierBadge} className="w-4 h-4" style={{ color }} />}
       </div>
-      <div className="w-full max-w-[140px] h-1.5 rounded-full bg-white/10 overflow-hidden">
-        <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(percentage * 5, 100)}%`, backgroundColor: ringColor }} />
-      </div>
-      <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.8 }}>{tierName}</span>
+      {percentage != null && (
+        <div className="w-full max-w-[140px] h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(percentage * 5, 100)}%`, backgroundColor: ringColor }} />
+        </div>
+      )}
+      {tierName && (
+        <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.8 }}>{tierName}</span>
+      )}
     </div>
   );
 }
@@ -232,7 +240,8 @@ export function CashbackDecoration({ percentage, tierName, color, coinIcon, tier
 /* ── Coupon Card ─────────────────────────────────────────────────── */
 
 interface CouponDecorationProps {
-  discount: number;
+  /** Configured discount. The badge is omitted when unset — never invented (WD-5). */
+  discount?: number;
   discountType: string;
   /** Configured coupon end date. The validity line is omitted when unset. */
   validUntil?: string;
@@ -260,7 +269,11 @@ function CutLinePreview({ style }: { style: string }) {
 
 export function CouponDecoration({ discount, discountType, validUntil, color, cutLineStyle, discountBadgeStyle, offerTag }: CouponDecorationProps) {
   const { t } = useI18n();
-  const displayValue = discountType === 'percentage' ? `${discount}%` : `${t('wallet.studio.currency.symbol')}${discount}`;
+  const displayValue = discount == null
+    ? ''
+    : discountType === 'percentage'
+      ? `${discount}%`
+      : `${t('wallet.studio.currency.symbol')}${discount}`;
   const badgeStyle = discountBadgeStyle || 'pill';
 
   const badgeClass = {
@@ -277,9 +290,11 @@ export function CouponDecoration({ discount, discountType, validUntil, color, cu
           <CutLinePreview style={cutLineStyle} />
         </div>
       )}
-      <div className={`flex items-center justify-center ${badgeClass}`} style={{ backgroundColor: badgeStyle === 'circle' ? 'transparent' : `${color}20`, border: badgeStyle === 'circle' ? `2px solid ${color}` : 'none' }}>
-        <span className={`${CARD_TYPE_SCALE.sm} font-bold`} style={{ color }}>{displayValue}</span>
-      </div>
+      {discount != null && (
+        <div className={`flex items-center justify-center ${badgeClass}`} style={{ backgroundColor: badgeStyle === 'circle' ? 'transparent' : `${color}20`, border: badgeStyle === 'circle' ? `2px solid ${color}` : 'none' }}>
+          <span className={`${CARD_TYPE_SCALE.sm} font-bold`} style={{ color }}>{displayValue}</span>
+        </div>
+      )}
       {offerTag && (
         <span className={`${CARD_TYPE_SCALE.xs} px-1.5 py-0.5 rounded-full bg-white/10`} style={{ color }}>{offerTag}</span>
       )}
@@ -304,7 +319,8 @@ export function CouponDecoration({ discount, discountType, validUntil, color, cu
 /* ── VIP Membership Card ─────────────────────────────────────────── */
 
 interface VIPMembershipDecorationProps {
-  tierName: string;
+  /** Configured membership name. Omitted when unset — never invented (WD-5). */
+  tierName?: string;
   perks: string[];
   color: string;
   crownIcon?: string;
@@ -340,7 +356,9 @@ export function VIPMembershipDecoration({ tierName, perks, color, crownIcon, mem
             <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
           </svg>
         )}
-        <span className={`${CARD_TYPE_SCALE.xs} font-bold uppercase tracking-wider`} style={{ color: badgeColor }}>{tierName}</span>
+        {tierName && (
+          <span className={`${CARD_TYPE_SCALE.xs} font-bold uppercase tracking-wider`} style={{ color: badgeColor }}>{tierName}</span>
+        )}
       </div>
       {perks.length > 0 && (
         <div className="flex flex-wrap gap-1 justify-center">
@@ -402,7 +420,8 @@ interface ReferralPassDecorationProps {
   /** Designer-entered referral code pattern. Omitted from the chip when unset. */
   code?: string;
   referralsMade: number;
-  maxReferrals: number;
+  /** Configured goal. The fraction + bar are omitted when unset (WD-5). */
+  maxReferrals?: number;
   color: string;
   referralIcon?: string;
   shareButtonColor?: string;
@@ -412,7 +431,7 @@ interface ReferralPassDecorationProps {
 
 export function ReferralPassDecoration({ code, referralsMade, maxReferrals, color, referralIcon, shareButtonColor, rewardBadgeIcon, friendAvatarPlaceholder }: ReferralPassDecorationProps) {
   const { t } = useI18n();
-  const progress = maxReferrals > 0 ? (referralsMade / maxReferrals) * 100 : 0;
+  const progress = maxReferrals != null && maxReferrals > 0 ? (referralsMade / maxReferrals) * 100 : 0;
   const barColor = shareButtonColor || color;
   return (
     <div className="flex flex-col items-center gap-1.5 py-2">
@@ -434,15 +453,21 @@ export function ReferralPassDecoration({ code, referralsMade, maxReferrals, colo
         )}
         {rewardBadgeIcon && <IconRenderer iconId={rewardBadgeIcon} className="w-3 h-3 object-contain" />}
       </div>
-      <div className="flex items-center gap-1 w-full max-w-[140px]">
-        {friendAvatarPlaceholder && (
-          <IconRenderer iconId={friendAvatarPlaceholder} className="w-3 h-3 rounded-full object-contain" style={{ opacity: 0.7 }} />
-        )}
-        <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
-          <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: barColor }} />
+      {maxReferrals != null && (
+        <div className="flex items-center gap-1 w-full max-w-[140px]">
+          {friendAvatarPlaceholder && (
+            <IconRenderer iconId={friendAvatarPlaceholder} className="w-3 h-3 rounded-full object-contain" style={{ opacity: 0.7 }} />
+          )}
+          <div className="flex-1 h-1 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: barColor }} />
+          </div>
         </div>
-      </div>
-      <span className={`${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.7 }}>{referralsMade} / {maxReferrals} {t('wallet.preview.referrals')}</span>
+      )}
+      {/* "X / Y referidos" only with a configured goal — a fabricated "5"
+          would be invented data (WD-5). */}
+      {maxReferrals != null && (
+        <span className={`${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.7 }}>{referralsMade} / {maxReferrals} {t('wallet.preview.referrals')}</span>
+      )}
     </div>
   );
 }
@@ -559,8 +584,10 @@ export function AffiliateDecoration({ code, color, referralChainIcon, badgeColor
 /* ── Corporate Discount Card ─────────────────────────────────────── */
 
 interface CorporateDiscountDecorationProps {
-  companyName: string;
-  discountPercentage: number;
+  /** Configured company name. Omitted when unset — never invented (WD-5). */
+  companyName?: string;
+  /** Configured corporate rate. Omitted when unset (WD-5). */
+  discountPercentage?: number;
   color: string;
   companyLogoUrl?: string;
   buildingIcon?: string;
@@ -590,10 +617,16 @@ export function CorporateDiscountDecoration({ companyName, discountPercentage, c
             <path d="M10 13h4" />
           </svg>
         )}
-        <div className="flex flex-col">
-          <span className={`${CARD_TYPE_SCALE.xs} font-semibold`} style={{ color: accentColor }}>{companyName}</span>
-          <span className={`${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.8 }}>{discountPercentage}% {t('wallet.preview.discount')}</span>
-        </div>
+        {(companyName || discountPercentage != null) && (
+          <div className="flex flex-col">
+            {companyName && (
+              <span className={`${CARD_TYPE_SCALE.xs} font-semibold`} style={{ color: accentColor }}>{companyName}</span>
+            )}
+            {discountPercentage != null && (
+              <span className={`${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.8 }}>{discountPercentage}% {t('wallet.preview.discount')}</span>
+            )}
+          </div>
+        )}
         {securitySeal && (
           <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" style={{ color: accentColor, opacity: 0.75 }}>
             <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
@@ -610,8 +643,10 @@ export function CorporateDiscountDecoration({ companyName, discountPercentage, c
 /* ── Multipass Card ──────────────────────────────────────────────── */
 
 interface MultipassDecorationProps {
-  remaining: number;
-  total: number;
+  /** Uses left on the card. Defaults to `total` (fresh card) when unset. */
+  remaining?: number;
+  /** Configured bundle size. The indicators are omitted when unset (WD-5). */
+  total?: number;
   color: string;
   ticketGraphic?: string;
   punchIcon?: string;
@@ -621,7 +656,9 @@ interface MultipassDecorationProps {
 
 export function MultipassDecoration({ remaining, total, color, ticketGraphic, punchIcon, bundleBadgeStyle, indicatorStyle }: MultipassDecorationProps) {
   const { t } = useI18n();
-  const progress = total > 0 ? (remaining / total) * 100 : 0;
+  // Fresh card: all bundled uses still on the card (documented state).
+  const left = remaining ?? total ?? 0;
+  const progress = total != null && total > 0 ? (left / total) * 100 : 0;
   const style = indicatorStyle || bundleBadgeStyle || 'numeric';
 
   return (
@@ -637,32 +674,36 @@ export function MultipassDecoration({ remaining, total, color, ticketGraphic, pu
             <path d="M12 14h4" />
           </svg>
         )}
-        {style === 'visual' ? (
+        {total != null && (style === 'visual' ? (
           <div className="flex gap-0.5">
             {Array.from({ length: Math.min(total, 10) }).map((_, i) => (
               <div
                 key={i}
                 className="w-2 h-2 rounded-full"
                 style={{
-                  backgroundColor: i < remaining ? color : 'transparent',
+                  backgroundColor: i < left ? color : 'transparent',
                   border: `1px solid ${color}`,
-                  opacity: i < remaining ? 1 : 0.55,
+                  opacity: i < left ? 1 : 0.55,
                 }}
               />
             ))}
           </div>
         ) : (
           <>
-            <span className={`${CARD_TYPE_SCALE.sm} font-bold`} style={{ color }}>{remaining}</span>
+            <span className={`${CARD_TYPE_SCALE.sm} font-bold`} style={{ color }}>{left}</span>
             <span className={`${CARD_TYPE_SCALE.xs}`} style={{ color, opacity: 0.7 }}>/ {total}</span>
           </>
-        )}
+        ))}
         {punchIcon && <IconRenderer iconId={punchIcon} className="w-3 h-3 object-contain" />}
       </div>
-      <div className="w-full max-w-[140px] h-1 rounded-full bg-white/10 overflow-hidden">
-        <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: color }} />
-      </div>
-      <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.7 }}>{t('wallet.preview.remainingUses')}</span>
+      {total != null && (
+        <>
+          <div className="w-full max-w-[140px] h-1 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, backgroundColor: color }} />
+          </div>
+          <span className={`${CARD_TYPE_SCALE.xs} uppercase tracking-wider`} style={{ color, opacity: 0.7 }}>{t('wallet.preview.remainingUses')}</span>
+        </>
+      )}
     </div>
   );
 }

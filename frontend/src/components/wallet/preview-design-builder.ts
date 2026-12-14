@@ -5,7 +5,7 @@
 
 import type { WalletPassStudioState, BarcodeFormat } from '@/components/wallet/types/unified-state';
 import { getStudioSeedColors } from '@/components/wallet/design-system';
-import { mapFieldsToApple, mapFieldsToGoogleRows, mapFieldsToPrimaryHero, mapFieldsToHeaderBadge } from '@/components/wallet/utils/field-mappers';
+import { mapFieldsToApple, mapFieldsToGoogleRows, mapFieldsToPrimaryHero, mapFieldsToHeaderBadge, mapFieldsToHeaderBadgeCandidates } from '@/components/wallet/utils/field-mappers';
 
 type TextAlignment =
   | 'PKTextAlignmentLeft'
@@ -172,6 +172,9 @@ export function buildWalletDesignFromState(state: WalletPassStudioState) {
     })),
     googlePrimaryField: primaryHero,
     googleHeaderBadge: headerBadge,
+    // The pill's candidate list (first non-blank wins — WD-5), so the Google
+    // face badges the card with the same field the Apple face does.
+    googleHeaderBadgeCandidates: mapFieldsToHeaderBadgeCandidates(state.fields, 'google'),
     // Palette channel consumed by the Apple face (resolveAppleFace) and the
     // Google surface text/label colours — see resolvePreviewColorChannels.
     studioColors: colorChannels.studioColors,

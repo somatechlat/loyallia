@@ -82,9 +82,11 @@ describe('WalletPreviewContent binds real designer data', () => {
     expect(screen.getByText('Ana')).toBeTruthy();
     expect(screen.getByText('VÁLIDA')).toBeTruthy();
     expect(screen.getByText('Dic 2026')).toBeTruthy();
-    // Progress binds the configured state (3 of 5), never a demo count
+    // Progress binds the configured state (3 of 5), never a demo count — and
+    // the grid carries its own label (wallet.preview.stampProgress, shared
+    // with the designer face), never the hero's.
     const grid = screen.getByTestId('stamp-progress-grid');
-    expect(grid.getAttribute('aria-label')).toBe('SELLOS: 3/5');
+    expect(grid.getAttribute('aria-label')).toBe('Progreso de sellos: 3 de 5');
     expect(grid.querySelectorAll('svg').length).toBe(5);
     expect(filledSlotCount()).toBe(3);
     // Barcode carries the real payload
@@ -139,12 +141,15 @@ describe('WalletPreviewContent binds real designer data', () => {
     };
     renderWith(<WalletPreviewContent type="stamp" walletDesign={design} />);
 
-    // Rule 2 hero: the configured stamp state, labelled to mean exactly it.
+    // Rule 2 hero + pill: the configured stamp state, labelled to mean exactly
+    // it (WD §7.1 — hero *Sellos acumulados*, pill *Sellos*).
     expect(screen.getByText('Tarjeta de Sellos')).toBeTruthy();
-    expect(screen.getAllByText('3/5').length).toBe(2); // hero + pill share the metric
-    expect(screen.getAllByText('Sellos').length).toBe(2);
-    // Progress still binds the config.
-    expect(screen.getByTestId('stamp-progress-grid').getAttribute('aria-label')).toBe('Sellos: 3/5');
+    expect(screen.getAllByText('3 / 5').length).toBe(2); // hero + pill share the metric
+    expect(screen.getByText('Sellos acumulados')).toBeTruthy();
+    expect(screen.getByText('Sellos')).toBeTruthy();
+    // Progress still binds the config — the grid label means exactly the
+    // slots shown (wallet.preview.stampProgress, shared with the designer face).
+    expect(screen.getByTestId('stamp-progress-grid').getAttribute('aria-label')).toBe('Progreso de sellos: 3 de 5');
   });
 
   it('never invents a gift hero from denominations (WD-5)', () => {

@@ -1,7 +1,7 @@
 /**
  * Google progress grid: configured stamp shape + colour render in the
- * preview, and the grid NEVER collapses to an empty row (missing/zero
- * totals fall back to 10 slots).
+ * preview, and a missing/zero goal OMITS the meter — the grid never
+ * fabricates slots (WD-5: every number shown is the user's number).
  */
 import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
@@ -60,11 +60,11 @@ describe('GoogleWalletCard progress grid', () => {
     expect(progress.querySelectorAll('svg').length).toBe(4);
   });
 
-  it('never vanishes: a missing/zero stampsRequired falls back to 10 slots', () => {
+  it('omits the meter when the goal is missing/zero — never fabricates slots (WD-5)', () => {
+    // A grid of 10 invented slots would claim a 10-stamp goal the business
+    // never set. With no configured goal the meter is omitted entirely.
     renderCard(stampConfig({ stampsAtIssue: 1, stampsRequired: 0 }));
-    const progress = screen.getByTestId('google-progress');
-    expect(progress).toBeTruthy();
-    expect(progress.querySelectorAll('svg').length).toBe(10);
+    expect(screen.queryByTestId('google-progress')).toBeNull();
   });
 
   it('honours the configured stamp shape', () => {

@@ -1,14 +1,26 @@
 /**
  * Hero metric resolution (WD-5 / WD §7.1).
  *
- * Single source of truth for "what is the big number on the card face",
- * shared by the Google designer preview and the wizard mini preview so the
- * two surfaces can never disagree:
+ * Single source of truth for "the face's one big value", shared by the Apple
+ * preview, the Google preview and the wizard mini preview — and mirrored
+ * byte-for-byte by the export builders
+ * (`backend/apps/customers/pass_engine/preview_slots.py`; the parity tests pin
+ * both sides) — so no two surfaces can ever disagree about the card's
+ * headline value:
  *
- *  1. the design's own first primary-group field (the business's data);
- *  2. a `cardTypeConfig`-derived metric labelled to mean exactly the number
- *     shown;
- *  3. no hero at all — empty is omitted, never invented.
+ *  1. the design's own first primary-group field (the business's data) —
+ *     skipped when its resolved value is blank, exactly like every other
+ *     field (WD-5 blank rule, `utils/design-slots.ts`);
+ *  2. a `cardTypeConfig`-derived metric, labelled so the label means exactly
+ *     the number shown (WD §7.1): stamp → `stampsAtIssue / stampsRequired`
+ *     (*Sellos acumulados*), cashback → `cashbackPercentage` (*Reembolso*),
+ *     coupon → `discountValue` (*Oferta*), discount → first tier percentage
+ *     (*Descuento actual*), corporate → percentage, multipass → `bundleSize`
+ *     (*Pases incluidos*), VIP → `membershipName`, referral/affiliate → the
+ *     customer's real code (system data);
+ *  3. no hero at all — empty is omitted, never invented. With no
+ *    `cardTypeConfig` there is no metric; a sample code, a `0.00` balance or a
+ *    relabelled number is invented data and forbidden.
  */
 
 import type { CardTypeConfig } from '@/components/wallet/types/unified-state';
@@ -37,35 +49,43 @@ export function resolveHeroMetric(
   primaryField?: HeroField,
 ): HeroMetric | undefined {
   const symbol = t('wallet.studio.currency.symbol');
-  // WD-5 ordering: the user's own primary field is the hero. Only fall back to
-  // a cardTypeConfig-derived metric when the design defines no primary field,
-  // so Apple and Google can never disagree about the card's headline value.
+  // WD-5 ordering: the user's own primary field is the hero — when its
+  // RESOLVED value is non-blank. A token that resolves to no data is the same
+  // "no data" case as no field at all, so it falls through to the derived
+  // metric instead of rendering a label over an empty body.
   if (primaryField) {
-    return {
-      value: formatFieldValue(
-        resolveLegacyTemplate(primaryField.value, ctx),
-        primaryField.dataType ?? 'text'
-      ),
-      label: primaryField.displayName || primaryField.label,
-    };
+    const value = formatFieldValue(
+      resolveLegacyTemplate(primaryField.value, ctx),
+      primaryField.dataType ?? 'text'
+    );
+    if (value.trim() !== '') {
+      return {
+        value,
+        label: primaryField.displayName || primaryField.label,
+      };
+    }
   }
-  // A Google GiftCardClass headline is a balance. Show one only when the
-  // context carries a real balance — never a fabricated "0.00".
+  // Derived fallback: a metric from the user's own cardTypeConfig, labelled to
+  // mean exactly the number shown (WD §7.1). No config, no metric: the hero is
+  // omitted — never a fabricated number.
   switch (cardType) {
     case 'stamp': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'stamp' }> | undefined;
-      const at = cfg?.stampsAtIssue ?? 0;
-      const req = cfg?.stampsRequired ?? 10;
-      return { value: `${at}/${req}`, label: t('wallet.preview.defaultHeader.stamp') };
+      if (!cfg) return undefined;
+      const at = cfg.stampsAtIssue ?? 0;
+      const req = cfg.stampsRequired;
+      if (req == null) return undefined;
+      return { value: `${at} / ${req}`, label: t('wallet.preview.stampAccumulated') };
     }
     case 'cashback': {
       // Derived fallback (no user primary field): the RATE is the only headline
       // number the config actually carries — a balance is runtime customer data
       // the business has not supplied, so it must not be invented. When the
       // business does define a primary field (their real balance), that wins
-      // via `googlePrimaryField`.
+      // above.
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'cashback' }> | undefined;
-      const pct = cfg?.cashbackPercentage ?? 5;
+      const pct = cfg?.cashbackPercentage;
+      if (pct == null) return undefined;
       return {
         value: `${pct}%`,
         label: t('wallet.preview.defaultHeader.cashbackRate'),
@@ -73,7 +93,8 @@ export function resolveHeroMetric(
     }
     case 'coupon': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'coupon' }> | undefined;
-      const val = cfg?.discountValue ?? 10;
+      const val = cfg?.discountValue;
+      if (val == null) return undefined;
       const type = cfg?.discountType ?? 'percentage';
       return {
         value: type === 'percentage' ? `${val}%` : `${symbol}${val.toFixed(2)}`,
@@ -82,9 +103,8 @@ export function resolveHeroMetric(
     }
     case 'discount': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'discount' }> | undefined;
-      const firstTier = cfg?.tiers?.[0];
-      const pct = firstTier?.discountPercentage ?? (ctx.discount_percentage ? Number(ctx.discount_percentage) : undefined);
-      // No configured tier and no system value → omit, never invent a rate.
+      const pct = cfg?.tiers?.[0]?.discountPercentage;
+      // No configured tier → omit, never invent a rate (WD-5).
       if (pct == null) return undefined;
       return { value: `${pct}%`, label: t('wallet.preview.currentDiscount') };
     }
@@ -97,15 +117,19 @@ export function resolveHeroMetric(
     }
     case 'vip_membership': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'vip_membership' }> | undefined;
-      return {
-        value: cfg?.membershipName || t('wallet.studio.vip.defaultName'),
-        label: t('wallet.preview.membership'),
-      };
+      const name = cfg?.membershipName?.trim();
+      // No configured name → omit; a default "Membresía VIP" would be invented
+      // copy (WD-5).
+      if (!name) return undefined;
+      return { value: name, label: t('wallet.preview.membership') };
     }
     case 'referral_pass': {
-      const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'referral_pass' }> | undefined;
-      const maxRef = cfg?.maxReferralsPerCustomer ?? 5;
-      return { value: `${cfg?.referralsMade ?? 0}/${maxRef}`, label: t('wallet.preview.defaultHeader.referral') };
+      // `referralCodePattern` is a generation format ("REF-{name}-{number}"),
+      // not a displayable code — printing it shows braces on the card. Only
+      // the customer's real code (system data) may be the hero.
+      const code = (ctx.referral_code ?? '').trim();
+      if (!code) return undefined;
+      return { value: code, label: t('wallet.preview.referralCode') };
     }
     case 'multipass': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'multipass' }> | undefined;
@@ -116,24 +140,24 @@ export function resolveHeroMetric(
       return { value: String(size), label: t('wallet.preview.passesIncluded') };
     }
     case 'affiliate': {
-      // `affiliateCodePattern` is a generation format, not a displayable code —
-      // printing it shows braces on the card. Only the affiliate's real code
-      // (system data) may be the hero.
-      const code = ctx.affiliate_code;
+      // `affiliateCodePattern` is a generation format, not a displayable code.
+      // Only the affiliate's real code (system data) may be the hero.
+      const code = (ctx.affiliate_code ?? '').trim();
       if (!code) return undefined;
       return { value: code, label: t('wallet.preview.affiliateCode') };
     }
     case 'corporate_discount': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'corporate_discount' }> | undefined;
+      const pct = cfg?.corporateDiscountPercentage;
+      if (pct == null) return undefined;
       return {
-        value: `${cfg?.corporateDiscountPercentage ?? 10}%`,
+        value: `${pct}%`,
         label: t('wallet.preview.corporateDiscount'),
       };
     }
     default:
-      // No cardType match means no configured headline value — there is
-      // nothing real to show, so there is no hero (WD-5: omit, never invent).
+      // Unmapped card type: nothing real to show, so there is no hero
+      // (WD-5: omit, never invent).
       return undefined;
   }
 }
-

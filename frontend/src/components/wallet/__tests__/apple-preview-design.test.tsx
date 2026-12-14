@@ -50,8 +50,8 @@ describe('AppleWalletCard design-system presentation', () => {
         deviceFrame={false}
       />,
     );
-    // Hero: 3 / 5 at CARD_TYPE_SCALE.xl
-    expect(screen.getByText('3 / 5')).toBeTruthy();
+    // Hero: 3 / 5 at CARD_TYPE_SCALE.xl (the derived pill shares the metric)
+    expect(screen.getByTestId('apple-primary-field').textContent).toContain('3 / 5');
     expect(screen.getByTestId('apple-primary-field')).toBeTruthy();
     // Real stamp icons, not block glyphs
     expect(screen.getByTestId('stamp-progress-grid')).toBeTruthy();

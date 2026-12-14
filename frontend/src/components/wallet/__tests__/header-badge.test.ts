@@ -33,7 +33,7 @@ describe('resolveHeaderBadgeValue', () => {
       stampColor: '',
       stampGridLayout: '5x2',
     };
-    expect(resolveHeaderBadgeValue('stamp', cfg, t)).toBe('3/10');
+    expect(resolveHeaderBadgeValue('stamp', cfg, t)).toBe('3 / 10');
   });
 
   it('derives the coupon badge from discount type and value', () => {
@@ -81,8 +81,11 @@ describe('resolveHeaderBadgeValue', () => {
     expect(resolveHeaderBadgeValue('unknown_type', undefined, t)).toBe('');
   });
 
-  it('falls back to zero-state numbers when config is missing (never blank card)', () => {
-    expect(resolveHeaderBadgeValue('stamp', undefined, t)).toBe('0/10');
+  it('omits the badge when config is missing — never invents numbers (WD-5)', () => {
+    // "0 / 10" with no config would invent the 10: the goal is the user's
+    // number, and with no cardTypeConfig there is no number to show. The pill
+    // is omitted rather than filled with invented copy (WD §7.1 rule 3).
+    expect(resolveHeaderBadgeValue('stamp', undefined, t)).toBe('');
   });
 
   it('never invents a gift denomination — the value is the hero\'s job', () => {

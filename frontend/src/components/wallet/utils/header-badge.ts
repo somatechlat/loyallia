@@ -37,8 +37,10 @@ export function resolveHeaderBadgeValue(
     case 'stamp': {
       const cfg = configOf(config, 'stamp');
       const stampsAt = cfg?.stampsAtIssue ?? 0;
-      const stampsReq = cfg?.stampsRequired ?? 10;
-      return `${stampsAt}/${stampsReq}`;
+      const stampsReq = cfg?.stampsRequired;
+      // No configured goal → no badge: "0 / 10" would invent the 10 (WD-5).
+      if (stampsReq == null) return '';
+      return `${stampsAt} / ${stampsReq}`;
     }
     case 'cashback': {
       // The badge is the cashback RATE ("5% BACK" on the mockups) — the balance
@@ -69,7 +71,10 @@ export function resolveHeaderBadgeValue(
     }
     case 'referral_pass': {
       const cfg = configOf(config, 'referral_pass');
-      const maxRef = cfg?.maxReferralsPerCustomer ?? 5;
+      const maxRef = cfg?.maxReferralsPerCustomer;
+      // No configured goal → no badge: a fabricated "5" would be invented
+      // data (WD-5).
+      if (maxRef == null) return '';
       return `${cfg?.referralsMade ?? 0} / ${maxRef}`;
     }
     case 'discount': {

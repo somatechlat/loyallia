@@ -13,8 +13,7 @@ import { useI18n } from '@/lib/i18n';
 import { useOptionalAuth } from '@/lib/auth';
 import { resolveLegacyTemplate, buildContext } from '@/components/wallet/apple-wallet-helpers';
 import { visibleBackLinks } from '@/components/wallet/utils/back-content-defaults';
-import { resolveHeaderBadgeValue } from '@/components/wallet/utils/header-badge';
-import { formatFieldValue } from '@/components/wallet/utils/field-formatting';
+import { resolvePillSlot, isBlankField, resolveFieldDisplay } from '@/components/wallet/utils/design-slots';
 import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
 import { applyCropStyle, cropToStyle, type ImageCrop } from '@/components/wallet/utils/crop-style';
 import { StampIcon, type StampShape, type StampGlyph } from '@/components/ui/StampIcons';
@@ -99,9 +98,15 @@ interface PreviewWalletDesign {
    */
   googlePrimaryField?: PreviewGoogleFieldItem;
   /**
-   * The design's header-group field that owns the pill — the same field the
-   * Apple pill shows (mapFieldsToHeaderBadge), so both platforms badge the
-   * card with the same value.
+   * The design's header-group fields visible on Google, in design order — the
+   * pill's candidate list (`resolvePillSlot` picks the first non-blank, the
+   * same field the Apple pill shows).
+   */
+  googleHeaderBadgeCandidates?: PreviewGoogleFieldItem[];
+  /**
+   * The design's first header-group field (mapFieldsToHeaderBadge) — kept for
+   * callers that need the raw first field; the pill itself resolves from
+   * `googleHeaderBadgeCandidates`.
    */
   googleHeaderBadge?: PreviewGoogleFieldItem;
   google?: PreviewGoogleIdentity;
@@ -121,24 +126,6 @@ function resolvePassKind(cardType: string, override?: string): GooglePassKind {
     return raw;
   }
   return 'GenericClass';
-}
-
-function getGoogleSampleValue(fieldPath: string, ctx: Record<string, string | undefined>, t: (key: string) => string): string {
-  // WD-5 data binding: every sample resolves to the shared preview context
-  // (designer input / system data) — never an invented literal.
-  const map: Record<string, string> = {
-    'object.accountName': ctx.customer_name || t('wallet.preview.customer'),
-    'object.loyaltyPoints.balance': ctx.points_balance ?? '0',
-    'object.loyaltyPoints.label': t('wallet.preview.points'),
-    'object.secondaryLoyaltyPoints.balance': ctx.points_balance ?? '0',
-    'object.secondaryLoyaltyPoints.label': t('wallet.preview.stars'),
-    'class.rewardsTier': ctx.current_tier || t('wallet.studio.vip.badgeBronze'),
-    'class.rewardsTierLabel': t('wallet.preview.tier'),
-    'class.programName': ctx.program_name || t('wallet.preview.programName'),
-    'class.issuerName': ctx.business_name || t('wallet.preview.business'),
-    'object.balance.money': `${t('wallet.studio.currency.symbol')}${ctx.balance ?? '0.00'}`,
-  };
-  return map[fieldPath] || ctx[fieldPath.replace(/\./g, '_')] || '—';
 }
 
 
@@ -165,10 +152,11 @@ interface ProgressMetric {
  * @param {number} fallback - Count to use when the value is unusable
  * @returns {number} A positive integer slot count
  */
-function slotCount(value: number | undefined, fallback: number): number {
+/** A configured positive integer, or null — never a fabricated default (WD-5). */
+function positiveInt(value: number | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? Math.floor(value)
-    : fallback;
+    : null;
 }
 
 function resolveProgressMetric(
@@ -182,20 +170,25 @@ function resolveProgressMetric(
   switch (cardType) {
     case 'stamp': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'stamp' }> | undefined;
+      // WD-5: no configured goal → no meter — never a fabricated slot count.
+      const total = positiveInt(cfg?.stampsRequired);
+      if (total == null) return null;
       return {
         filled: cfg?.stampsAtIssue ?? 0,
-        total: slotCount(cfg?.stampsRequired, 10),
+        total,
         label: t('wallet.preview.stampAccumulated'),
         shape: cfg?.stampShape ?? 'circle',
         stampColor: cfg?.stampColor,
         emptyGlyph: cfg?.stampIcon ? { icon: cfg.stampIcon, crop: cfg.stampIconCrop } : undefined,
         filledGlyph: cfg?.stampFilledIcon ? { icon: cfg.stampFilledIcon, crop: cfg.stampFilledIconCrop } : undefined,
-        columns: getStampGridColumns(cfg?.stampGridLayout, slotCount(cfg?.stampsRequired, 10)),
+        columns: getStampGridColumns(cfg?.stampGridLayout, total),
       };
     }
     case 'referral_pass': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'referral_pass' }> | undefined;
-      const total = slotCount(cfg?.maxReferralsPerCustomer, 5);
+      // WD-5: no configured goal → no meter — never a fabricated "5".
+      const total = positiveInt(cfg?.maxReferralsPerCustomer);
+      if (total == null) return null;
       // Filled = referrals made — the preview state the designer sets
       // (`referralsMade`, default 0 on a fresh pass).
       const made = Math.min(Math.max(0, Math.floor(cfg?.referralsMade ?? 0)), total);
@@ -207,7 +200,9 @@ function resolveProgressMetric(
     }
     case 'multipass': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'multipass' }> | undefined;
-      const total = slotCount(cfg?.bundleSize, 10);
+      // WD-5: no configured bundle → no meter — never a fabricated "10".
+      const total = positiveInt(cfg?.bundleSize);
+      if (total == null) return null;
       // Filled = uses STILL on the card (the asset held), named exactly by the
       // "Usos restantes" label. `usesRemaining` is the designer's preview
       // state; a fresh card has all its uses left.
@@ -222,9 +217,12 @@ function resolveProgressMetric(
     }
     case 'coupon': {
       const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'coupon' }> | undefined;
+      // WD-5: no configured usage limit → no meter ("0 / 1" would invent the 1).
+      const total = positiveInt(cfg?.usageLimitPerCustomer);
+      if (total == null) return null;
       return {
         filled: 0,
-        total: slotCount(cfg?.usageLimitPerCustomer, 1),
+        total,
         label: t('wallet.preview.uses'),
       };
     }
@@ -249,8 +247,9 @@ function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampC
   // no per-slot shape control — the shape/colour configuration is honoured
   // here in the studio preview (and mirrored by the Apple pass builder), while
   // the Google class keeps the numeric `loyaltyPoints` label.
-  // The grid must never vanish: unusable totals fall back to 10 slots.
-  const slots = progressSlots(filled, slotCount(total, 10));
+  // `total` is a configured goal (resolveProgressMetric omits the meter when
+  // there is none) — the grid never fabricates slots (WD-5).
+  const slots = progressSlots(filled, total);
   return (
     <div className={CARD_SPACE.sm} data-testid="google-progress">
       <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: palette.textMuted }}>
@@ -424,7 +423,16 @@ export function GoogleWalletCard({
   const ctx = buildContext(form, cardTypeConfig, customerName, t, auth?.user?.tenant_name);
   const passKind = resolvePassKind(form.card_type, walletDesign?.google?.passType);
   const programName = walletDesign?.google?.programName || form.name || t('wallet.preview.programName');
-  const messages = walletDesign?.google?.messages ?? walletDesign?.googleAdvanced?.messages ?? [];
+  const rawMessages = walletDesign?.google?.messages ?? walletDesign?.googleAdvanced?.messages ?? [];
+  // WD-5 blank rule + token parity (utils/design-slots.ts): message text
+  // resolves exactly like field values, and a chip with neither header nor
+  // body is omitted — the Google export omits the same module.
+  const messages: PreviewGoogleMessage[] = rawMessages
+    .map((m) => ({
+      header: resolveLegacyTemplate(m.header ?? '', ctx),
+      body: resolveLegacyTemplate(m.body ?? '', ctx),
+    }))
+    .filter((m) => m.header.trim() !== '' || m.body.trim() !== '');
   const hero = resolveHeroMetric(
     form.card_type,
     cardTypeConfig,
@@ -432,17 +440,16 @@ export function GoogleWalletCard({
     t,
     walletDesign?.googlePrimaryField,
   );
-  // WD-5 ordering: the pill is the design's OWN header field when it has one
-  // (the same field Apple's pill shows), else a status/offer derived from the
-  // designer's config (utils/header-badge.ts). It never repeats the card-type
-  // label sitting under the program name.
-  const headerBadgeField = walletDesign?.googleHeaderBadge;
-  const headerBadge = headerBadgeField
-    ? formatFieldValue(
-        resolveLegacyTemplate(headerBadgeField.value, ctx),
-        headerBadgeField.dataType ?? 'text'
-      )
-    : resolveHeaderBadgeValue(form.card_type, cardTypeConfig, t);
+  // WD §7.1 ordering — shared with the Apple face (utils/design-slots.ts):
+  // the pill is the design's OWN header field when its resolved value is
+  // non-blank (the same field Apple's pill shows), else a status/offer derived
+  // from the designer's config, else no pill at all. It never repeats the
+  // card-type label sitting under the program name.
+  const badgeCandidates =
+    walletDesign?.googleHeaderBadgeCandidates ??
+    (walletDesign?.googleHeaderBadge ? [walletDesign.googleHeaderBadge] : []);
+  const pillField = badgeCandidates.find((f) => !isBlankField(f.value, ctx));
+  const pill = resolvePillSlot(badgeCandidates, form.card_type, cardTypeConfig, ctx, t);
 
   // B.7.3 stamp-area colour ("fondo debajo de los sellos") on the progress
   // zone: falls back to the central background, and yields entirely to a
@@ -462,14 +469,16 @@ export function GoogleWalletCard({
   // every field in `rows` (Google's textModulesData is its only home there);
   // this is a preview-face concern only.
   const hiddenIds = new Set(
-    [walletDesign?.googlePrimaryField?.id, walletDesign?.googleHeaderBadge?.id].filter(
+    [walletDesign?.googlePrimaryField?.id, pillField?.id].filter(
       (id): id is string => Boolean(id)
     )
   );
   const visibleRows = (googleRows ?? [])
     .map((row) => ({
       ...row,
-      items: row.items.filter((item) => !hiddenIds.has(item.id)),
+      // WD-5 blank rule (utils/design-slots.ts): a row whose resolved value is
+      // blank is omitted — exactly what the Google export omits.
+      items: row.items.filter((item) => !hiddenIds.has(item.id) && !isBlankField(item.value, ctx)),
     }))
     .filter((row) => row.items.length > 0);
   const hasCustomRows = visibleRows.length > 0;
@@ -482,6 +491,12 @@ export function GoogleWalletCard({
    * no invented tiers ("Bronze"), no hardcoded dates ("31/12/2025"), and the
    * label must mean exactly the number shown — a minimum purchase is not a
    * balance ("Saldo") and a bundle size is not remaining uses.
+   *
+   * WD §7.1 slot ownership: the rows never repeat what another slot owns —
+   * the hero metric (stamp count, rate, offer, tier %, code, bundle size),
+   * the pill (referral count), the title (program name / card name) or the
+   * description block. A metric printed twice is the "overlap" this face is
+   * graded on.
    */
   function buildDefaultRows(cardType: string, config: CardTypeConfig | undefined): Array<{ label: string; value: string }> {
     const rows: Array<{ label: string; value: string }> = [
@@ -491,33 +506,26 @@ export function GoogleWalletCard({
     ];
     switch (cardType) {
       case 'stamp': {
-        const stampsAt = (config as Extract<CardTypeConfig, { cardType: 'stamp' }>)?.stampsAtIssue ?? 0;
-        const stampsReq = (config as Extract<CardTypeConfig, { cardType: 'stamp' }>)?.stampsRequired ?? 10;
-        rows.push({ label: t('wallet.preview.stampAccumulated'), value: `${stampsAt} / ${stampsReq}` });
+        const cfg = config as Extract<CardTypeConfig, { cardType: 'stamp' }> | undefined;
+        // The stamp metric is the hero's job (WD §7.1) — never repeated here.
+        if (cfg?.rewardDescription?.trim()) {
+          rows.push({ label: t('wallet.preview.reward'), value: cfg.rewardDescription });
+        }
         break;
       }
       case 'cashback': {
         const cfg = config as Extract<CardTypeConfig, { cardType: 'cashback' }> | undefined;
-        const pct = cfg?.cashbackPercentage ?? 5;
-        const minPurchase = cfg?.minimumPurchase ?? 0;
+        // The rate is the hero's job (WD §7.1) — never repeated here.
         // `minimumPurchase` is a threshold, not a balance — label it as one.
+        const minPurchase = cfg?.minimumPurchase ?? 0;
         if (minPurchase > 0) {
           rows.push({ label: t('wallet.preview.minimumPurchase'), value: `${t('wallet.studio.currency.symbol')}${minPurchase.toFixed(2)}` });
         }
-        rows.push({ label: t('wallet.studio.cashback.percentage'), value: `${pct}%` });
         break;
       }
       case 'coupon': {
         const cfg = config as Extract<CardTypeConfig, { cardType: 'coupon' }> | undefined;
-        const val = cfg?.discountValue ?? 10;
-        const type = cfg?.discountType ?? 'percentage';
-        const displayVal = type === 'percentage'
-          ? `${val}% ${t('wallet.studio.coupon.off')}`
-          : `${t('wallet.studio.currency.symbol')}${val.toFixed(2)} ${t('wallet.studio.coupon.off')}`;
-        rows.push(
-          { label: t('wallet.preview.business'), value: ctx.program_name || t('wallet.preview.business') },
-          { label: t('wallet.preview.offer'), value: displayVal },
-        );
+        // The offer value is the hero's job (WD §7.1) — never repeated here.
         if (cfg?.usageLimitPerCustomer != null) {
           rows.push({ label: t('wallet.preview.uses'), value: `0 / ${cfg.usageLimitPerCustomer}` });
         }
@@ -525,41 +533,27 @@ export function GoogleWalletCard({
         if (cfg?.couponEndDate) {
           rows.push({ label: t('wallet.preview.validUntil'), value: cfg.couponEndDate });
         }
-        if (form.description) {
-          rows.push({ label: t('wallet.preview.terms'), value: form.description });
-        }
+        // Terms = the description block rendered under the rows — never twice.
         break;
       }
       case 'vip_membership': {
-        const name = (config as Extract<CardTypeConfig, { cardType: 'vip_membership' }>)?.membershipName;
-        rows.push({ label: t('wallet.preview.membership'), value: name || t('wallet.studio.vip.defaultName') });
+        // The membership name is the hero's job (WD §7.1) — never repeated here.
         break;
       }
       case 'referral_pass': {
         const cfg = config as Extract<CardTypeConfig, { cardType: 'referral_pass' }> | undefined;
-        const maxRef = cfg?.maxReferralsPerCustomer ?? 5;
-        rows.push({ label: t('wallet.preview.defaultHeader.referral'), value: `0 / ${maxRef}` });
-        // `referralCodePattern` is a generation format ("REF-{name}-{number}") —
-        // it is merchant config, not card content. Only a real code is shown.
-        if (ctx.referral_code) {
-          rows.push({ label: t('wallet.preview.referralCode'), value: ctx.referral_code });
-        }
-        if (cfg?.referrerReward) {
+        // The customer's code is the hero's job and the count is the pill's —
+        // neither is repeated here (WD §7.1).
+        if (cfg?.referrerReward?.trim()) {
           rows.push({ label: t('wallet.preview.reward'), value: cfg.referrerReward });
         }
         break;
       }
       case 'discount': {
         const firstTier = (config as Extract<CardTypeConfig, { cardType: 'discount' }>)?.tiers?.[0];
-        rows.push(
-          { label: t('wallet.preview.business'), value: ctx.program_name || t('wallet.preview.business') },
-          { label: t('wallet.preview.offer'), value: form.name || t('wallet.preview.offer') },
-        );
-        if (firstTier?.tierName) {
+        // The current discount is the hero's job (WD §7.1) — never repeated here.
+        if (firstTier?.tierName?.trim()) {
           rows.push({ label: t('wallet.preview.tier'), value: firstTier.tierName });
-        }
-        if (firstTier) {
-          rows.push({ label: t('wallet.preview.currentDiscount'), value: `${firstTier.discountPercentage}%` });
         }
         break;
       }
@@ -576,35 +570,23 @@ export function GoogleWalletCard({
         break;
       }
       case 'affiliate': {
-        rows.push({ label: t('wallet.preview.affiliateProgram'), value: form.name || t('programs.cardTypes.affiliate') });
+        // The affiliate's code is the hero's job and the program name is the
+        // title — neither is repeated here (WD §7.1).
         break;
       }
       case 'corporate_discount': {
         const cfg = config as Extract<CardTypeConfig, { cardType: 'corporate_discount' }> | undefined;
-        const pct = cfg?.corporateDiscountPercentage;
-        rows.push(
-          { label: t('wallet.preview.business'), value: ctx.program_name || t('wallet.preview.business') },
-          { label: t('wallet.preview.offer'), value: form.name || t('wallet.preview.offer') },
-        );
-        if (pct != null) {
-          rows.push({ label: t('wallet.preview.corporateDiscount'), value: `${pct}%` });
-        }
-        if (cfg?.companyName) {
+        // The corporate rate is the hero's job (WD §7.1) — never repeated here.
+        if (cfg?.companyName?.trim()) {
           rows.push({ label: t('wallet.preview.company'), value: cfg.companyName });
         }
         break;
       }
       case 'multipass': {
-        // `bundleSize` is the number of passes INCLUDED, not the number left.
-        const size = (config as Extract<CardTypeConfig, { cardType: 'multipass' }>)?.bundleSize ?? 10;
-        rows.push({ label: t('wallet.preview.passesIncluded'), value: String(size) });
+        // `bundleSize` is the hero's job (WD §7.1) — never repeated here.
         break;
       }
     }
-    rows.push({
-      label: t('wallet.preview.passType'),
-      value: t(GOOGLE_WALLET_TYPES[form.card_type]?.labelKey ?? 'wallet.preview.loyaltyProgram'),
-    });
     return rows;
   }
   const defaultRows = buildDefaultRows(form.card_type, cardTypeConfig);
@@ -722,13 +704,13 @@ export function GoogleWalletCard({
                 {t(CARD_TYPE_LABEL_KEYS[selectedType?.value ?? form.card_type]?.labelKey ?? 'wallet.preview.loyaltyProgram')}
               </p>
             </div>
-            {headerBadge && (
+            {pill && (
               <span
                 data-testid="google-header-badge"
                 className={`shrink-0 max-w-[42%] ${CARD_TYPE_SCALE.xs} font-black uppercase tracking-wider leading-none rounded-full px-2.5 py-1.5 line-clamp-2 break-words`}
                 style={{ backgroundColor: palette.accent, color: autoForeground(palette.accent) }}
               >
-                {headerBadge}
+                {pill.value}
               </span>
             )}
           </div>
@@ -816,9 +798,9 @@ export function GoogleWalletCard({
                             {item.displayName || item.label || t('wallet.studio.fields.label')}
                           </p>
                           <p className={`${CARD_TYPE_SCALE.sm} font-semibold leading-snug mt-1 line-clamp-2`} style={{ color: palette.text }}>
-                            {item.value
-                              ? formatFieldValue(resolveLegacyTemplate(item.value, ctx), item.dataType ?? 'text')
-                              : getGoogleSampleValue(item.fieldPath, ctx, t)}
+                            {/* WD-5: blank items are filtered out above, so every
+                                surviving value is real — no sample fallback. */}
+                            {resolveFieldDisplay(item.value, item.dataType, ctx)}
                           </p>
                         </div>
                       ))}

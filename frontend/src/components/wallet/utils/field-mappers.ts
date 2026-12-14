@@ -321,23 +321,32 @@ export function mapFieldsToPrimaryHero(
  * platforms resolve the pill from here so it cannot carry one meaning on Apple
  * and another on Google.
  */
+/**
+ * Every header-group field visible on the platform, in design order — the
+ * pill's candidate list (`resolvePillSlot` picks the first non-blank, WD-5).
+ */
+export function mapFieldsToHeaderBadgeCandidates(
+  fields: UnifiedField[],
+  platform: 'apple' | 'google' = 'google'
+): GoogleRowItem[] {
+  const isVisible = platform === 'google' ? 'showOnGoogle' : 'showOnApple';
+  return getFieldGroupFields(fields, 'header')
+    .filter((f) => f[isVisible])
+    .map((first) => ({
+      id: first.id,
+      fieldPath: resolveGoogleFieldPath(first) ?? '',
+      label: first.label,
+      displayName: first.label,
+      value: first.value,
+      dataType: first.dataType,
+    }));
+}
+
 export function mapFieldsToHeaderBadge(
   fields: UnifiedField[],
   platform: 'apple' | 'google' = 'google'
 ): GoogleRowItem | undefined {
-  const isVisible = platform === 'google' ? 'showOnGoogle' : 'showOnApple';
-  const [first] = getFieldGroupFields(fields, 'header').filter(
-    (f) => f[isVisible]
-  );
-  if (!first) return undefined;
-  return {
-    id: first.id,
-    fieldPath: resolveGoogleFieldPath(first) ?? '',
-    label: first.label,
-    displayName: first.label,
-    value: first.value,
-    dataType: first.dataType,
-  };
+  return mapFieldsToHeaderBadgeCandidates(fields, platform)[0];
 }
 
 /* ------------------------------------------------------------------ */
