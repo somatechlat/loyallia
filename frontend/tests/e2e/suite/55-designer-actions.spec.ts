@@ -559,7 +559,10 @@ test.describe('Diseñador Wallet — action coverage @designerActions @designerV
     const appleToast = toaster(page).getByText('Pase de Apple descargado');
     const googleToast = toaster(page).getByText('Enlace de Google Wallet abierto');
     const errorToast = toaster(page).getByText('Error al generar el pase');
-    const toastOutcome = appleToast.or(googleToast).or(errorToast);
+    // A stack without Apple/Google credentials announces exactly why no pass
+    // could be built — still a full outcome, never silence.
+    const misconfigToast = toaster(page).getByText(/no está configurado/);
+    const toastOutcome = appleToast.or(googleToast).or(errorToast).or(misconfigToast);
 
     // Contract: a real download event OR an announced toast — nothing silent.
     await expect
@@ -586,6 +589,15 @@ test.describe('Diseñador Wallet — action coverage @designerActions @designerV
     if (await appleToast.isVisible().catch(() => false)) {
       // Claims a download happened but the browser saw none — real bug.
       expect(download, 'apple export success toast fired without a download event').not.toBeNull();
+      return;
+    }
+    if (await misconfigToast.isVisible().catch(() => false)) {
+      // Degraded stack (no Apple/Google credentials configured): the export
+      // announced the exact reason instead of failing silently.
+      test.info().annotations.push({
+        type: 'outcome',
+        description: 'export announced the missing Apple/Google configuration (degraded stack)',
+      });
       return;
     }
     // Backend refused to generate the pass — outcome announced, reported.
@@ -759,7 +771,9 @@ test.describe('Diseñador Wallet — action coverage @designerActions @designerV
     const appleToast = toaster(page).getByText('Pase de Apple descargado');
     const googleToast = toaster(page).getByText('Enlace de Google Wallet abierto');
     const errorToast = toaster(page).getByText('Error al generar el pase');
-    const toastOutcome = appleToast.or(googleToast).or(errorToast);
+    // Degraded-stack announcement counts as an outcome (see H3).
+    const misconfigToast = toaster(page).getByText(/no está configurado/);
+    const toastOutcome = appleToast.or(googleToast).or(errorToast).or(misconfigToast);
     await expect
       .poll(async () => Boolean(download) || (await toastOutcome.isVisible().catch(() => false)), {
         timeout: 30000,
