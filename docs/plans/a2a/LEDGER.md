@@ -192,3 +192,14 @@
 - `6fb55ecd` Bake the designer's image crop into the exported pass assets — crop offsets are box fractions (resolution independent), `image_effects.apply_image_crop` bakes the CSS composite at build time for every role (Google class images + Apple pass), derived cache keys include the crop, WYSIWYG fit in the crop editor; docs updated to match.
 **Tests:** frontend 106 files / 1314 green + tsc clean; backend 1491 passed / 4 skipped (10 new crop pins). Matrix 62 captures, pixel audit 0 flagged.
 **Notes:** `docs/plans/a2a/` untouched except this append; temp `zz-*` capture specs still untracked and will be deleted before handoff.
+
+## 2026-12-14 — task-forced-change-gate + wd5-export-parity — somaplanet (MiMo v2.6 Pro)
+
+**Status:** DONE (deploy + live verification logged below).
+**Scope:** production auth outage (forced-password-change 403 storm) + WD-5 wallet preview export parity + auth message clarity.
+**Commits (pushed to main):**
+- `63ca4140` Make every wallet preview value real and export-faithful — blank values omit their slot, derived hero/header metrics use the first non-blank primary field with the pass engine's number printing, shared design-slots contract across faces/studio/export.
+- `0b7d3fb0` Give forced password changes a real screen and make every auth message actionable — dedicated change screen + routing, structured 403 `code` contract, actionable expired-temp/dead-link messages, settings form posts to the real route, reset links really expire in 24h.
+- `1e669e3f` Recognize the announced missing-credentials outcome in the export actions — suite 55 H3/N3 accept the degraded-stack announcement as the outcome it is.
+**Tests:** frontend 1333 green + tsc clean; backend 1479 passed / 0 failed (16 skips = sealed local Vault env); suite 55 H3/N3 re-verified green after fix.
+**Notes:** local Vault sealed since host restart (uploads 500 + Apple certs missing locally) — production untouched, signing verified live. `docs/plans/a2a/` untouched except this append.
