@@ -638,10 +638,13 @@ def normalize_to_role(
 
     Pipelines (order fixed by spec), all producing the exact §2.3 output size:
 
-    * ``"strip"`` (750x196): cover-crop, bottom 22% fade to transparent
-      (78% opaque -> 100% transparent), then the optional 1px top highlight
-      ``rgba(255,255,255,0.12)`` (enabled by default; ``top_highlight=False``
-      omits it).
+    * ``"strip"`` (750x196): cover-crop, text protection via :func:`apply_scrim`
+      with the face colour plus the flat-black global darken pass
+      (``global_darken``, spec ``0.25``) — the same stack as ``"background"``,
+      applied BEFORE the bottom 22% fade to transparent (78% opaque -> 100%
+      transparent) so the fade's transparency stays authoritative, then the
+      optional 1px top highlight ``rgba(255,255,255,0.12)`` (enabled by
+      default; ``top_highlight=False`` omits it).
     * ``"background"`` (360x440): cover-crop, optional blur (``blur_radius``,
       spec 6px; ``0`` disables), then :func:`apply_scrim` with the face colour
       (``a_max=0.85``, ``top_frac=0.40``) plus the flat-black global darken
@@ -688,6 +691,20 @@ def normalize_to_role(
     if role == "strip":
         out = cover_crop(source, *ROLE_SIZES["strip"])
         out = apply_image_crop(out, crop, *ROLE_SIZES["strip"], fit="none")
+        # Text protection (legible-strip fix): the same scrim + flat global
+        # darken stack as the "background" role, applied BEFORE the bottom
+        # fade — a scrim composited after the fade would re-opaque the faded
+        # rows. Parity pins: scrimOverlayCss / darkenOverlayCss in
+        # frontend/src/components/wallet/image-effects.ts.
+        #
+        # The overlay stack may only darken what the crop revealed: transparent
+        # crop gaps stay transparent (they reveal the pass surface behind the
+        # image in the preview — apply_image_crop semantics), so the base alpha
+        # is restored after the composites. Without this, a flat black pass over
+        # a gap paints semi-opaque pixels (0.25 alpha) where nothing was.
+        base_alpha = out.getchannel("A")
+        out = apply_scrim(out, face_rgba, global_darken=float(global_darken))
+        out.putalpha(base_alpha)
         out = fade_edge(out, FADE_RATIO_STRIP, "bottom")
         return _add_strip_highlight(out) if top_highlight else out
 

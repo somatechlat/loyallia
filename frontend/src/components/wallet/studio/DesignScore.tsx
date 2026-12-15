@@ -59,7 +59,10 @@ function CheckIcon({ passed }: { passed: boolean }) {
 export function DesignScore({ result }: DesignScoreProps) {
   const { t } = useI18n();
   const config = LEVEL_CONFIG[result.level];
-  const passedCount = result.checks.filter((c) => c.passed).length;
+  // Only the weighted checks count towards "X/14 checks" — the two 0-weight
+  // informational checks are shown in the grid but never counted.
+  const countedChecks = result.checks.filter((c) => !c.informational);
+  const passedCount = countedChecks.filter((c) => c.passed).length;
   const progressPct = (result.score / 10) * 100;
 
   return (
@@ -88,7 +91,7 @@ export function DesignScore({ result }: DesignScoreProps) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-1">
             <span className="text-[11px] text-surface-500 dark:text-surface-400">
-              {t('wallet.studio.score.checksPassed', { passed: passedCount, total: result.checks.length })}
+              {t('wallet.studio.score.checksPassed', { passed: passedCount, total: countedChecks.length })}
             </span>
             <span className="text-[11px] font-mono text-surface-600 dark:text-surface-300">
               {result.score.toFixed(1)}/10

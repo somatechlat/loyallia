@@ -12,7 +12,7 @@ import { useI18n } from '@/lib/i18n';
 import { usePlanFeatures } from '@/hooks/usePlanFeatures';
 import { LockedFeature } from './LockedFeature';
 import { FieldLimitIndicator } from './FieldLimitIndicator';
-import type { UnifiedField, FieldGroup, CardType, PlatformView } from '@/components/wallet/types/unified-state';
+import type { UnifiedField, FieldGroup, CardType, PlatformView, CardTypeConfig } from '@/components/wallet/types/unified-state';
 import { validateFieldGroupLimits, canAddFieldToGroup, getCombinedLimitWarning } from '@/components/wallet/utils/field-validation';
 import { FieldCard } from './FieldCard';
 
@@ -26,6 +26,9 @@ export interface FieldStudioProps {
    * 'google' → Google-visible only, 'both' → everything with platform chips.
    */
   platformView?: PlatformView;
+  /** Studio form + config so token previews resolve with real data (FIX D). */
+  form?: { name: string; description: string; card_type: string };
+  cardTypeConfig?: CardTypeConfig;
   onUpdateFields: (fields: UnifiedField[] | ((prev: UnifiedField[]) => UnifiedField[])) => void;
 }
 
@@ -87,7 +90,7 @@ function ArrowDownIcon({ className }: { className?: string }) {
 
 /* ── Component ────────────────────────────────────────────────────── */
 
-export function FieldStudio({ fields, cardType, barcodeFormat, platformView = 'both', onUpdateFields }: FieldStudioProps) {
+export function FieldStudio({ fields, cardType, barcodeFormat, platformView = 'both', form, cardTypeConfig, onUpdateFields }: FieldStudioProps) {
   const { t } = useI18n();
   const planFeatures = usePlanFeatures();
   const [dragOverGroup, setDragOverGroup] = useState<FieldGroup | null>(null);
@@ -335,6 +338,8 @@ export function FieldStudio({ fields, cardType, barcodeFormat, platformView = 'b
                       field={field}
                       cardType={cardType}
                       platformView={platformView}
+                      form={form}
+                      cardTypeConfig={cardTypeConfig}
                       onUpdateField={handleUpdateField}
                       onDeleteField={handleDeleteField}
                       onToggleVisibility={handleToggleVisibility}

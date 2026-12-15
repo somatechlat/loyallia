@@ -123,6 +123,43 @@ def test_stamp_fraction_prints_with_spaces():
     assert hero == {"value": "3 / 10", "label": "wallet.preview.stampAccumulated"}
 
 
+def test_stamp_slots_bind_to_the_live_count_on_issuance():
+    """Issuance binds the derived stamp hero/pill and header badge to the
+    LIVE count; design-time samples (no live count) keep
+    ``cardTypeConfig.stampsAtIssue`` — the JS mirror has no customer and must
+    stay byte-identical (hero-metric.ts / header-badge.ts)."""
+    from apps.customers.pass_engine.preview_slots import (
+        resolve_header_badge_value,
+        resolve_hero_metric,
+        resolve_pill_slot,
+    )
+
+    cfg = {"cardType": "stamp", "stampsAtIssue": 3, "stampsRequired": 10}
+
+    # Design-time sample: no live count -> stampsAtIssue (JS mirror parity).
+    assert resolve_hero_metric("stamp", cfg, {}, _t) == {
+        "value": "3 / 10",
+        "label": "wallet.preview.stampAccumulated",
+    }
+    assert resolve_pill_slot(None, "stamp", cfg, {}, _t) == {
+        "label": "wallet.preview.defaultHeader.stamp",
+        "value": "3 / 10",
+    }
+
+    # Issued pass: the live count wins over stampsAtIssue on every slot.
+    assert resolve_hero_metric("stamp", cfg, {}, _t, live_stamp_count=1) == {
+        "value": "1 / 10",
+        "label": "wallet.preview.stampAccumulated",
+    }
+    assert resolve_pill_slot(None, "stamp", cfg, {}, _t, live_stamp_count=1) == {
+        "label": "wallet.preview.defaultHeader.stamp",
+        "value": "1 / 10",
+    }
+    assert resolve_header_badge_value("stamp", cfg, _t, live_stamp_count=1) == "1 / 10"
+    # A live zero is a real count too — never the design-time fallback.
+    assert resolve_header_badge_value("stamp", cfg, _t, live_stamp_count=0) == "0 / 10"
+
+
 def test_coupon_money_printing_parity():
     from apps.customers.pass_engine.preview_slots import (
         resolve_header_badge_value,
@@ -352,7 +389,10 @@ def test_apple_export_bakes_derived_hero_and_pill_when_slots_empty(db):
     # The builder's contract: a non-empty front field list is required before it
     # emits anything (zero fields ⇒ legacy layouts). WD-5 applies when the
     # design's fields all resolve blank — the slots are then empty and the
-    # derived hero/pill bake exactly like the preview shows them.
+    # derived hero/pill bake like the preview shows them, but bound to the
+    # pass's LIVE stamp count (frozen-hero bug fix): the customer here holds 3
+    # stamps, so the hero reads 3 / 10 — the design's stampsAtIssue is only
+    # the design-time sample value.
     from apps.cards.models import CardType
     from apps.customers.pass_engine.apple_v2_builders import _build_v2_apple_fields
     from tests.factories import make_full_stack
@@ -364,6 +404,8 @@ def test_apple_export_bakes_derived_hero_and_pill_when_slots_empty(db):
     tenant, _user, _sub, card, customer, customer_pass = make_full_stack(card_type=CardType.STAMP)
     card.metadata = {"wallet_studio": _v2_wallet_studio(blank_fields)}
     card.save(update_fields=["metadata"])
+    customer_pass.stamp_count = 3
+    customer_pass.save(update_fields=["stamp_count"])
 
     apple = _build_v2_apple_fields(card, customer_pass)
 
@@ -373,6 +415,34 @@ def test_apple_export_bakes_derived_hero_and_pill_when_slots_empty(db):
     ]
     assert apple["headerFields"] == [
         {"key": "status_badge", "label": "Sellos", "value": "3 / 10"}
+    ]
+
+
+def test_apple_export_derived_hero_shows_live_count_not_stamps_at_issue(db):
+    """Regression (frozen hero): an issued pass derived hero/pill shows the
+    customer's LIVE count, never the static cardTypeConfig stampsAtIssue."""
+    from apps.cards.models import CardType
+    from apps.customers.pass_engine.apple_v2_builders import _build_v2_apple_fields
+    from tests.factories import make_full_stack
+
+    blank_fields = [
+        {"id": "empty", "label": "Vacío", "value": "", "fieldGroup": "secondaryFields",
+         "order": 0, "showOnApple": True, "showOnGoogle": True, "isDynamic": False},
+    ]
+    tenant, _user, _sub, card, customer, customer_pass = make_full_stack(card_type=CardType.STAMP)
+    # stampsAtIssue is 3 in the studio fixture; the customer really holds 1.
+    card.metadata = {"wallet_studio": _v2_wallet_studio(blank_fields)}
+    card.save(update_fields=["metadata"])
+    customer_pass.stamp_count = 1
+    customer_pass.save(update_fields=["stamp_count"])
+
+    apple = _build_v2_apple_fields(card, customer_pass)
+
+    assert apple["primaryFields"] == [
+        {"key": "hero", "label": "Sellos acumulados", "value": "1 / 10"}
+    ]
+    assert apple["headerFields"] == [
+        {"key": "status_badge", "label": "Sellos", "value": "1 / 10"}
     ]
 
 

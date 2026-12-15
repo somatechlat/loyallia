@@ -22,6 +22,16 @@ interface DesignScoreCheck {
   passed: boolean;
   message?: string; // i18n key
   messageParams?: Record<string, string | number>; // interpolation params for message
+  /**
+   * Fraction of this check's weight earned (0–1) — partial credit for
+   * partially complete content. Defaults to `passed ? 1 : 0`.
+   */
+  earnedFactor?: number;
+  /**
+   * Zero-weight informational check: shown in the panel grid, but never
+   * counted in the "X/14 checks" counter.
+   */
+  informational?: boolean;
 }
 
 export interface DesignScoreResult {
@@ -94,15 +104,11 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
     });
 
     // 4. logo_dimensions (Logo dimensions 9%)
-    // Apple PassKit logo: wide legal min 160×50pt. Google: square 660×660px.
+    // Usable logo = wide OR square. Apple PassKit's wide legal min is 160×50pt
+    // and serves both platforms; Google accepts wide OR square and scales the
+    // asset itself — there is no 660px demand.
     const logo = images.logo;
-    const wantsApple = ui.platformView === 'apple' || ui.platformView === 'both';
-    const wantsGoogle = ui.platformView === 'google' || ui.platformView === 'both';
-    const appleLogoOk = !logo || (logo.width >= 160 && logo.height >= 50);
-    const googleLogoOk = !logo || (logo.width >= 660 && logo.height >= 660);
-    const logoDimOk =
-      !logo ||
-      ((wantsApple ? appleLogoOk : true) && (wantsGoogle ? googleLogoOk : true));
+    const logoDimOk = !logo || (logo.width >= 160 && logo.height >= 50);
     c.push({
       id: 'logo_dimensions',
       label: 'wallet.designScore.checks.logo_dimensions',
@@ -113,6 +119,9 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
           ? 'wallet.designScore.messages.logo_too_small'
           : 'wallet.designScore.messages.verify_logo_dimensions',
       messageParams: logo && !logoDimOk ? { width: logo.width, height: logo.height } : undefined,
+      // No logo yet: nothing to verify, so nothing is earned (logo_present
+      // already carries the "upload a logo" advice).
+      earnedFactor: logo ? (logoDimOk ? 1 : 0) : 0,
     });
 
     // 5. primary_field (Required fields 13%)
@@ -149,6 +158,8 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
     if (images.logo) {
       const r = images.logo.width / (images.logo.height || 1);
       // Apple wide logo is ~160×50 (≈3.2:1); Google logo is square.
+      const wantsApple = ui.platformView === 'apple' || ui.platformView === 'both';
+      const wantsGoogle = ui.platformView === 'google' || ui.platformView === 'both';
       const logoAspectOk = wantsApple && !wantsGoogle
         ? r >= 2.0 && r <= 5.0
         : wantsGoogle && !wantsApple
@@ -158,6 +169,7 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
         aspectIssues.push(`Logo ${images.logo.width}×${images.logo.height} (ratio ${r.toFixed(1)}:1)`);
       }
     }
+    const hasImages = !!(images.strip || images.heroImage || images.logo);
     c.push({
       id: 'image_aspect_ratios',
       label: 'wallet.designScore.checks.image_aspect_ratios',
@@ -167,6 +179,8 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
           ? undefined
           : 'wallet.designScore.messages.incorrect_aspects',
       messageParams: aspectIssues.length === 0 ? undefined : { issues: aspectIssues.join('; ') },
+      // No images yet: nothing to verify, so nothing is earned.
+      earnedFactor: hasImages ? (aspectIssues.length === 0 ? 1 : 0) : 0,
     });
 
     // 8. barcode_configured (Barcode 9%)
@@ -178,17 +192,24 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
     });
 
     // 9. has_back_fields (Back content 5%)
-    const hasBackFields = backContent.fields.length >= 2;
+    // Only fields with real content count — the default back template rows
+    // ship empty (label + value both blank) and are not user work.
+    const contentFields = backContent.fields.filter(
+      (f) => !!(f.label?.trim() || f.value?.trim())
+    );
+    const hasBackFields = contentFields.length >= 2;
     c.push({
       id: 'has_back_fields',
       label: 'wallet.designScore.checks.has_back_fields',
       passed: hasBackFields,
       message: hasBackFields ? undefined : 'wallet.designScore.messages.add_back_fields',
+      // Partial credit: one real field is half of the two-field goal.
+      earnedFactor: hasBackFields ? 1 : contentFields.length === 1 ? 0.5 : 0,
     });
 
-    // 10. has_terms (Back content 3%)
-    const hasTerms = backContent.fields.some(
-      (f) => /términos|terms|condiciones|conditions/i.test(f.label)
+    // 10. has_terms (Back content 3%) — content may live in the label or the value.
+    const hasTerms = backContent.fields.some((f) =>
+      /t[eé]rminos|terms|condiciones|conditions/i.test(`${f.label} ${f.value}`)
     );
     c.push({
       id: 'has_terms',
@@ -197,9 +218,10 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
       message: hasTerms ? undefined : 'wallet.designScore.messages.missing_terms',
     });
 
-    // 11. has_contact_info (Back content 3%)
-    const hasContactInFields = backContent.fields.some(
-      (f) => /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/.test(f.value) || /\+?\d[\d\s()-]{6,}/.test(f.value)
+    // 11. has_contact_info (Back content 3%) — label or value may carry it.
+    const backText = backContent.fields.map((f) => `${f.label} ${f.value}`);
+    const hasContactInFields = backText.some(
+      (text) => /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/.test(text) || /\+?\d[\d\s()-]{6,}/.test(text)
     );
     const hasContactInLinks = backContent.links.some(
       (l) => l.type === 'email' || l.type === 'phone' || /^mailto:|^tel:/i.test(l.url)
@@ -212,9 +234,9 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
       message: hasContact ? undefined : 'wallet.designScore.messages.add_contact',
     });
 
-    // 12. has_program_rules (Back content 2%)
-    const hasRules = backContent.fields.some(
-      (f) => /reglas|rules|políticas|policies/i.test(f.label)
+    // 12. has_program_rules (Back content 2%) — label or value may carry them.
+    const hasRules = backContent.fields.some((f) =>
+      /reglas|rules|pol[ií]ticas|policies/i.test(`${f.label} ${f.value}`)
     );
     c.push({
       id: 'has_program_rules',
@@ -231,6 +253,8 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
       label: 'wallet.designScore.checks.back_content_length',
       passed: backLenOk,
       message: backLenOk ? undefined : 'wallet.designScore.messages.back_too_empty',
+      // Partial credit: some real copy is worth half of the full-back goal.
+      earnedFactor: backLenOk ? 1 : backLen >= 20 ? 0.5 : 0,
     });
 
     // 14. platform_compat (Dual platform 5%)
@@ -252,6 +276,8 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
         : hiddenOnBoth
           ? 'wallet.designScore.messages.fields_hidden_both'
           : 'wallet.designScore.messages.barcode_incompatible',
+      // No fields yet: nothing to verify, so nothing is earned.
+      earnedFactor: platformOk && fields.length > 0 ? 1 : 0,
     });
 
     // 15. color_harmony (bonus / not weighted)
@@ -266,6 +292,7 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
       label: 'wallet.designScore.checks.color_harmony',
       passed: !allDefault,
       message: !allDefault ? undefined : 'wallet.designScore.messages.customize_defaults',
+      informational: true,
     });
 
     // 16. notifications_ok (bonus / not weighted)
@@ -279,6 +306,7 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
       label: 'wallet.designScore.checks.notifications_ok',
       passed: notifyOk,
       message: notifyOk ? undefined : 'wallet.designScore.messages.notification_fields_need_labels',
+      informational: true,
     });
 
     return c;
@@ -305,7 +333,12 @@ export function useDesignScore(state: WalletPassStudioState): DesignScoreResult 
   };
 
   const totalWeight = checks.reduce((sum, ch) => sum + (WEIGHTS[ch.id] ?? 1.0), 0);
-  const earnedWeight = checks.reduce((sum, ch) => sum + (ch.passed ? (WEIGHTS[ch.id] ?? 1.0) : 0), 0);
+  // Partial credit: a graded check earns a fraction of its weight
+  // (earnedFactor); ungraded checks earn all or nothing.
+  const earnedWeight = checks.reduce(
+    (sum, ch) => sum + (ch.earnedFactor ?? (ch.passed ? 1 : 0)) * (WEIGHTS[ch.id] ?? 1.0),
+    0,
+  );
   const rawScore = (earnedWeight / totalWeight) * 10;
   const score = Math.round(rawScore * 10) / 10;
   const level = getLevel(score);

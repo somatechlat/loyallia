@@ -737,7 +737,7 @@ function PassBody({
               <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
                 {copy.headerLabel}
               </p>
-              <p className={`${CARD_TYPE_SCALE.sm} font-black`} style={{ color: theme.accent }}>{copy.headerValue}</p>
+              <p className={`${CARD_TYPE_SCALE.sm} font-black`} style={{ color: textColor }}>{copy.headerValue}</p>
             </div>
           ) : null}
         </div>
@@ -771,7 +771,7 @@ function PassBody({
             <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>
               {copy.headerLabel}
             </p>
-            <p className={`${CARD_TYPE_SCALE.sm} font-black line-clamp-2 break-words`} style={{ color: theme.accent }}>
+            <p className={`${CARD_TYPE_SCALE.sm} font-black line-clamp-2 break-words`} style={{ color: textColor }}>
               {copy.headerValue}
             </p>
           </div>
@@ -791,7 +791,7 @@ function PassBody({
               </p>
               <p
                 className={`${CARD_TYPE_SCALE.xl} font-black tracking-tight leading-none line-clamp-2 break-words`}
-                style={{ color: theme.accent, textShadow: `0 0 20px ${theme.glow}` }}
+                style={{ color: textColor, textShadow: `0 0 20px ${theme.glow}` }}
               >
                 {copy.primaryValue}
               </p>
@@ -810,6 +810,7 @@ function PassBody({
             filledColor={theme.accent}
             emptyColor={theme.accentSoft}
             label={progressLabel}
+            numberColor={textColor}
             className="justify-start"
           />
         ) : illustration ? (
@@ -823,7 +824,7 @@ function PassBody({
           <div className="mx-3 h-px bg-white/10" />
           <div className="px-3 py-2">
             <div className="flex justify-between items-start gap-3">
-              <PassFieldCell label={firstCell.label} value={firstCell.value} valueColor={theme.accent} />
+              <PassFieldCell label={firstCell.label} value={firstCell.value} valueColor={textColor} />
               {secondCell ? (
                 <div className="text-right min-w-0">
                   <p className={`${CARD_TYPE_SCALE.xs} font-semibold uppercase tracking-wider`} style={{ color: 'rgba(255,255,255,0.72)' }}>

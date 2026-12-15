@@ -559,6 +559,21 @@ def studio_preview_export(request, payload: StudioPreviewIn):
             # Only rows created by this request are cleaned up below; a
             # pre-existing pass (e.g. a real enrollment) is never deleted.
             temp_pass = pass_obj
+            # Design-time sample semantics (frozen-hero fix): a preview export
+            # renders the design's SAMPLE value (cardTypeConfig.stampsAtIssue)
+            # through the same live-count binding used for issued passes — the
+            # temp pass is seeded with the sample so the exported hero reads
+            # exactly like the preview canvas. A pre-existing pass keeps its
+            # own live count.
+            design = studio if payload.studio_state else ((card.metadata or {}).get("wallet_studio") or {})
+            sample_cfg = design.get("cardTypeConfig") or {}
+            try:
+                sample_stamps = int(sample_cfg.get("stampsAtIssue") or 0)
+            except (TypeError, ValueError):
+                sample_stamps = 0
+            if sample_stamps > 0:
+                pass_obj.stamp_count = sample_stamps
+                pass_obj.save(update_fields=["stamp_count"])
 
         result = StudioPreviewOut(pass_id=str(pass_obj.id))
 

@@ -183,3 +183,46 @@ describe('WalletPreviewContent binds real designer data', () => {
     expect(screen.getByTestId('mock-barcode')).toBeTruthy();
   });
 });
+
+describe('WalletPreviewContent stamp numbering colour', () => {
+  it('renders the Google slot numbers in the configured text colour (QA 15/12)', () => {
+    const design: PreviewWalletDesign = {
+      provider: 'google',
+      name: 'CortaJota',
+      cardTypeConfig: stampConfig,
+      colors: { background: '#2E1A47', foreground: '#33691E' },
+    };
+    const { container } = renderWith(
+      <WalletPreviewContent type="stamp" walletDesign={design} />,
+    );
+
+    const numbers = screen.getByTestId('stamp-progress-grid').querySelectorAll('text');
+    expect(numbers.length).toBeGreaterThan(0);
+    numbers.forEach((n) => expect(n.getAttribute('fill')).toBe('#33691E'));
+
+    // Count displays (hero / header pill "3 / 5") ride the same text channel —
+    // parity with GoogleWalletPreview, whose values render in palette.text.
+    const counts = [...container.querySelectorAll('p')].filter(
+      (p) => /^\d+\s*\/\s*\d+$/.test(p.textContent?.trim() ?? ''),
+    );
+    expect(counts.length).toBeGreaterThan(0);
+    counts.forEach((p) => expect(p.style.color).toBe('rgb(51, 105, 30)'));
+  });
+
+  it('keeps the historic accent channel for slot numbers when no colour is configured', () => {
+    const design: PreviewWalletDesign = {
+      provider: 'google',
+      name: 'CortaJota',
+      cardTypeConfig: stampConfig,
+    };
+    renderWith(<WalletPreviewContent type="stamp" walletDesign={design} />);
+
+    const grid = screen.getByTestId('stamp-progress-grid');
+    const filledPath = grid.querySelector('path[fill]:not([fill="none"])');
+    const number = grid.querySelector('text');
+    expect(filledPath).toBeTruthy();
+    expect(number).toBeTruthy();
+    // Unchanged default: numbers ride the filled-slot colour (theme.accent).
+    expect(number!.getAttribute('fill')).toBe(filledPath!.getAttribute('fill'));
+  });
+});

@@ -39,6 +39,7 @@ HTTP_TIMEOUT_AUTH_EXTERNAL = config("LOYALLIA_HTTP_TIMEOUT_AUTH_EXTERNAL", defau
 HTTP_TIMEOUT_VAULT_READ = config("LOYALLIA_HTTP_TIMEOUT_VAULT_READ", default=5, cast=int)
 HTTP_TIMEOUT_VAULT_WRITE = config("LOYALLIA_HTTP_TIMEOUT_VAULT_WRITE", default=5, cast=int)
 HTTP_TIMEOUT_WWDR_DOWNLOAD = config("LOYALLIA_HTTP_TIMEOUT_WWDR_DOWNLOAD", default=10, cast=int)
+HTTP_TIMEOUT_GEOCODING = config("LOYALLIA_HTTP_TIMEOUT_GEOCODING", default=6.0, cast=float)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # 3. CELERY TASK SETTINGS
@@ -265,3 +266,11 @@ SCANNER_VALIDATE_RATE_LIMIT_MAX = config("LOYALLIA_SCANNER_VALIDATE_RATE_LIMIT_M
 SCANNER_VALIDATE_RATE_LIMIT_WINDOW = config("LOYALLIA_SCANNER_VALIDATE_RATE_LIMIT_WINDOW", default=60, cast=int)
 STRIPE_WEBHOOK_RATE_LIMIT_MAX = config("LOYALLIA_STRIPE_WEBHOOK_RATE_LIMIT_MAX", default=100, cast=int)
 STRIPE_WEBHOOK_RATE_LIMIT_WINDOW = config("LOYALLIA_STRIPE_WEBHOOK_RATE_LIMIT_WINDOW", default=60, cast=int)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# 20. GEOCODING / MAPS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# Upstream for the browser geocoding proxy (/api/v1/geo/*). Fixed config, never
+# user input: the proxy must not become an SSRF pivot. Not a secret.
+GEOCODING_NOMINATIM_URL = config("LOYALLIA_GEOCODING_NOMINATIM_URL", default="https://nominatim.openstreetmap.org")

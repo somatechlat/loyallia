@@ -360,11 +360,26 @@ def _config_of(config: dict | None, card_type: str) -> dict | None:
     return None
 
 
-def resolve_header_badge_value(card_type: str, config: dict | None, t: Translate) -> str:
-    """The pill value from real designer configuration ('' = omit, never invent)."""
+def resolve_header_badge_value(
+    card_type: str,
+    config: dict | None,
+    t: Translate,
+    live_stamp_count: int | None = None,
+) -> str:
+    """The pill value from real designer configuration ('' = omit, never invent).
+
+    ``live_stamp_count`` binds the stamp fraction's numerator to an issued
+    pass's live count (frozen-hero fix). ``None`` — the design-time sample —
+    keeps ``cardTypeConfig.stampsAtIssue``, so the JS mirror (header-badge.ts),
+    which has no customer, stays byte-identical. A live ``0`` is a real count
+    and wins over the sample.
+    """
     if card_type == "stamp":
         cfg = _config_of(config, "stamp")
-        stamps_at = (cfg or {}).get("stampsAtIssue", 0)
+        if live_stamp_count is not None:
+            stamps_at = live_stamp_count
+        else:
+            stamps_at = (cfg or {}).get("stampsAtIssue", 0)
         if stamps_at is None:
             stamps_at = 0
         stamps_req = (cfg or {}).get("stampsRequired")
@@ -477,9 +492,17 @@ def resolve_hero_metric(
     ctx: dict,
     t: Translate,
     primary_field: dict | None = None,
+    live_stamp_count: int | None = None,
 ) -> dict | None:
     """The face's one big value (WD §7.1): design field → labelled config
-    metric → omit. Never invented, never a pattern/fallback code."""
+    metric → omit. Never invented, never a pattern/fallback code.
+
+    ``live_stamp_count`` binds the stamp fraction's numerator to an issued
+    pass's live count (frozen-hero fix). ``None`` — the design-time sample —
+    keeps ``cardTypeConfig.stampsAtIssue``, so the JS mirror (hero-metric.ts),
+    which has no customer, stays byte-identical. A live ``0`` is a real count
+    and wins over the sample.
+    """
     if primary_field:
         value = resolve_field_display(primary_field.get("value", ""), primary_field.get("dataType"), ctx)
         if value.strip() != "":
@@ -491,7 +514,10 @@ def resolve_hero_metric(
     if card_type == "stamp":
         if not cfg:
             return None
-        at = cfg.get("stampsAtIssue", 0)
+        if live_stamp_count is not None:
+            at = live_stamp_count
+        else:
+            at = cfg.get("stampsAtIssue", 0)
         if at is None:
             at = 0
         req = cfg.get("stampsRequired")
@@ -570,16 +596,22 @@ def resolve_pill_slot(
     card_type_config: dict | None,
     ctx: dict,
     t: Translate,
+    live_stamp_count: int | None = None,
 ) -> dict | None:
     """WD §7.1: the design's first non-blank header field, else the config
-    status, else no pill at all."""
+    status, else no pill at all.
+
+    ``live_stamp_count`` binds the derived stamp fraction to an issued pass's
+    live count (frozen-hero fix); ``None`` keeps the design-time sample value
+    — see :func:`resolve_header_badge_value`.
+    """
     for field in fields or []:
         if not isinstance(field, dict):
             continue
         value = resolve_field_display(field.get("value", ""), field.get("dataType"), ctx)
         if value.strip() != "":
             return {"label": field.get("label", ""), "value": value}
-    derived = resolve_header_badge_value(card_type, card_type_config, t)
+    derived = resolve_header_badge_value(card_type, card_type_config, t, live_stamp_count=live_stamp_count)
     if derived.strip() != "":
         return {"label": resolve_header_badge_label(card_type, t), "value": derived}
     return None

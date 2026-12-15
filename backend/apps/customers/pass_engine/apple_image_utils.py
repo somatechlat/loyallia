@@ -150,7 +150,9 @@ def prepare_role_image(raw: bytes | None, role: str, face_color: str, **effect_k
     Returns:
         The treated PIL RGBA image, or ``None`` when the bytes are missing or
         undecodable. If the treatment itself fails, the decoded image is
-        returned untreated so a pass build can never be broken by an effect.
+        returned untreated (so a pass build can never be broken by an effect)
+        and the failure is logged at ERROR — a silent degradation here is how
+        an illegible export ships unnoticed.
     """
     from PIL import Image, UnidentifiedImageError
 
@@ -167,5 +169,5 @@ def prepare_role_image(raw: bytes | None, role: str, face_color: str, **effect_k
     try:
         return normalize_to_role(img, role, face_color, **effect_kwargs)
     except Exception as exc:
-        logger.warning("Image-effects treatment failed for %s (serving untreated): %s", role, exc)
+        logger.error("Image-effects treatment failed for %s (serving untreated): %s", role, exc, exc_info=True)
         return img.convert("RGBA")

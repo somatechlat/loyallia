@@ -90,6 +90,47 @@ class TestStudioPreviewExport:
         assert not Card.objects.filter(name__regex=PREVIEW_ULID_RE).exists()
         assert not Card.objects.filter(name="Preview NoType").exists()
 
+    def test_sample_export_binds_the_live_count_to_stamps_at_issue(self, db, monkeypatch):
+        """Design-time sample semantics (frozen-hero fix): a studio preview
+        export renders the design's SAMPLE value — cardTypeConfig
+        stampsAtIssue — through the same live-count binding used for issued
+        passes. The freshly created temp pass is seeded with the sample so its
+        live count resolves to it; real passes (created=False) keep their own
+        live count."""
+        from apps.customers.pass_engine import apple_pass as apple_pass_module
+        from apps.customers.wallet_api import StudioPreviewIn, studio_preview_export
+
+        tenant = make_tenant()
+        owner = make_owner(tenant)
+        request = _request(tenant, owner)
+
+        seen_counts = []
+
+        def fake_generate_pkpass(customer_pass):
+            seen_counts.append(customer_pass.stamp_count_val)
+            return b"pkpass-bytes"
+
+        monkeypatch.setattr(apple_pass_module, "is_apple_wallet_configured", lambda: True)
+        monkeypatch.setattr(apple_pass_module, "generate_pkpass", fake_generate_pkpass)
+
+        state = {
+            "wallet_studio": {
+                "cardType": "stamp",
+                "name": "Preview Sample",
+                "colors": {"background": "#123456", "foreground": "#FFFFFF"},
+                "images": {},
+                "cardTypeConfig": {"cardType": "stamp", "stampsAtIssue": 3, "stampsRequired": 10},
+            }
+        }
+        result = studio_preview_export(request, StudioPreviewIn(platform="apple", studio_state=state))
+
+        assert result.pass_id
+        # The generated pass carries the SAMPLE count (3), never a frozen 0 —
+        # the export's hero renders "3 / 10" exactly like the preview canvas.
+        assert seen_counts == [3]
+        # Temp-row cleanup still runs.
+        assert not CustomerPass.objects.filter(id=result.pass_id).exists()
+
     def test_temp_rows_use_unique_preview_ulid_names(self, db, monkeypatch):
         """Temp rows are named `Preview-{ulid}` — unique per request and never
         the studio design name."""

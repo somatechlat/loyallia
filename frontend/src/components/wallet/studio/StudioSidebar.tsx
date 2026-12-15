@@ -75,6 +75,12 @@ export function StudioSidebar({
             cardType={state.cardType}
             barcodeFormat={state.barcode.format}
             platformView={state.ui.platformView}
+            form={{
+              name: state.name,
+              description: state.apple.description,
+              card_type: state.cardType,
+            }}
+            cardTypeConfig={state.cardTypeConfig}
             onUpdateFields={updateFields}
           />
         );

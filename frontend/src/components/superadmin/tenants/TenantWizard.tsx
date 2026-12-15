@@ -105,6 +105,8 @@ interface CreationResult {
   tenant_id?: string;
   owner_email?: string;
   temp_password?: string;
+  /** Delivery status of the owner credentials email (backend `email_sent`). */
+  email_sent?: boolean;
 }
 
 interface TenantWizardProps {

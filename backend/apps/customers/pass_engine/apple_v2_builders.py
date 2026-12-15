@@ -386,12 +386,30 @@ def _build_v2_apple_fields(card, customer_pass) -> dict | None:
         "referral_code": str(getattr(customer_pass.customer, "referral_code", "") or ""),
         "affiliate_code": str((customer_pass.pass_data or {}).get("affiliate_code") or ""),
     }
+    # Frozen-hero fix: the derived stamp fraction binds to the pass's LIVE
+    # count (customer_pass.stamp_count_val), never the static design sample
+    # (cardTypeConfig.stampsAtIssue) — the preview shows the sample only at
+    # design time; an issued pass shows the customer's real stamps.
+    live_stamp_count = customer_pass.stamp_count_val
     if not groups["primaryFields"]:
-        hero = preview_slots.resolve_hero_metric(card_kind, wallet_cfg, hero_ctx, preview_slots.message_label)
+        hero = preview_slots.resolve_hero_metric(
+            card_kind,
+            wallet_cfg,
+            hero_ctx,
+            preview_slots.message_label,
+            live_stamp_count=live_stamp_count,
+        )
         if hero:
             groups["primaryFields"].append({"key": "hero", "label": hero["label"], "value": hero["value"]})
     if not groups["headerFields"]:
-        pill = preview_slots.resolve_pill_slot(None, card_kind, wallet_cfg, hero_ctx, preview_slots.message_label)
+        pill = preview_slots.resolve_pill_slot(
+            None,
+            card_kind,
+            wallet_cfg,
+            hero_ctx,
+            preview_slots.message_label,
+            live_stamp_count=live_stamp_count,
+        )
         if pill:
             groups["headerFields"].append({"key": "status_badge", "label": pill["label"], "value": pill["value"]})
 

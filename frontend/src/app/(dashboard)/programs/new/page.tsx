@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
 import { QRCodeSVG } from 'qrcode.react';
 import { getWhatsAppShareUrl } from '@/lib/constants';
-import { DRAFT_KEYS, useDraftRecovery } from '@/hooks/useSessionRecovery';
+import { DRAFT_KEYS, useDraftRecovery, persistSessionState } from '@/hooks/useSessionRecovery';
 import { buildEnrollFields } from '@/components/enroll/enrollFormFields';
 import { NumberInput } from '@/components/ui/NumberInput';
 
@@ -140,6 +140,8 @@ export default function NewProgramPage() {
   const [draftDismissed, setDraftDismissed] = useState(false);
   const stateRef = useRef<ProgramDraftState>({ form, meta, walletDesign, step });
   stateRef.current = { form, meta, walletDesign, step };
+  /** Newest studio design (set synchronously in handleDesignChange). */
+  const latestDesignRef = useRef<WalletPassStudioState>(walletDesign);
   const pristineRef = useRef<string>('');
   useEffect(() => {
     // Snapshot the pristine (initial) state once — only non-pristine states are
@@ -157,11 +159,33 @@ export default function NewProgramPage() {
 
   /** Studio edits flow back into the wizard metadata mirrors (last-edit-wins). */
   const handleDesignChange = (state: WalletPassStudioState) => {
+    // Track the newest design synchronously (before the re-render) so a
+    // close in the same tick as a save persists that save, not a stale state.
+    latestDesignRef.current = state;
     setWalletDesign(state);
     const mirrors = wizardMetaFromCardTypeConfig(state);
     if (Object.keys(mirrors).length > 0) {
       setMeta(prev => ({ ...prev, ...mirrors }));
     }
+  };
+
+  /**
+   * Write the design into the crash-restore draft stores — the wizard draft
+   * (R13, read back on re-entry) and the studio key. "Guardar" and every
+   * designer close path call this: SPA navigation fires no beforeunload, so
+   * the 30s autosave alone can leave the draft behind the last edit and a
+   * quick exit + re-entry would restore an older design.
+   */
+  const persistDesignDraft = (design: WalletPassStudioState) => {
+    const latest: ProgramDraftState = {
+      ...stateRef.current,
+      walletDesign: design,
+      // Same last-edit-wins mirror merge as handleDesignChange.
+      meta: { ...stateRef.current.meta, ...wizardMetaFromCardTypeConfig(design) },
+    };
+    if (JSON.stringify(latest) === pristineRef.current) return;
+    persistSessionState(design);
+    persistDraft(latest);
   };
 
   useEffect(() => {
@@ -701,15 +725,23 @@ export default function NewProgramPage() {
       {/* Full-screen designer: existing WalletStudio, reused unchanged. */}
       <WalletDesignerOverlay
         open={designerOpen}
-        onClose={() => setDesignerOpen(false)}
+        onClose={() => {
+          // Back / Esc / Close (also trailing Listo/Close clicks): write the
+          // newest design to the crash-restore draft too — exit + re-entry
+          // must restore the latest edits.
+          persistDesignDraft(latestDesignRef.current);
+          setDesignerOpen(false);
+        }}
         onChange={handleDesignChange}
         onSave={(state) => {
           // Guardar: persist live design, designer stays open.
           handleDesignChange(state);
+          persistDesignDraft(latestDesignRef.current);
         }}
         onSaveAndClose={(state) => {
           // Listo: persist then close.
           handleDesignChange(state);
+          persistDesignDraft(latestDesignRef.current);
           setDesignerOpen(false);
         }}
         initialState={walletDesign}

@@ -10,6 +10,7 @@ _MESSAGES_ES: dict[str, str] = {
     "VALIDATION_FILE_TOO_LARGE": "El archivo es demasiado grande (máx {max_mb}MB).",
     "SERVER_ERROR": "Error interno del servidor. Por favor intenta nuevamente.",
     "RATE_LIMITED": "Demasiadas solicitudes. Por favor espera antes de intentar nuevamente.",
+    "GEOCODING_UNAVAILABLE": "No se pudo obtener la información de ubicación. Por favor intenta nuevamente.",
     # Tenant
     "RATE_LIMIT_EXCEEDED": "Demasiadas solicitudes. Intente de nuevo en un momento.",
     # Audit
@@ -37,6 +38,7 @@ _MESSAGES_EN: dict[str, str] = {
     "VALIDATION_FILE_TOO_LARGE": "File is too large (max {max_mb}MB).",
     "SERVER_ERROR": "Internal server error. Please try again.",
     "RATE_LIMITED": "Too many requests. Please wait before trying again.",
+    "GEOCODING_UNAVAILABLE": "Could not fetch location information. Please try again.",
     # Tenant
     "RATE_LIMIT_EXCEEDED": "Too many requests. Please try again in a moment.",
     # Audit
@@ -58,6 +60,7 @@ _MESSAGES_EN: dict[str, str] = {
 _MESSAGES_FR: dict[str, str] = {
     "NOT_FOUND": "Ressource introuvable.",
     "RATE_LIMITED": "Too many requests. Please wait before trying again.",
+    "GEOCODING_UNAVAILABLE": "Impossible de récupérer les informations de localisation. Veuillez réessayer.",
     "RATE_LIMIT_EXCEEDED": "Too many requests. Please try again in a moment.",
     "SERVER_ERROR": "Internal server error. Please try again.",
     "VALIDATION_ERROR": "Validation error: {detail}",
@@ -82,6 +85,7 @@ _MESSAGES_FR: dict[str, str] = {
 _MESSAGES_DE: dict[str, str] = {
     "NOT_FOUND": "Ressource nicht gefunden.",
     "RATE_LIMITED": "Too many requests. Please wait before trying again.",
+    "GEOCODING_UNAVAILABLE": "Standortinformationen konnten nicht abgerufen werden. Bitte versuche es erneut.",
     "RATE_LIMIT_EXCEEDED": "Too many requests. Please try again in a moment.",
     "SERVER_ERROR": "Internal server error. Please try again.",
     "VALIDATION_ERROR": "Validation error: {detail}",

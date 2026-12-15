@@ -7,7 +7,7 @@
 
 import React, { useState, useCallback } from 'react';
 import { useI18n } from '@/lib/i18n';
-import type { UnifiedField, CardType, PlatformView } from '@/components/wallet/types/unified-state';
+import type { UnifiedField, CardType, PlatformView, CardTypeConfig } from '@/components/wallet/types/unified-state';
 import type { FieldDataType } from '@/components/wallet/types/unified-field';
 import { DynamicTemplatePicker } from './DynamicTemplatePicker';
 import { NotificationConfigInline } from './NotificationConfigInline';
@@ -20,6 +20,9 @@ export interface FieldCardProps {
    * selected surface(s) — editing "Apple" never exposes Google toggles.
    */
   platformView?: PlatformView;
+  /** Studio form + config so token previews resolve with real data (FIX D). */
+  form?: { name: string; description: string; card_type: string };
+  cardTypeConfig?: CardTypeConfig;
   onUpdateField: (id: string, partial: Partial<UnifiedField>) => void;
   onDeleteField: (id: string) => void;
   onToggleVisibility: (id: string, visible: boolean) => void;
@@ -96,6 +99,8 @@ export function FieldCard({
   field,
   cardType,
   platformView = 'both',
+  form,
+  cardTypeConfig,
   onUpdateField,
   onDeleteField,
   onToggleVisibility,
@@ -182,6 +187,8 @@ export function FieldCard({
             onChange={handleValueChange}
             cardType={cardType}
             hideInput={false}
+            form={form}
+            cardTypeConfig={cardTypeConfig}
           />
         ) : (
           <input
@@ -197,6 +204,8 @@ export function FieldCard({
           onChange={handleValueChange}
           cardType={cardType}
           hideInput
+          form={form}
+          cardTypeConfig={cardTypeConfig}
           buttonLabel={
             <span className="inline-flex items-center gap-1 text-xs">
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

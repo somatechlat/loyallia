@@ -15,6 +15,7 @@ from ninja.errors import HttpError, ValidationError
 
 from apps.agent_api.api import router as agent_api_router
 from apps.analytics.api import router as analytics_router
+from apps.api.geo_api import router as geo_router
 from apps.api.upload_api import router as upload_router
 from apps.audit.api import router as audit_router
 from apps.authentication.api import router as auth_router
@@ -172,6 +173,7 @@ api.add_router("/billing/payments/", billing_payment_router, tags=["Billing - Pa
 api.add_router("/admin/", super_admin_router, tags=["Super Admin"])
 api.add_router("/admin/reset/", platform_reset_router, tags=["Super Admin"])
 api.add_router("/portal/", portal_router, tags=["Customer Portal"])
+api.add_router("/geo/", geo_router, tags=["Geocoding"])
 api.add_router("/", wallet_router, tags=["Wallet"])
 api.add_router("/wallet/templates/", wallet_template_router, tags=["Wallet Templates"])
 api.add_router("/upload/", upload_router, tags=["Uploads"])

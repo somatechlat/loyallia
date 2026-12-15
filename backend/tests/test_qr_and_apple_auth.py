@@ -161,12 +161,15 @@ class TestListUpdatedContract:
 
     GET /v1/devices/{device}/registrations/{passType} may answer only:
 
-    * 200 with ``{"serialNumbers": [...], "lastUpdatedTag": "..."}``
+    * 200 with ``{"serialNumbers": [...], "lastUpdated": "..."}``
     * 204 when there is nothing to report
     * 401 when an ``ApplePass`` token is supplied and wrong
 
     A 404 is not in the contract. iOS treats it as a hard failure and stops
     polling, which silently freezes every installed pass on that device.
+    The serials body must carry the ``lastUpdated`` tag exactly as Apple's
+    web-service spec names it: devices log "omitted a lastUpdated tag" and
+    refuse to fetch the update when the key is missing.
     """
 
     PASS_TYPE = "pass.com.loyallia.cards"
@@ -223,18 +226,17 @@ class TestListUpdatedContract:
         assert resp.status_code in (200, 204)
         assert resp.status_code != 401
 
-    def test_returns_last_updated_tag_key_apple_reads(self, client, db):
-        """Apple reads `lastUpdatedTag`; the old `lastUpdated` key was ignored."""
+    def test_serials_response_includes_the_last_updated_tag_apple_reads(self, client, db):
+        """Apple reads `lastUpdated`; any other key name is treated as omitted."""
         _, cp, settings = self._setup_pass()
         self._register(cp)
         with self._override_pass_type(settings):
             resp = client.get(self._url())
         assert resp.status_code == 200
         body = json.loads(resp.content)
-        assert "lastUpdatedTag" in body
-        assert "lastUpdated" not in body
+        assert set(body) == {"serialNumbers", "lastUpdated"}
         assert str(cp.id) in body["serialNumbers"]
-        assert body["lastUpdatedTag"]
+        assert body["lastUpdated"]
 
     def test_no_updates_since_tag_returns_204(self, client, db):
         import datetime as _dt
@@ -280,7 +282,7 @@ class TestListUpdatedContract:
         with self._override_pass_type(settings):
             first = client.get(self._url())
             assert first.status_code == 200
-            tag = json.loads(first.content)["lastUpdatedTag"]
+            tag = json.loads(first.content)["lastUpdated"]
             # URL-safe form we emit
             assert "+" not in tag
             assert tag.endswith("Z")
@@ -292,6 +294,26 @@ class TestListUpdatedContract:
             plus_form = tag.replace("Z", "+00:00")
             again2 = client.get(self._url() + "?passesUpdatedSince=" + quote(plus_form, safe=""))
             assert again2.status_code == 204
+
+    def test_last_updated_tag_is_never_empty(self):
+        """The tag must always be present and URL-safe: newest returned pass
+        first, else the request's own tag (device keeps its cursor), else now."""
+        import datetime as _dt
+
+        from django.utils import timezone as _tz
+
+        from apps.customers.pass_engine.apple_pass_web_service import _last_updated_tag
+
+        newest = _tz.now()
+        assert _last_updated_tag(newest, "2026-01-01T00:00:00Z") == newest.astimezone(_dt.UTC).isoformat().replace(
+            "+00:00", "Z"
+        )
+        assert _last_updated_tag(None, "2026-01-01T00:00:00Z") == "2026-01-01T00:00:00Z"
+
+        fallback = _last_updated_tag(None, "")
+        assert fallback
+        assert "+" not in fallback
+        assert fallback.endswith("Z")
 
 
 class TestQrTokenMalformedHandling:

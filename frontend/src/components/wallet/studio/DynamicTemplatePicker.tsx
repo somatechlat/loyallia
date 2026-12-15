@@ -6,8 +6,13 @@
 
 import React, { useState, useRef, useCallback, useMemo } from 'react';
 import { useI18n } from '@/lib/i18n';
-import type { CardType } from '@/components/wallet/types/unified-state';
+import { useOptionalAuth } from '@/lib/auth';
+import type { CardType, CardTypeConfig } from '@/components/wallet/types/unified-state';
 import { DYNAMIC_TEMPLATES } from '@/components/wallet/types/dynamic-templates';
+import {
+  buildContext,
+  resolveLegacyTemplate,
+} from '@/components/wallet/apple-wallet-helpers';
 import {
   hasDynamicTemplates,
   extractDynamicTemplates,
@@ -19,6 +24,14 @@ export interface DynamicTemplatePickerProps {
   cardType: CardType;
   buttonLabel?: React.ReactNode;
   hideInput?: boolean;
+  /**
+   * Studio form data (name/description/card_type) for REAL preview resolution.
+   * With `cardTypeConfig`, tokens resolve through the same context the card
+   * previews use; the static exampleValue is only a fallback for tokens with
+   * no real data.
+   */
+  form?: { name: string; description: string; card_type: string };
+  cardTypeConfig?: CardTypeConfig;
 }
 
 const CATEGORY_ORDER = ['Customer', 'Program', 'Card-specific'] as const;
@@ -37,8 +50,9 @@ function categorizeTemplate(templateId: string): Category {
   return 'Card-specific';
 }
 
-export function DynamicTemplatePicker({ value, onChange, cardType, buttonLabel, hideInput }: DynamicTemplatePickerProps) {
+export function DynamicTemplatePicker({ value, onChange, cardType, buttonLabel, hideInput, form, cardTypeConfig }: DynamicTemplatePickerProps) {
   const { t } = useI18n();
+  const auth = useOptionalAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -93,13 +107,21 @@ export function DynamicTemplatePicker({ value, onChange, cardType, buttonLabel, 
   );
 
   const resolvedPreview = useMemo(() => {
+    // Real preview resolution (FIX D): the same buildContext +
+    // resolveLegacyTemplate pipeline the card previews use, so the preview
+    // here matches what the card shows for the same token. The static
+    // exampleValue applies only when no real value exists (or no studio form
+    // is threaded); an unknown token stays raw as the last resort.
+    const ctx = form ? buildContext(form, cardTypeConfig, undefined, t, auth?.user?.tenant_name) : undefined;
     let out = value;
     for (const token of extractDynamicTemplates(value)) {
       const template = DYNAMIC_TEMPLATES.find((t) => t.id === token);
-      out = out.split(token).join(template ? template.exampleValue : token);
+      let resolved = ctx ? resolveLegacyTemplate(token, ctx).trim() : '';
+      if (!resolved) resolved = template ? template.exampleValue : token;
+      out = out.split(token).join(resolved);
     }
     return out;
-  }, [value]);
+  }, [value, form, cardTypeConfig, t, auth?.user?.tenant_name]);
 
   const hasTemplates = useMemo(() => hasDynamicTemplates(value), [value]);
 

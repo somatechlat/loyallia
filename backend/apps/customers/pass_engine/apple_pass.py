@@ -472,7 +472,11 @@ def generate_pkpass(customer_pass) -> bytes | None:
     logo_3x_url = _image_url(v2_images.get("logo3x"))
     icon_url = _image_url(v2_images.get("icon")) or card.icon_url
     icon_2x_url = _image_url(v2_images.get("icon2x"))
-    strip_url = _image_url(v2_images.get("strip")) or card.strip_image_url
+    # Preview parity: the strip binds `images.strip ?? images.heroImage`
+    # (wallet-previews.ts) and wallet_api's save fallback is
+    # `images.get("strip") or images.get("heroImage")` — a design with only a
+    # hero image still exports its strip.png.
+    strip_url = _image_url(v2_images.get("strip")) or _image_url(v2_images.get("heroImage")) or card.strip_image_url
     strip_2x_url = _image_url(v2_images.get("strip2x"))
     strip_3x_url = _image_url(v2_images.get("strip3x"))
     thumbnail_url = _image_url(v2_images.get("thumbnail")) or card.strip_image_url
@@ -570,7 +574,13 @@ def generate_pkpass(customer_pass) -> bytes | None:
             strip_2x_bytes or strip_bytes,
             "strip",
             bg_color,
-            crop=_image_crop(v2_images.get("strip"), v2_images.get("strip2x"), v2_images.get("strip3x")),
+            # Crop chain mirrors the source chain: `crops?.strip ?? crops?.heroImage`.
+            crop=_image_crop(
+                v2_images.get("strip"),
+                v2_images.get("strip2x"),
+                v2_images.get("strip3x"),
+                v2_images.get("heroImage"),
+            ),
         )
         if strip_treated is not None:
             files["strip.png"] = _resize_image(strip_treated, settings.PASS_APPLE_STRIP_WIDTH, settings.PASS_APPLE_STRIP_HEIGHT)

@@ -403,9 +403,44 @@ class TestNormalizeToRole:
         assert STRIP_TOP_HIGHLIGHT == (255, 255, 255, 31)  # rgba(255,255,255,0.12)
         assert out.getpixel((300, 1))[3] == 255  # only the first row
 
+    def test_strip_applies_text_protection_scrim_and_global_darken(self):
+        # Legible-strip fix: the strip carries the SAME text protection as the
+        # background role — face-coloured scrim ramp (below 40% height) plus
+        # the flat 0.25 global darken — so white field text stays readable on
+        # light uploads. Parity pins: darkenOverlayCss / scrimOverlayCss in
+        # frontend/src/components/wallet/image-effects.ts.
+        out = normalize_to_role(_solid(600, 200, WHITE), "strip", FACE_DARK)
+
+        # Global darken covers the whole strip, including rows above the
+        # scrim ramp: white 255 * (1 - 64/255) = 191 exactly.
+        top_row = out.getpixel((300, 10))
+        assert top_row[3] == 255
+        assert all(abs(top_row[c] - 191) <= 2 for c in range(3))
+
+        # Mid-strip: scrim ramp + darken (rounding-tolerant parity value).
+        mid = out.getpixel((300, 100))
+        assert mid[3] == 255
+        for channel, expected in zip(range(3), (163, 163, 166), strict=False):
+            assert abs(mid[channel] - expected) <= 3
+
+        # The scrim runs BEFORE the fade, so the faded bottom stays dark-tinted
+        # and its transparency remains authoritative (a scrim composited after
+        # the fade would re-opaque these rows).
+        faded = out.getpixel((300, 176))
+        assert abs(faded[3] - 115) <= 3
+        for channel, expected in zip(range(3), (69, 69, 80), strict=False):
+            assert abs(faded[channel] - expected) <= 3
+
     def test_strip_top_highlight_can_be_disabled(self):
+        # REWRITE (legible-strip fix): the old pin asserted the untreated WHITE
+        # source survived above the fade — that "no treatment above the fade"
+        # behaviour WAS the bug. Without the highlight the row now shows the
+        # treatment stack (scrim is still zero at the top, so the flat 0.25
+        # darken pass alone applies): 255 * (1 - 64/255) = 191 exactly.
         out = normalize_to_role(_solid(600, 200, WHITE), "strip", FACE_DARK, top_highlight=False)
-        assert out.getpixel((300, 0)) == WHITE
+        top = out.getpixel((300, 0))
+        assert top[3] == 255
+        assert all(abs(top[c] - 191) <= 2 for c in range(3))
 
     def test_hero_bottom_lands_on_hero_bg_colour(self):
         out = normalize_to_role(_solid(1200, 800, (220, 30, 30, 255)), "hero", FACE_DARK, hero_bg_color="#336699")
@@ -569,9 +604,13 @@ class TestApplyImageCrop:
         w, h = ROLE_SIZES["strip"]
         src = Image.new("RGBA", (w, h), (255, 0, 0, 255))
         out = normalize_to_role(src, "strip", FACE_DARK, crop={"zoom": 1, "offsetX": 0.5, "offsetY": 0, "rotate": 0, "flipH": False, "flipV": False})
-        # Shifted right by half: the left edge is transparent above the fade.
+        # Shifted right by half: the left edge is transparent above the fade
+        # (crop gaps stay transparent through the treatment pipeline).
         assert out.getpixel((10, 50))[3] == 0
-        assert out.getpixel((w - 10, 50))[:3] == (255, 0, 0)
+        # Legible-strip fix: the strip pipeline now applies text protection
+        # (flat global darken 0.25), so the revealed source is darkened —
+        # 255 * (1 - 0.25) = 191 — not the raw upload colour.
+        assert out.getpixel((w - 10, 50))[:3] == (191, 0, 0)
 
     def test_normalize_to_role_without_crop_stays_byte_identical(self):
         from PIL import Image

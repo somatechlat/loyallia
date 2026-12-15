@@ -524,10 +524,20 @@ def delete_tenant(request, tenant_id: str):
     tenant_name = tenant.name
     tenant_id_str = str(tenant.id)
 
-    # SYNCHRONOUS hard delete data is gone before response returns
+    # SYNCHRONOUS hard delete: data is gone before response returns (the purge
+    # is transactional — all-or-nothing). A failure must surface as a clean
+    # JSON 500 with the traceback logged server-side, never a raw error page.
     from apps.tenants.tasks import hard_delete_tenant
 
-    hard_delete_tenant(tenant_id_str, require_scheduled_deletion=False)
+    try:
+        hard_delete_tenant(tenant_id_str, require_scheduled_deletion=False)
+    except Exception:
+        logger.error(
+            "SUPER_ADMIN hard-delete failed for tenant %s",
+            tenant_id_str,
+            exc_info=True,
+        )
+        raise HttpError(500, get_message("SERVER_ERROR"))
 
     # Audit log with ACTUAL SuperAdmin identity
     try:

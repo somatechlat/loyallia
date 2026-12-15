@@ -5,6 +5,7 @@ import centralizedApi from '@/lib/api';
 import TenantList from '@/components/superadmin/tenants/TenantList';
 import TenantWizard from '@/components/superadmin/tenants/TenantWizard';
 import TenantDetailModal from '@/components/superadmin/tenants/TenantDetailModal';
+import { CreationResultBanner } from '@/components/superadmin/tenants/CreationResultBanner';
 
 interface Plan {
   slug: string;
@@ -41,6 +42,8 @@ interface CreationResult {
   tenant_id?: string;
   owner_email?: string;
   temp_password?: string;
+  /** Delivery status of the owner credentials email (backend `email_sent`). */
+  email_sent?: boolean;
 }
 
 export default function SuperAdminTenants() {
@@ -122,15 +125,7 @@ export default function SuperAdminTenants() {
       </header>
 
       {creationResult && (
-        <div className="bg-brand-50 border border-brand-200 rounded-2xl p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-brand-900 mb-2">{t('superadmin.tenants.tenantCreated')}</h3>
-          <div className="bg-white dark:bg-surface-900 rounded-xl p-4 border border-brand-100 font-mono text-sm space-y-2">
-            <p><span className="font-bold text-surface-500">{t('superadmin.tenants.tenantId')}</span> {creationResult.tenant_id}</p>
-            <p><span className="font-bold text-surface-500">{t('superadmin.tenants.emailOwner')}</span> {creationResult.owner_email}</p>
-            <p><span className="font-bold text-surface-500">{t('superadmin.tenants.tempPassword')}</span> <span className="bg-brand-100 text-brand-800 px-2 py-0.5 rounded">{creationResult.temp_password}</span></p>
-          </div>
-          <button onClick={() => setCreationResult(null)} className="mt-3 text-sm text-brand-600 hover:text-brand-800 font-medium">{t('common.close')}</button>
-        </div>
+        <CreationResultBanner result={creationResult} onDismiss={() => setCreationResult(null)} />
       )}
 
       <TenantList

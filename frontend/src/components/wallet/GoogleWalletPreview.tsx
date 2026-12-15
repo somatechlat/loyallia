@@ -380,12 +380,20 @@ function resolveGoogleSurface(
   cardType: string,
   hexBackgroundColor?: string,
   studioColors?: StudioPaletteColors,
+  formColors?: { text_color?: string; label_color?: string; accent_color?: string },
 ) {
   const basePalette = getCardPalette(cardType);
+  // Configured colour chain (Apple parity — resolveAppleFace's
+  // `form.accent_color` fallback): the studio palette wins, then the program
+  // form's channels, then the card-type palette. The studio seeds ARE the
+  // palette defaults, so an untouched design resolves exactly as before.
+  const fallbackText = formColors?.text_color || basePalette.text;
+  const fallbackLabel = formColors?.label_color || formColors?.text_color || basePalette.textMuted;
+  const fallbackAccent = formColors?.accent_color || basePalette.accent;
   const user = resolveReadableCardColors(studioColors, {
-    text: basePalette.text,
-    label: basePalette.textMuted,
-    accent: basePalette.accent,
+    text: fallbackText,
+    label: fallbackLabel,
+    accent: fallbackAccent,
   });
   const bg = hexBackgroundColor?.trim() || user?.background || undefined;
   // Longhand only: the `background` shorthand wipes `backgroundImage` when the
@@ -397,11 +405,19 @@ function resolveGoogleSurface(
     bg && isValidHex(bg)
       ? {
           ...basePalette,
-          text: ensureReadableText(bg, user?.text ?? basePalette.text),
-          textMuted: ensureReadableText(bg, user?.label ?? basePalette.textMuted),
-          accent: ensureReadableText(bg, user?.accent ?? basePalette.accent),
+          text: ensureReadableText(bg, user?.text ?? fallbackText),
+          textMuted: ensureReadableText(bg, user?.label ?? fallbackLabel),
+          accent: ensureReadableText(bg, user?.accent ?? fallbackAccent),
         }
-      : basePalette;
+      : {
+          // No contrast-math surface (no bg, or non-hex): keep the base
+          // palette, but still honour the configured channels — the same
+          // fallback branch Apple's resolveAppleFace uses.
+          ...basePalette,
+          text: formColors?.text_color || basePalette.text,
+          textMuted: fallbackLabel,
+          accent: fallbackAccent,
+        };
   return { palette, surfaceStyle };
 }
 
@@ -415,7 +431,7 @@ export function GoogleWalletCard({
 }: GoogleWalletCardProps) {
   const { t } = useI18n();
   const hexBackgroundColor = walletDesign?.google?.hexBackgroundColor || form.background_color || undefined;
-  const { palette, surfaceStyle } = resolveGoogleSurface(form.card_type, hexBackgroundColor, walletDesign?.studioColors);
+  const { palette, surfaceStyle } = resolveGoogleSurface(form.card_type, hexBackgroundColor, walletDesign?.studioColors, form);
   const heroImage = walletDesign?.googleHeroImageUrl || stripPreview || form.strip_image_url;
   const logoImage = walletDesign?.googleProgramLogoUrl || logoPreview;
   const backgroundImage = walletDesign?.googleBackgroundUrl;
@@ -920,7 +936,7 @@ export function GoogleWalletBackCard({
 }: GoogleWalletBackCardProps & { deviceFrame?: boolean }) {
   const { t } = useI18n();
   const hexBackgroundColor = walletDesign?.google?.hexBackgroundColor || form.background_color || undefined;
-  const { palette, surfaceStyle } = resolveGoogleSurface(form.card_type, hexBackgroundColor, walletDesign?.studioColors);
+  const { palette, surfaceStyle } = resolveGoogleSurface(form.card_type, hexBackgroundColor, walletDesign?.studioColors, form);
   const logoImage = walletDesign?.googleProgramLogoUrl || logoPreview;
   // Image-effects mirror (§2.1 logo): glass plate behind low-contrast marks.
   const backFaceColor = typeof surfaceStyle.backgroundColor === 'string' ? surfaceStyle.backgroundColor : palette.base;

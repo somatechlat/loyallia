@@ -22,7 +22,7 @@ where authenticationToken is the value we set in pass.json.
 
 import hmac
 import logging
-from datetime import UTC
+from datetime import UTC, datetime
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -60,6 +60,23 @@ def _parse_since_tag(raw: str):
         if parsed is not None:
             return parsed
     return None
+
+
+def _last_updated_tag(newest, request_tag: str) -> str:
+    """The ``lastUpdated`` tag for a list-updated response.
+
+    Newest ``last_updated`` among the returned serials first; when that is
+    falsy the request's own ``passesUpdatedSince`` is echoed back so the
+    device keeps its cursor; failing both, the current time. Always a UTC ISO
+    timestamp with a ``Z`` suffix: ``+00:00`` is not URL-safe (a client echoing
+    it back unencoded gets ``+`` turned into a space and the tag stops
+    parsing).
+    """
+    if newest:
+        return newest.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    if request_tag:
+        return request_tag
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _apple_token_matches(provided_token: str, customer_pass) -> bool:
@@ -286,7 +303,13 @@ def list_updated_passes(
     Called by Apple Wallet to check which passes have been updated.
     Query param: ?passesUpdatedSince=<tag> (ISO timestamp)
 
-    Returns: {"serialNumbers": ["uuid1", "uuid2"], "lastUpdatedTag": "<tag>"}
+    Returns: {"serialNumbers": ["uuid1", "uuid2"], "lastUpdated": "<tag>"}
+
+    CONTRACT: the 200 body must carry the tag under the key Apple's PassKit
+    Web Service defines — ``lastUpdated``. Any other key name is treated by
+    devices as an omitted tag ("Response to 'What changed?' request included 1
+    serial numbers but omitted a lastUpdated tag") and the update is skipped,
+    freezing every installed pass on the device.
 
     SEC/CONTRACT: Apple's PassKit Web Service defines exactly three responses
     for this endpoint — 200 with the JSON body above when passes changed,
@@ -371,20 +394,13 @@ def list_updated_passes(
     if not serial_numbers:
         return HttpResponse(status=204)
 
-    # Format the lastUpdated tag as an ISO timestamp in UTC with a `Z`
-    # suffix. `+00:00` is not URL-safe: a client echoing it back unencoded
-    # gets `+` turned into a space and the tag stops parsing.
-    last_updated_tag = ""
-    if latest_update:
-        last_updated_tag = latest_update.astimezone(UTC).isoformat().replace("+00:00", "Z")
-
     return JsonResponse(
         {
             "serialNumbers": serial_numbers,
-            # CONTRACT: Apple reads "lastUpdatedTag" and echoes it back as
-            # ?passesUpdatedSince=. The old "lastUpdated" key was ignored by
-            # iOS, so every poll looked like a cold start.
-            "lastUpdatedTag": last_updated_tag,
+            # CONTRACT: Apple reads the tag under the exact key `lastUpdated`;
+            # the previous `lastUpdatedTag` key was ignored ("omitted a
+            # lastUpdated tag"), so every poll looked like a cold start.
+            "lastUpdated": _last_updated_tag(latest_update, updated_since_tag),
         }
     )
 

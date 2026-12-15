@@ -42,6 +42,11 @@ export interface StampIconProps {
   className?: string;
   /** Slot position (1-based) — rendered inside empty rings, mockup anatomy. */
   number?: number;
+  /**
+   * Colour for the slot number inside empty rings. Falls back to
+   * `filledColor` (the historic channel) so untouched designs are unchanged.
+   */
+  numberColor?: string;
 }
 
 /**
@@ -56,6 +61,7 @@ export function StampIcon({
   emptyColor,
   className = 'w-6 h-6',
   number,
+  numberColor,
 }: StampIconProps) {
   const path = SHAPE_PATHS[shape] ?? SHAPE_PATHS.circle;
   const color = filled ? filledColor : emptyColor;
@@ -91,7 +97,7 @@ export function StampIcon({
           dominantBaseline="central"
           fontSize="9"
           fontWeight="700"
-          fill={filledColor}
+          fill={numberColor ?? filledColor}
           opacity={0.75}
         >
           {number}
@@ -110,6 +116,8 @@ export interface StampProgressGridProps {
   className?: string;
   /** Accessible description of the stamp progress. */
   label: string;
+  /** Colour for the slot numbers in empty rings (falls back to `filledColor`). */
+  numberColor?: string;
   /** Glyph override for empty slots (icon-library id or custom PNG URL). */
   emptyGlyph?: StampGlyph;
   /** Glyph override for filled slots (icon-library id or custom PNG URL). */
@@ -135,6 +143,7 @@ export function StampProgressGrid({
   emptyColor,
   className = '',
   label,
+  numberColor,
   emptyGlyph,
   filledGlyph,
   columns,
@@ -175,6 +184,7 @@ export function StampProgressGrid({
             emptyColor={emptyColor}
             className="w-6 h-6"
             number={i + 1}
+            numberColor={numberColor}
           />
         );
       })}
