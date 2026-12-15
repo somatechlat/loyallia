@@ -144,6 +144,32 @@ _MESSAGES_ES: dict[str, str] = {
     # In-app notification copy (single wake path)
     "WALLET_NOTIF_INAPP_PASS_UPDATED": "Tu tarjeta ha sido actualizada.",
     "WALLET_NOTIF_INAPP_REDEEM": "Has canjeado tu recompensa en {program}.",
+    # Preview-slot labels (WD-5 export parity) — mirrors the frontend i18n
+    # keys pinned in golden/preview-labels.json so the exported pass prints
+    # byte-identical labels to the preview.
+    "WALLET_CURRENCY_SYMBOL": "$",
+    "WALLET_PREVIEW_STAMP_ACCUMULATED": "Sellos acumulados",
+    "WALLET_PREVIEW_HEADER_CASHBACK_RATE": "Reembolso",
+    "WALLET_PREVIEW_HEADER_STAMP": "Sellos",
+    "WALLET_PREVIEW_HEADER_COUPON": "Cupón",
+    "WALLET_PREVIEW_HEADER_VIP": "VIP",
+    "WALLET_PREVIEW_HEADER_REFERRAL": "Referidos",
+    "WALLET_PREVIEW_HEADER_DISCOUNT": "Descuento",
+    "WALLET_PREVIEW_HEADER_GIFT": "Saldo",
+    "WALLET_PREVIEW_HEADER_AFFILIATE": "Afiliado",
+    "WALLET_PREVIEW_HEADER_CORPORATE": "Corporativo",
+    "WALLET_PREVIEW_OFFER": "Oferta",
+    "WALLET_PREVIEW_CURRENT_DISCOUNT": "Descuento actual",
+    "WALLET_PREVIEW_MEMBERSHIP": "Membresía",
+    "WALLET_PREVIEW_REFERRAL_CODE": "Código de referido",
+    "WALLET_PREVIEW_PASSES_INCLUDED": "Pases incluidos",
+    "WALLET_PREVIEW_AFFILIATE_CODE": "Código de afiliado",
+    "WALLET_PREVIEW_CORPORATE_DISCOUNT": "Descuento corporativo",
+    "WALLET_PREVIEW_REMAINING_USES": "Usos restantes",
+    "WALLET_VIP_BADGE_GOLD": "Oro",
+    "WALLET_VIP_BADGE_SILVER": "Plata",
+    "WALLET_VIP_BADGE_PLATINUM": "Platino",
+    "WALLET_VIP_BADGE_BRONZE": "Bronce",
 }
 
 _MESSAGES_EN: dict[str, str] = {
@@ -288,6 +314,32 @@ _MESSAGES_EN: dict[str, str] = {
     # In-app notification copy (single wake path)
     "WALLET_NOTIF_INAPP_PASS_UPDATED": "Your card has been updated.",
     "WALLET_NOTIF_INAPP_REDEEM": "You redeemed your reward at {program}.",
+    # Preview-slot labels (WD-5 export parity) — mirrors the frontend i18n
+    # keys pinned in golden/preview-labels.json so the exported pass prints
+    # byte-identical labels to the preview.
+    "WALLET_CURRENCY_SYMBOL": "$",
+    "WALLET_PREVIEW_STAMP_ACCUMULATED": "Stamps accumulated",
+    "WALLET_PREVIEW_HEADER_CASHBACK_RATE": "Cashback",
+    "WALLET_PREVIEW_HEADER_STAMP": "Stamps",
+    "WALLET_PREVIEW_HEADER_COUPON": "Coupon",
+    "WALLET_PREVIEW_HEADER_VIP": "VIP",
+    "WALLET_PREVIEW_HEADER_REFERRAL": "Referrals",
+    "WALLET_PREVIEW_HEADER_DISCOUNT": "Discount",
+    "WALLET_PREVIEW_HEADER_GIFT": "Balance",
+    "WALLET_PREVIEW_HEADER_AFFILIATE": "Affiliate",
+    "WALLET_PREVIEW_HEADER_CORPORATE": "Corporate",
+    "WALLET_PREVIEW_OFFER": "Offer",
+    "WALLET_PREVIEW_CURRENT_DISCOUNT": "Current discount",
+    "WALLET_PREVIEW_MEMBERSHIP": "Membership",
+    "WALLET_PREVIEW_REFERRAL_CODE": "Referral code",
+    "WALLET_PREVIEW_PASSES_INCLUDED": "Passes included",
+    "WALLET_PREVIEW_AFFILIATE_CODE": "Affiliate code",
+    "WALLET_PREVIEW_CORPORATE_DISCOUNT": "Corporate discount",
+    "WALLET_PREVIEW_REMAINING_USES": "Remaining uses",
+    "WALLET_VIP_BADGE_GOLD": "Gold",
+    "WALLET_VIP_BADGE_SILVER": "Silver",
+    "WALLET_VIP_BADGE_PLATINUM": "Platinum",
+    "WALLET_VIP_BADGE_BRONZE": "Bronze",
 }
 
 _MESSAGES_FR: dict[str, str] = _MESSAGES_EN.copy()

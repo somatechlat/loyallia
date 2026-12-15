@@ -10,6 +10,7 @@ import {
   resolvePillSlot,
   isBlankField,
   resolveFieldDisplay,
+  firstNonBlankField,
 } from '@/components/wallet/utils/design-slots';
 import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
 import type { CardTypeConfig } from '@/components/wallet/types/card-type-config';
@@ -36,6 +37,21 @@ describe('design-slots — WD-5 blank rule (the export parity target)', () => {
     expect(resolveFieldDisplay('{{customer.name}}', 'text', ctx)).toBe('Ana Ruiz');
     expect(resolveFieldDisplay('{{pass.last_message}}', 'text', ctx)).toBe('');
     expect(resolveFieldDisplay('{{customer.name}}', 'text', ctx)).not.toContain('{{');
+  });
+
+  it('firstNonBlankField picks the first field that would actually render', () => {
+    // The hero callers all pass the design fields through this filter —
+    // "first primary field" means the first NON-BLANK one (WD-5), and the
+    // export mirrors the same order (preview_slots.first_non_blank_field).
+    const fields = [
+      { id: 'a', value: '' },
+      { id: 'b', value: '{{pass.last_message}}' }, // resolves to no data → omitted
+      { id: 'c', value: 'Real' },
+      { id: 'd', value: 'También real' },
+    ];
+    expect(firstNonBlankField(fields, ctx)?.id).toBe('c');
+    expect(firstNonBlankField(fields.slice(0, 2), ctx)).toBeUndefined();
+    expect(firstNonBlankField(undefined, ctx)).toBeUndefined();
   });
 });
 

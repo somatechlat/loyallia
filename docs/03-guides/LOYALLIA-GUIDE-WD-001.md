@@ -566,6 +566,42 @@ never as an illustrative string. This rule governs every preview surface:
 card face fields, decorations, barcode alt text, Google module rows, message
 chips and the back surface.
 
+**Export parity (WD-5, normative).** The exported pass is bound by the same
+rule, byte for byte:
+
+- **Blank rule** — a field renders only when its **resolved** value is
+  non-blank. An empty slot is omitted entirely (label and all) — never a label
+  over an empty body, never filled with invented copy. *What the preview
+  omits, the exported pass omits*: the Apple builders
+  (`pass_engine/apple_v2_builders.py`) and the Google builders
+  (`pass_engine/builders/base.py`) drop blank-resolved fields, back rows and
+  text modules exactly as `utils/design-slots.ts` drops them in the previews.
+  Omission is self-healing: pass updates rebuild `pass.json` from the studio
+  fields, so a field whose value arrives later reappears.
+- **Derived hero/pill baking** — when the design's own hero/pill slots are all
+  blank, the export bakes the same labelled `cardTypeConfig` metric the
+  preview shows (hero into `primaryFields`, status badge into `headerFields`),
+  resolved by the byte-mirror Python port `pass_engine/preview_slots.py`
+  (`resolve_hero_metric`, `resolve_pill_slot`).
+- **Strict code sourcing** — the referral/affiliate heroes only ever carry the
+  customer's **real** code (system data). The template context's `qr_code` /
+  `"N/A"` fallbacks and the `referralCodePattern` / `affiliateCodePattern`
+  generation formats are never displayable codes and never become hero values.
+- **Number printing parity** — the derived strings print exactly like the JS
+  template literals: `String(5.0)` is `"5"`, fractions print `"3 / 10"`, hero
+  coupon money is `toFixed(2)` while pill coupon money is the raw number.
+  Formatting of the *user's own* field values stays non-destructive (raw value
+  + PassKit `dateStyle`/`numberStyle`/`currencyCode`), so Apple renders it in
+  the device locale.
+- **Golden labels** — every label the resolvers print is pinned key → string
+  in `frontend/src/components/wallet/types/__tests__/golden/preview-labels.json`
+  and enforced on **both** sides:
+  `frontend/.../types/__tests__/preview-labels.test.ts` (vs the shipped
+  `es.json`/`en.json` catalogs) and `backend/tests/test_preview_slots_parity.py`
+  (vs `common/messages` `WALLET_PREVIEW_*` codes through
+  `preview_slots.LABEL_MESSAGE_CODES`). A label printed on an exported pass is
+  byte-identical to the preview's.
+
 ### 5.2 Preview value source table
 
 Token names refer to the `TOKENS` dictionary (`types/pass-schema.ts`); the
@@ -745,8 +781,9 @@ this section states the rules the designer enforces.
   name. It resolves in this order, identically on both platforms
   (`utils/field-mappers.ts` `mapFieldsToHeaderBadge` → `googleHeaderBadge` /
   `appleFields.headerFields[0]`, falling back to `utils/header-badge.ts`):
-  1. the design's own **first header-group field** visible on that platform
-     (user input, §5 rule) — so the two surfaces can never badge one card
+  1. the design's own **first non-blank header-group field** visible on that
+     platform (user input, §5 rule; WD-5 blank rule — blank fields are omitted
+     before the slot assigns) — so the two surfaces can never badge one card
      differently ("Con cariño" on Apple once faced "$50.00" on Google);
   2. otherwise a status derived from the user's `cardTypeConfig`: stamp →
      `stampsAtIssue / stampsRequired`, coupon → `discountValue`, cashback →
@@ -767,11 +804,13 @@ this section states the rules the designer enforces.
   rows (preview-face only; the pass payload keeps every field in `rows`).
 - **Hero metric** — the face's one big value (the primary slot) resolves in
   this order, identically on Apple and Google (`utils/field-mappers.ts`
-  `mapFieldsToPrimaryHero` → `googlePrimaryField`; `AppleWalletPreview.tsx`
-  `buildDefaultPrimary`):
-  1. the design's own **first primary-group field** visible on that platform
-     (user input, §5 rule) — so the two surfaces can never disagree about what
-     the card is about;
+  `mapFieldsToPrimaryHeroCandidates` → `firstNonBlankField`
+  (`utils/design-slots.ts`) → `googlePrimaryFieldCandidates`; the Apple side
+  passes `appleFields.primaryFields` through the same filter):
+  1. the design's own **first non-blank primary-group field** visible on that
+     platform (user input, §5 rule; WD-5 — a blank field is omitted before the
+     slot assigns, exactly as the export omits it) — so the two surfaces can
+     never disagree about what the card is about;
   2. otherwise a metric derived from `cardTypeConfig`, labelled so the label
      means exactly the number shown: stamp → `stampsAtIssue / stampsRequired`
      (*Sellos acumulados*), cashback → `cashbackPercentage` (*Reembolso*),
@@ -784,7 +823,10 @@ this section states the rules the designer enforces.
   3. otherwise **no hero at all** — the block is omitted. A sample code, a
      `0.00` balance or a relabelled number is invented data and forbidden.
   The resolver is single-sourced in `utils/hero-metric.ts`
-  (`resolveHeroMetric`). The wizard's wallet preview
+  (`resolveHeroMetric`) and mirrored rule-for-rule by the export port
+  `pass_engine/preview_slots.py` (§5.1 export parity): the exported pass bakes
+  the same derived hero/pill when the design's own slots are blank. The
+  wizard's wallet preview
   (`components/programs/WalletPreviewContent.tsx`) binds the same way — user
   fields first, labelled `cardTypeConfig` metrics second, empty slots omitted
   — and its stamp progress grid binds `stampsAtIssue / stampsRequired` (never
@@ -1005,6 +1047,7 @@ grades live designs against it.
 | `AdvancedTab.test.tsx` | Platform-exclusive options (WD-4.11) |
 | `useDesignScore.test.ts` | 16 design-score checks (WD-4.12) |
 | `program-design.test.ts`, `serialization.test.ts`, `studio-save.test.tsx`, `types/__tests__/pass-schema.test.ts` | Save/persistence, token dictionary, migration (WD-4.14) |
+| `design-slots.test.ts`, `types/__tests__/preview-labels.test.ts` | WD-5 blank rule, first-non-blank hero/pill order, golden preview labels (export parity) |
 | `AIChatModal.test.tsx`, `useAI.test.ts`, `PlanGate.test.tsx` | AI designer + gating (WD-4.15) |
 | `keyboard-shortcuts.test.ts`, `studio-undo.test.tsx`, `useWalletStudio.test.ts`, `tools.test.ts`, `studio-nav.test.tsx`, `studio-chrome.test.tsx` | Studio shell, undo/redo, shortcuts (WD-4.1, WD-4.2, WD-4.16) |
 | `template-presets.test.ts`, `template-gallery-design.test.tsx`, `template-cards.test.tsx`, `TemplateGallery.test.tsx`, `DynamicTemplatePicker.test.tsx` | Templates (WD-4.4) |
@@ -1018,6 +1061,7 @@ grades live designs against it.
 | `backend/tests/test_image_effects.py` (70 tests) | Pillow pipeline constants, formulas, role normalization (§8) |
 | `backend/tests/test_pass_field_parity.py` | Apple/Google field parity, hidden fields, back-row de-duplication |
 | `backend/tests/test_pass_schema.py` | Backend schema mirror vs golden fixture |
+| `backend/tests/test_preview_slots_parity.py` | WD-5 export parity: hero/pill port vs golden labels, JS number printing, blank omission, strict code sourcing |
 | `backend/tests/test_wallet_preview_export.py` | Preview export lifecycle (WD-4.13) |
 | `backend/tests/test_wallet_studio_v2_e2e.py`, `test_wallet_studio_v2_real_e2e.py` | v2 studio metadata round-trip (WD-4.14) |
 | `backend/tests/test_google_pass.py`, `test_google_class_sync.py`, `test_wallet.py`, `test_campaign_apple_message.py` | Issuance-side consumption of the designer's state |
@@ -1062,6 +1106,7 @@ cd frontend && PLAYWRIGHT_BASE_URL=http://localhost:33906 npx playwright test te
 |-------|------|-------|-------|
 | Draft | 2026-12-09 | Engineering Lead | Initial draft of the wallet designer feature specification |
 | Approved | 2026-12-09 | Engineering Lead | Document approved for use |
+| Revised | 2026-12-14 | Engineering Lead | WD-5 export parity: §5.1 export rules (blank omission, derived hero/pill baking, strict code sourcing, JS number printing, golden labels), §7.1 first-non-blank hero/pill order |
 
 ### Next Review Date
 

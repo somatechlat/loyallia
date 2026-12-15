@@ -5,7 +5,7 @@
 
 import type { WalletPassStudioState, BarcodeFormat } from '@/components/wallet/types/unified-state';
 import { getStudioSeedColors } from '@/components/wallet/design-system';
-import { mapFieldsToApple, mapFieldsToGoogleRows, mapFieldsToPrimaryHero, mapFieldsToHeaderBadge, mapFieldsToHeaderBadgeCandidates } from '@/components/wallet/utils/field-mappers';
+import { mapFieldsToApple, mapFieldsToGoogleRows, mapFieldsToPrimaryHeroCandidates, mapFieldsToHeaderBadge, mapFieldsToHeaderBadgeCandidates } from '@/components/wallet/utils/field-mappers';
 
 type TextAlignment =
   | 'PKTextAlignmentLeft'
@@ -92,9 +92,10 @@ export function resolvePreviewColorChannels(
 
 export function buildWalletDesignFromState(state: WalletPassStudioState) {
   // Hero parity: the Google face's big value must be the SAME field the Apple
-  // hero shows (the design's first primary field), never a divergent derived
-  // metric (see mapFieldsToPrimaryHero).
-  const primaryHero = mapFieldsToPrimaryHero(state.fields, 'google');
+  // hero shows (the design's first non-blank primary field, WD-5 blank rule),
+  // never a divergent derived metric (see mapFieldsToPrimaryHeroCandidates).
+  const primaryHeroCandidates = mapFieldsToPrimaryHeroCandidates(state.fields, 'google');
+  const primaryHero = primaryHeroCandidates[0];
   // Pill parity: the same first header-group field feeds the badge on both
   // platforms (see mapFieldsToHeaderBadge).
   const headerBadge = mapFieldsToHeaderBadge(state.fields, 'google');
@@ -171,6 +172,7 @@ export function buildWalletDesignFromState(state: WalletPassStudioState) {
       })),
     })),
     googlePrimaryField: primaryHero,
+    googlePrimaryFieldCandidates: primaryHeroCandidates,
     googleHeaderBadge: headerBadge,
     // The pill's candidate list (first non-blank wins — WD-5), so the Google
     // face badges the card with the same field the Apple face does.

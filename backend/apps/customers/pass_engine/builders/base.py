@@ -379,7 +379,10 @@ def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
         field_id = field.get("id")
         if not field_id:
             field_id = f"field_{len(modules)}"
-        if not header and not body:
+        # WD-5 blank rule (export parity, utils/design-slots.ts): a module whose
+        # RESOLVED body is blank is omitted entirely — header and all — exactly
+        # as the preview omits the row. Never a label over an empty body.
+        if str(body if body is not None else "").strip() == "":
             continue
         # Skip modules whose body is still an unresolved template token.
         if body and "{{" in body and "}}" in body:
@@ -416,7 +419,9 @@ def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
         # unchanged, runtime tokens never leak raw onto the pass.
         body = _resolve_v2_dynamic_value(str(back_field.get("value") or ""), card, customer_pass, customer, tenant)
         field_id = back_field.get("id") or f"back_field_{idx}"
-        if header or body:
+        # WD-5 blank rule (export parity): a back row whose resolved value is
+        # blank is omitted — exactly what the preview omits.
+        if str(body if body is not None else "").strip():
             modules.append({"header": header, "body": body, "id": field_id})
 
     return modules
@@ -570,6 +575,12 @@ def _derive_google_rows_from_fields(fields: list) -> list:
         if not isinstance(field, dict):
             continue
         if not field.get("showOnGoogle", True):
+            continue
+        # WD-5 blank rule (export parity): a field with no value has nothing to
+        # show in the row either — the preview drops the item the same way.
+        # Template values resolve at module level (see
+        # `_build_v2_text_modules_data`), where the same rule omits the body.
+        if str(field.get("value", "") or "").strip() == "":
             continue
         group = field.get("fieldGroup") or ""
         if group == "back":

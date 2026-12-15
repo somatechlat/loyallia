@@ -10,10 +10,12 @@ import {
   mapFieldsToApple,
   mapFieldsToGoogle,
   mapFieldsToPrimaryHero,
+  mapFieldsToPrimaryHeroCandidates,
   mapFieldsToHeaderBadge,
   buildApplePass,
   buildGooglePass,
 } from '@/components/wallet/utils/field-mappers';
+import { firstNonBlankField } from '@/components/wallet/utils/design-slots';
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -447,6 +449,24 @@ describe('mapFieldsToPrimaryHero', () => {
     // never invent one.
     expect(mapFieldsToPrimaryHero([], 'google')).toBeUndefined();
     expect(mapFieldsToPrimaryHero([], 'apple')).toBeUndefined();
+  });
+
+  it('candidates keep design order so "first" can mean first NON-BLANK (WD-5)', () => {
+    // Every hero caller runs the candidates through `firstNonBlankField`
+    // (utils/design-slots.ts) and the export mirrors the same order
+    // (backend/apps/customers/pass_engine/preview_slots.py). A blank first
+    // field must not shadow a real second one.
+    const fields = [
+      makeField({ id: 'p1', fieldGroup: 'primary', label: 'A', value: '', order: 0 }),
+      makeField({ id: 'p2', fieldGroup: 'primary', label: 'B', value: '{{pass.last_message}}', order: 1 }),
+      makeField({ id: 'p3', fieldGroup: 'primary', label: 'C', value: 'Real', order: 2 }),
+    ];
+    const candidates = mapFieldsToPrimaryHeroCandidates(fields, 'google');
+    expect(candidates.map((c) => c.id)).toEqual(['p1', 'p2', 'p3']);
+    expect(firstNonBlankField(candidates, { last_message: '' })?.id).toBe('p3');
+    // `mapFieldsToPrimaryHero` keeps returning the first candidate for callers
+    // that want the raw first field.
+    expect(mapFieldsToPrimaryHero(fields, 'google')?.id).toBe('p1');
   });
 });
 

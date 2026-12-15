@@ -297,19 +297,32 @@ export function mapFieldsToPrimaryHero(
   fields: UnifiedField[],
   platform: 'apple' | 'google' = 'google'
 ): GoogleRowItem | undefined {
+  return mapFieldsToPrimaryHeroCandidates(fields, platform)[0];
+}
+
+/**
+ * Every primary-group field visible on the platform, in design order — the
+ * hero's candidate list. WD-5 ordering makes "first" mean the first field
+ * that would actually render: `firstNonBlankField` (utils/design-slots.ts)
+ * picks the first non-blank candidate, and the export builders mirror it
+ * (`backend/apps/customers/pass_engine/preview_slots.py`) so the hero can
+ * never be one field on the preview and another in the pass.
+ */
+export function mapFieldsToPrimaryHeroCandidates(
+  fields: UnifiedField[],
+  platform: 'apple' | 'google' = 'google'
+): GoogleRowItem[] {
   const isVisible = platform === 'google' ? 'showOnGoogle' : 'showOnApple';
-  const [first] = getFieldGroupFields(fields, 'primary').filter(
-    (f) => f[isVisible]
-  );
-  if (!first) return undefined;
-  return {
-    id: first.id,
-    fieldPath: resolveGoogleFieldPath(first) ?? '',
-    label: first.label,
-    displayName: first.label,
-    value: first.value,
-    dataType: first.dataType,
-  };
+  return getFieldGroupFields(fields, 'primary')
+    .filter((f) => f[isVisible])
+    .map((first) => ({
+      id: first.id,
+      fieldPath: resolveGoogleFieldPath(first) ?? '',
+      label: first.label,
+      displayName: first.label,
+      value: first.value,
+      dataType: first.dataType,
+    }));
 }
 
 /**

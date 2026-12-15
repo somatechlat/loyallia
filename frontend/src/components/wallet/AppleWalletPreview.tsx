@@ -23,7 +23,7 @@ import {
 } from '@/components/wallet/preview-decorations';
 import { StampProgressGrid, type StampShape } from '@/components/ui/StampIcons';
 import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
-import { resolvePillSlot, isBlankField, resolveFieldDisplay } from '@/components/wallet/utils/design-slots';
+import { resolvePillSlot, isBlankField, resolveFieldDisplay, firstNonBlankField } from '@/components/wallet/utils/design-slots';
 import {
   getCardPalette,
   CARD_TYPE_SCALE,
@@ -234,7 +234,11 @@ export function AppleWalletCard({
   // cardTypeConfig metric second, empty → the slot is omitted. Never a sample
   // ("REF-XXXX", "5%", "$0.00"), never one number relabelled as another.
   const pill = resolvePillSlot(appleFields?.headerFields, form.card_type, cardTypeConfig, ctx, t);
-  const hero = resolveHeroMetric(form.card_type, cardTypeConfig, ctx, t, appleFields?.primaryFields?.[0]);
+  // WD-5: "first" primary field means the first one that RENDERS — a blank
+  // field is omitted before the slot assigns (utils/design-slots.ts), exactly
+  // as the export omits it, so the hero can never be the derived metric while
+  // a real (non-blank) design field sits after a blank one.
+  const hero = resolveHeroMetric(form.card_type, cardTypeConfig, ctx, t, firstNonBlankField(appleFields?.primaryFields, ctx));
 
   const defaultAux: PreviewAppleField[] = [
     // WD-5 data binding: a customer row only appears when a real customer is

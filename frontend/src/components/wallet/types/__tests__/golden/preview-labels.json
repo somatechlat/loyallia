@@ -1,0 +1,97 @@
+{
+  "_comment": "WD-5 export-parity golden: the label strings the hero/pill resolvers print. frontend __tests__/preview-labels.test.ts pins es.json/en.json to this file; backend/tests/test_preview_slots_parity.py pins common/messages WALLET_PREVIEW_* to the same file via pass_engine/preview_slots.py LABEL_MESSAGE_CODES. A label printed on an exported pass is byte-identical to the preview's.",
+  "labels": {
+    "wallet.studio.currency.symbol": {
+      "es": "$",
+      "en": "$"
+    },
+    "wallet.preview.stampAccumulated": {
+      "es": "Sellos acumulados",
+      "en": "Stamps accumulated"
+    },
+    "wallet.preview.defaultHeader.cashbackRate": {
+      "es": "Reembolso",
+      "en": "Cashback"
+    },
+    "wallet.preview.defaultHeader.stamp": {
+      "es": "Sellos",
+      "en": "Stamps"
+    },
+    "wallet.preview.defaultHeader.coupon": {
+      "es": "Cupón",
+      "en": "Coupon"
+    },
+    "wallet.preview.defaultHeader.vip": {
+      "es": "VIP",
+      "en": "VIP"
+    },
+    "wallet.preview.defaultHeader.referral": {
+      "es": "Referidos",
+      "en": "Referrals"
+    },
+    "wallet.preview.defaultHeader.discount": {
+      "es": "Descuento",
+      "en": "Discount"
+    },
+    "wallet.preview.defaultHeader.gift": {
+      "es": "Saldo",
+      "en": "Balance"
+    },
+    "wallet.preview.defaultHeader.affiliate": {
+      "es": "Afiliado",
+      "en": "Affiliate"
+    },
+    "wallet.preview.defaultHeader.corporate": {
+      "es": "Corporativo",
+      "en": "Corporate"
+    },
+    "wallet.preview.offer": {
+      "es": "Oferta",
+      "en": "Offer"
+    },
+    "wallet.preview.currentDiscount": {
+      "es": "Descuento actual",
+      "en": "Current discount"
+    },
+    "wallet.preview.membership": {
+      "es": "Membresía",
+      "en": "Membership"
+    },
+    "wallet.preview.referralCode": {
+      "es": "Código de referido",
+      "en": "Referral code"
+    },
+    "wallet.preview.passesIncluded": {
+      "es": "Pases incluidos",
+      "en": "Passes included"
+    },
+    "wallet.preview.affiliateCode": {
+      "es": "Código de afiliado",
+      "en": "Affiliate code"
+    },
+    "wallet.preview.corporateDiscount": {
+      "es": "Descuento corporativo",
+      "en": "Corporate discount"
+    },
+    "wallet.preview.remainingUses": {
+      "es": "Usos restantes",
+      "en": "Remaining uses"
+    },
+    "wallet.studio.vip.badgeGold": {
+      "es": "Oro",
+      "en": "Gold"
+    },
+    "wallet.studio.vip.badgeSilver": {
+      "es": "Plata",
+      "en": "Silver"
+    },
+    "wallet.studio.vip.badgePlatinum": {
+      "es": "Platino",
+      "en": "Platinum"
+    },
+    "wallet.studio.vip.badgeBronze": {
+      "es": "Bronce",
+      "en": "Bronze"
+    }
+  }
+}

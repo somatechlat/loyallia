@@ -13,7 +13,7 @@ import { useI18n } from '@/lib/i18n';
 import { useOptionalAuth } from '@/lib/auth';
 import { resolveLegacyTemplate, buildContext } from '@/components/wallet/apple-wallet-helpers';
 import { visibleBackLinks } from '@/components/wallet/utils/back-content-defaults';
-import { resolvePillSlot, isBlankField, resolveFieldDisplay } from '@/components/wallet/utils/design-slots';
+import { resolvePillSlot, isBlankField, resolveFieldDisplay, firstNonBlankField } from '@/components/wallet/utils/design-slots';
 import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
 import { applyCropStyle, cropToStyle, type ImageCrop } from '@/components/wallet/utils/crop-style';
 import { StampIcon, type StampShape, type StampGlyph } from '@/components/ui/StampIcons';
@@ -97,6 +97,12 @@ interface PreviewWalletDesign {
    * user's own field outranks a derived metric).
    */
   googlePrimaryField?: PreviewGoogleFieldItem;
+  /**
+   * The design's primary-group fields visible on Google, in design order — the
+   * hero's candidate list (`firstNonBlankField` picks the first non-blank, the
+   * same field the Apple hero shows; WD-5 blank rule).
+   */
+  googlePrimaryFieldCandidates?: PreviewGoogleFieldItem[];
   /**
    * The design's header-group fields visible on Google, in design order — the
    * pill's candidate list (`resolvePillSlot` picks the first non-blank, the
@@ -433,12 +439,20 @@ export function GoogleWalletCard({
       body: resolveLegacyTemplate(m.body ?? '', ctx),
     }))
     .filter((m) => m.header.trim() !== '' || m.body.trim() !== '');
+  // WD-5: "first" primary field means the first one that RENDERS — blank
+  // fields are omitted before the slot assigns (utils/design-slots.ts), exactly
+  // as the export omits them.
+  const heroField = firstNonBlankField(
+    walletDesign?.googlePrimaryFieldCandidates ??
+      (walletDesign?.googlePrimaryField ? [walletDesign.googlePrimaryField] : []),
+    ctx,
+  );
   const hero = resolveHeroMetric(
     form.card_type,
     cardTypeConfig,
     ctx,
     t,
-    walletDesign?.googlePrimaryField,
+    heroField,
   );
   // WD §7.1 ordering — shared with the Apple face (utils/design-slots.ts):
   // the pill is the design's OWN header field when its resolved value is
@@ -469,7 +483,7 @@ export function GoogleWalletCard({
   // every field in `rows` (Google's textModulesData is its only home there);
   // this is a preview-face concern only.
   const hiddenIds = new Set(
-    [walletDesign?.googlePrimaryField?.id, pillField?.id].filter(
+    [heroField?.id, pillField?.id].filter(
       (id): id is string => Boolean(id)
     )
   );

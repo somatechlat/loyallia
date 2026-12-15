@@ -10,6 +10,7 @@ import logging
 import re
 from datetime import datetime
 
+from apps.customers.pass_engine import preview_slots
 from apps.customers.pass_engine.schema import resolve_template
 from common.messages import get_message
 
@@ -320,7 +321,13 @@ def _build_v2_apple_fields(card, customer_pass) -> dict | None:
         apple_group = group_map.get(group)
         if not apple_group:
             continue
-        groups[apple_group].append(_map_v2_field_to_apple(field, context))
+        mapped = _map_v2_field_to_apple(field, context)
+        # WD-5 blank rule (export parity, utils/design-slots.ts): a field whose
+        # RESOLVED value is blank is omitted entirely — label and all — exactly
+        # as the preview omits it. Never a label over an empty body.
+        if str(mapped.get("value", "") if mapped.get("value") is not None else "").strip() == "":
+            continue
+        groups[apple_group].append(mapped)
 
     # Sort each group by order, then drop the sort key so pass.json stays clean
     for group_fields in groups.values():
@@ -341,6 +348,11 @@ def _build_v2_apple_fields(card, customer_pass) -> dict | None:
         field_id = back_field.get("id", f"back_{len(groups['backFields'])}")
         label = back_field.get("label", "")
         value = _resolve_v2_dynamic_value(back_field.get("value", ""), context)
+        # WD-5 blank rule (export parity): a back row whose resolved value is
+        # blank is omitted — link rows included (the preview filters the same
+        # way before it splits links from plain rows).
+        if str(value if value is not None else "").strip() == "":
+            continue
         if (label, value) in seen_back_keys:
             continue
         seen_back_keys.add((label, value))
@@ -351,6 +363,29 @@ def _build_v2_apple_fields(card, customer_pass) -> dict | None:
                 display = label or value or link_url
                 apple_back["attributedValue"] = f"<a href='{link_url}'>{display}</a>"
         groups["backFields"].append(apple_back)
+
+    # WD-5 export parity — bake the derived hero/pill exactly like the preview
+    # (`preview_slots.py` mirrors utils/hero-metric.ts and utils/header-badge.ts).
+    # When the design's own slots are empty, the exported pass gets the same
+    # labelled cardTypeConfig metric the preview shows — never an invented
+    # value. The referral/affiliate heroes use ONLY the customer's real code
+    # (system data): the template context's qr_code / "N/A" fallbacks and the
+    # referralCodePattern / affiliateCodePattern generation formats must never
+    # become hero values.
+    wallet_cfg = wallet_studio.get("cardTypeConfig") or {}
+    card_kind = str(wallet_studio.get("cardType") or card.card_type or "")
+    hero_ctx = {
+        "referral_code": str(getattr(customer_pass.customer, "referral_code", "") or ""),
+        "affiliate_code": str((customer_pass.pass_data or {}).get("affiliate_code") or ""),
+    }
+    if not groups["primaryFields"]:
+        hero = preview_slots.resolve_hero_metric(card_kind, wallet_cfg, hero_ctx, preview_slots.message_label)
+        if hero:
+            groups["primaryFields"].append({"key": "hero", "label": hero["label"], "value": hero["value"]})
+    if not groups["headerFields"]:
+        pill = preview_slots.resolve_pill_slot(None, card_kind, wallet_cfg, hero_ctx, preview_slots.message_label)
+        if pill:
+            groups["headerFields"].append({"key": "status_badge", "label": pill["label"], "value": pill["value"]})
 
     # Remove empty groups to keep pass.json clean
     return {k: v for k, v in groups.items() if v}

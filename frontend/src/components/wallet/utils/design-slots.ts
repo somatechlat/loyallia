@@ -58,6 +58,21 @@ export function isBlankField(
 }
 
 /**
+ * The first field that would actually render (WD-5): blank fields are omitted
+ * before the slot assigns — exactly as the export omits them — so "first"
+ * always means the first non-blank field. Used by every hero caller
+ * (`AppleWalletPreview.tsx`, `GoogleWalletPreview.tsx`,
+ * `programs/WalletPreviewContent.tsx`) and mirrored by the export builders
+ * (`backend/apps/customers/pass_engine/preview_slots.py`).
+ */
+export function firstNonBlankField<T extends SlotField>(
+  fields: T[] | undefined,
+  ctx: Record<string, string | undefined>
+): T | undefined {
+  return (fields ?? []).find((f) => !isBlankField(f.value, ctx));
+}
+
+/**
  * The header status badge (WD §7.1) — the accent pill on the card face.
  *
  * Resolution order, identical on Apple and Google:
