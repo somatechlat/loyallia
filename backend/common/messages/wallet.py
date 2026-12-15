@@ -120,7 +120,7 @@ _MESSAGES_ES: dict[str, str] = {
     "WALLET_NOTIF_VALUE_CHANGED_BODY": "Tu tarjeta ha sido actualizada: {value}",
     "WALLET_NOTIF_DESIGN_UPDATED_HEADER": "Tarjeta actualizada",
     "WALLET_NOTIF_DESIGN_UPDATED_BODY": "El diseño de tu tarjeta fue actualizado.",
-    # Per-card-type redeem copy (placeholders: {program} {customer} {value} {amount})
+    # Per-card-type redeem copy (placeholders: {program} {value} {amount} {total})
     "WALLET_NOTIF_REDEEM_STAMP_HEADER": "Premio canjeado",
     "WALLET_NOTIF_REDEEM_STAMP_BODY": "Canjaste tu recompensa en {program}. Sello registrado: {value}.",
     "WALLET_NOTIF_REDEEM_CASHBACK_HEADER": "Crédito aplicado",
@@ -290,7 +290,7 @@ _MESSAGES_EN: dict[str, str] = {
     "WALLET_NOTIF_VALUE_CHANGED_BODY": "Your card has been updated: {value}",
     "WALLET_NOTIF_DESIGN_UPDATED_HEADER": "Card updated",
     "WALLET_NOTIF_DESIGN_UPDATED_BODY": "Your card design has been updated.",
-    # Per-card-type redeem copy (placeholders: {program} {customer} {value} {amount})
+    # Per-card-type redeem copy (placeholders: {program} {value} {amount} {total})
     "WALLET_NOTIF_REDEEM_STAMP_HEADER": "Reward redeemed",
     "WALLET_NOTIF_REDEEM_STAMP_BODY": "You redeemed your reward at {program}. Stamps recorded: {value}.",
     "WALLET_NOTIF_REDEEM_CASHBACK_HEADER": "Credit applied",

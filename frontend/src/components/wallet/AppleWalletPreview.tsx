@@ -22,7 +22,7 @@ import {
   getStampGridColumns,
 } from '@/components/wallet/preview-decorations';
 import { StampProgressGrid, type StampShape } from '@/components/ui/StampIcons';
-import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
+import { resolveCustomerCode, resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
 import { resolvePillSlot, isBlankField, resolveFieldDisplay, firstNonBlankField } from '@/components/wallet/utils/design-slots';
 import {
   getCardPalette,
@@ -320,9 +320,11 @@ export function AppleWalletCard({
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'referral_pass' }>;
         // `referralCodePattern` is a generation FORMAT ("REF-{name}-{number}") —
         // printing it shows braces on the card. The chip carries the customer's
-        // real code (system data) or nothing at all. `referralsMade` is the
+        // real code (system data) or nothing at all: `resolveCustomerCode`
+        // screens the pattern `buildContext` seeds into `ctx.referral_code`
+        // (mirrors the export's `_real_code` rule). `referralsMade` is the
         // preview's progress state (0 on a fresh pass).
-        return <ReferralPassDecoration code={ctx.referral_code || undefined} referralsMade={cfg?.referralsMade ?? 0} maxReferrals={cfg?.maxReferralsPerCustomer} color={accent} referralIcon={cfg?.referralIcon} shareButtonColor={cfg?.shareButtonColor} rewardBadgeIcon={cfg?.rewardBadgeIcon} friendAvatarPlaceholder={cfg?.friendAvatarPlaceholder} />;
+        return <ReferralPassDecoration code={resolveCustomerCode(ctx.referral_code, cfg?.referralCodePattern)} referralsMade={cfg?.referralsMade ?? 0} maxReferrals={cfg?.maxReferralsPerCustomer} color={accent} referralIcon={cfg?.referralIcon} shareButtonColor={cfg?.shareButtonColor} rewardBadgeIcon={cfg?.rewardBadgeIcon} friendAvatarPlaceholder={cfg?.friendAvatarPlaceholder} />;
       }
       case 'discount': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'discount' }>;
@@ -330,7 +332,10 @@ export function AppleWalletCard({
       }
       case 'affiliate': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'affiliate' }>;
-        return <AffiliateDecoration code={ctx.affiliate_code || undefined} color={accent} referralChainIcon={cfg?.referralChainIcon} badgeColor={cfg?.badgeColor} referralBannerText={cfg?.referralBannerText} ambassadorBadge={cfg?.ambassadorBadge} partnerLogoUrl={cfg?.partnerLogoUrl} />;
+        // WD-5 strict code sourcing: the chip carries the affiliate's real
+        // code (system data) or nothing — `resolveCustomerCode` screens out
+        // the `affiliateCodePattern` generation format `buildContext` seeds.
+        return <AffiliateDecoration code={resolveCustomerCode(ctx.affiliate_code, cfg?.affiliateCodePattern)} color={accent} referralChainIcon={cfg?.referralChainIcon} badgeColor={cfg?.badgeColor} referralBannerText={cfg?.referralBannerText} ambassadorBadge={cfg?.ambassadorBadge} partnerLogoUrl={cfg?.partnerLogoUrl} />;
       }
       case 'corporate_discount': {
         const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'corporate_discount' }>;
@@ -588,9 +593,11 @@ export function AppleWalletCard({
 
 /**
  * @description Apple Wallet pass back side preview with back fields. Renders
- * the SAME back content as `GoogleWalletBackCard` — the shared
- * `state.backContent` fields/links (when provided) merged with the legacy
- * `walletDesign.appleFields.backFields`, de-duplicated by label + value.
+ * the shared `state.backContent` fields/links (when provided) merged with the
+ * legacy `walletDesign.appleFields.backFields`, de-duplicated by label +
+ * value. `GoogleWalletBackCard` renders only the shared store props, so the
+ * two backs match when the legacy store is empty; legacy `appleFields` rows
+ * appear on the Apple back only.
  * @param {Object} props - Component props
  * @param {Object} props.form - Program form data
  * @param {PreviewWalletDesignWithColors} [props.walletDesign] - Wallet design state
@@ -619,7 +626,10 @@ export function AppleWalletBackCard({
   const ctx = buildContext(form, cardTypeConfig, customerName, t, auth?.user?.tenant_name);
 
   // Unified back content: shared store first, then legacy appleFields entries
-  // (templates resolved), de-duplicated so a field never renders twice.
+  // (templates resolved), de-duplicated so a field never renders twice. WD-5
+  // blank rule (export parity, apple_v2_builders.py): a row whose RESOLVED
+  // value is blank is omitted — label and all, link rows included — never a
+  // label over an empty body.
   const resolveValue = (value: string | undefined): string =>
     resolveLegacyTemplate(value ?? '', ctx);
   const sharedFieldRows = normalizeBackFields(
@@ -627,15 +637,17 @@ export function AppleWalletBackCard({
   ).filter((f) => f.value.trim() !== '');
   const sharedLinkRows = normalizeBackFields(
     visibleBackLinks(sharedBackLinks).map((l) => ({ label: l.label ?? '', value: l.url ?? '' }))
-  );
+  ).filter((f) => f.value.trim() !== '');
   const legacyRaw = (walletDesign?.appleFields?.backFields ?? []) as unknown as Array<Record<string, unknown>>;
   const legacyResolved: Array<Record<string, unknown>> = legacyRaw.map((entry) => ({
     ...entry,
     value: resolveValue(typeof entry.value === 'string' ? entry.value : ''),
     linkUrl: typeof entry.linkUrl === 'string' ? resolveValue(entry.linkUrl) : entry.linkUrl,
   }));
-  const legacyFieldRows = normalizeBackFields(legacyResolved.filter((entry) => !entry.isLink));
-  const legacyLinkRows = normalizeBackFields(legacyResolved.filter((entry) => Boolean(entry.isLink)));
+  const legacyFieldRows = normalizeBackFields(legacyResolved.filter((entry) => !entry.isLink))
+    .filter((f) => f.value.trim() !== '');
+  const legacyLinkRows = normalizeBackFields(legacyResolved.filter((entry) => Boolean(entry.isLink)))
+    .filter((f) => f.value.trim() !== '');
   const backFieldRows = mergeBackFields(sharedFieldRows, legacyFieldRows);
   const backLinkRows = mergeBackFields(sharedLinkRows, legacyLinkRows);
   const hasBackContent = backFieldRows.length > 0 || backLinkRows.length > 0;

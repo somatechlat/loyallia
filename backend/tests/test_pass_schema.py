@@ -184,8 +184,10 @@ def test_apple_v2_resolve_does_not_mangle_namespaced_tokens():
     assert _resolve_v2_dynamic_value("{{customer.name}}", ctx) == "Ana Smith"
     assert _resolve_v2_dynamic_value("You have {{stamp.count}} stamps", ctx) == ("You have 7 stamps")
     assert _resolve_v2_dynamic_value("Hi {customer_name}!", ctx) == "Hi Ana!"
-    assert _resolve_v2_dynamic_value("{{unknown.token}}", ctx) == "{{unknown.token}}"
-    assert _resolve_v2_dynamic_value("{{customer.constructor}}", {}) == ("{{customer.constructor}}")
+    # WD-5: an unknown/unresolvable token resolves to '' — never raw on a pass
+    # (exactly what the preview shows).
+    assert _resolve_v2_dynamic_value("{{unknown.token}}", ctx) == ""
+    assert _resolve_v2_dynamic_value("{{customer.constructor}}", {}) == ""
 
 
 def test_apple_v2_map_field_uses_namespaced_vocabulary():
@@ -211,7 +213,7 @@ def test_apple_v2_map_field_uses_namespaced_vocabulary():
     assert mapped2["value"] == "Hi Ana Smith!"
 
 
-def test_google_v2_resolve_passes_unknown_tokens_through():
+def test_google_v2_resolve_blanks_unknown_tokens():
     from apps.customers.pass_engine.builders.base import _resolve_v2_dynamic_value
 
     class _Obj:
@@ -239,9 +241,11 @@ def test_google_v2_resolve_passes_unknown_tokens_through():
         customer,
         tenant,
     )
-    assert out == "Hi Ana! {{unknown.token}} Ana Smith"
+    # WD-5: unknown tokens resolve to '' on the export exactly as the preview
+    # resolves them — never raw `{{...}}` text on an issued pass.
+    assert out == "Hi Ana!  Ana Smith"
     assert "Hi }!" not in out
-    assert "{{unknown.token}}" in out
+    assert "{{unknown.token}}" not in out
 
 
 def test_google_v2_resolve_handles_missing_customer_and_pass():

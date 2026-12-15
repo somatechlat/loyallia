@@ -5,7 +5,7 @@ import React from 'react';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n';
-import { AppleWalletCard } from '@/components/wallet/AppleWalletPreview';
+import { AppleWalletCard, AppleWalletBackCard } from '@/components/wallet/AppleWalletPreview';
 import { getCardPalette } from '@/components/wallet/design-system';
 import WalletPreviewContent from '@/components/programs/WalletPreviewContent';
 
@@ -112,5 +112,33 @@ describe('AppleWalletCard design-system presentation', () => {
     expect(screen.getByTestId('stamp-progress-grid')).toBeTruthy();
     expect(container.innerHTML).toContain('linear-gradient');
     expect(container.innerHTML).not.toMatch(/text-\[(8|9|10)px\]/);
+  });
+});
+
+describe('AppleWalletBackCard — WD-5 blank rule (export parity)', () => {
+  it('omits legacy back rows whose resolved value is blank, label and all', () => {
+    const walletDesign = {
+      appleFields: {
+        backFields: [
+          { label: 'Visible', value: 'Texto real' },
+          { label: 'Ghost row', value: '' },
+          { label: 'Unresolved', value: '{{nope.nothing}}' },
+        ],
+      },
+    };
+    renderWithI18n(
+      <AppleWalletBackCard
+        form={stampForm}
+        walletDesign={walletDesign}
+        deviceFrame={false}
+      />,
+    );
+    const back = screen.getByTestId('apple-wallet-back-card');
+    // A real row renders; a label over a blank resolved value is never a row
+    // (the export omits the same rows — apple_v2_builders.py).
+    expect(back.textContent).toContain('Visible');
+    expect(back.textContent).toContain('Texto real');
+    expect(back.textContent).not.toContain('Ghost row');
+    expect(back.textContent).not.toContain('Unresolved');
   });
 });

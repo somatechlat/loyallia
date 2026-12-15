@@ -118,9 +118,6 @@ export function mapFieldToApple(field: UnifiedField): ApplePassField {
   return appleField;
 }
 
-/**
- * Map a single unified field to Google Wallet row item.
- */
 /** Map designer field ids to real Google Wallet object/class paths. */
 const GOOGLE_FIELD_ID_TO_PATH: Record<string, string> = {
   customer_name: 'object.accountName',
@@ -136,6 +133,7 @@ const GOOGLE_FIELD_ID_TO_PATH: Record<string, string> = {
   tenant_name: 'class.issuerName',
 };
 
+/** Map a single unified field to Google Wallet row item. */
 export function mapFieldToGoogle(
   field: UnifiedField,
   _position: number
@@ -285,13 +283,12 @@ export function mapFieldsToGoogleRows(fields: UnifiedField[]): GoogleRow[] {
 }
 
 /**
- * The card's hero metric — the first `primary`-group field the platform shows.
- *
- * The mockups give every card exactly one big hero value. Apple renders it from
- * `primaryFields[0]`, so the Google face must resolve the SAME field or the two
- * platforms end up disagreeing about what the card is about (a balance hero on
- * Apple, a rate hero on Google). WD-5 ordering makes this explicit: the user's
- * own field outranks anything derived from `cardTypeConfig`.
+ * The design's primary-group fields reduced to one item — the RAW first
+ * candidate, blank or not. Test/legacy convenience only: the previews decide
+ * the hero with `mapFieldsToPrimaryHeroCandidates` + `firstNonBlankField`
+ * (utils/design-slots.ts) and fall back to the derived `cardTypeConfig` metric,
+ * so the hero is the first `primary`-group field that actually renders, never
+ * `primaryFields[0]` blind (WD-5).
  */
 export function mapFieldsToPrimaryHero(
   fields: UnifiedField[],
@@ -326,15 +323,6 @@ export function mapFieldsToPrimaryHeroCandidates(
 }
 
 /**
- * The card's header badge — the pill on the card face.
- *
- * Same ordering rule as {@link mapFieldsToPrimaryHero}: the design's own first
- * `header`-group field visible on the platform is the badge (the user's own
- * status/offer copy), outranking anything derived from `cardTypeConfig`. Both
- * platforms resolve the pill from here so it cannot carry one meaning on Apple
- * and another on Google.
- */
-/**
  * Every header-group field visible on the platform, in design order — the
  * pill's candidate list (`resolvePillSlot` picks the first non-blank, WD-5).
  */
@@ -355,6 +343,15 @@ export function mapFieldsToHeaderBadgeCandidates(
     }));
 }
 
+/**
+ * The design's header fields reduced to one item — the RAW first candidate,
+ * blank or not (pinned legacy shape; the previews use
+ * `mapFieldsToHeaderBadgeCandidates` + `resolvePillSlot` instead). The pill the
+ * card shows is the first NON-blank `header`-group field, else the derived
+ * `cardTypeConfig` badge (utils/design-slots.ts `resolvePillSlot`) — same
+ * chain on both platforms so it cannot carry one meaning on Apple and another
+ * on Google.
+ */
 export function mapFieldsToHeaderBadge(
   fields: UnifiedField[],
   platform: 'apple' | 'google' = 'google'

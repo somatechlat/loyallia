@@ -41,6 +41,26 @@ export interface HeroField {
   dataType?: FieldDataType;
 }
 
+/**
+ * WD-5 strict code sourcing: the customer's real code (system data), or
+ * `undefined`. `buildContext` seeds `ctx.referral_code`/`ctx.affiliate_code`
+ * with the configured generation pattern (`referralCodePattern` /
+ * `affiliateCodePattern`) so field templates can preview it — but a pattern
+ * is a format ("REF-{name}-{number}"), not a displayable code (printing it
+ * shows braces on the card), so it never becomes a hero or a chip. The export
+ * mirrors this rule (`backend/apps/customers/pass_engine/preview_slots.py`,
+ * `_real_code` + the system-data-only hero context).
+ */
+export function resolveCustomerCode(
+  code: string | undefined,
+  pattern: string | undefined
+): string | undefined {
+  const value = (code ?? '').trim();
+  const format = (pattern ?? '').trim();
+  if (!value || value === format) return undefined;
+  return value;
+}
+
 export function resolveHeroMetric(
   cardType: string,
   cardTypeConfig: CardTypeConfig | undefined,
@@ -124,10 +144,13 @@ export function resolveHeroMetric(
       return { value: name, label: t('wallet.preview.membership') };
     }
     case 'referral_pass': {
-      // `referralCodePattern` is a generation format ("REF-{name}-{number}"),
-      // not a displayable code — printing it shows braces on the card. Only
-      // the customer's real code (system data) may be the hero.
-      const code = (ctx.referral_code ?? '').trim();
+      // WD-5 strict code sourcing: only the customer's real code (system data)
+      // may be the hero — `referralCodePattern` is a generation format
+      // ("REF-{name}-{number}"), not a displayable code (printing it shows
+      // braces on the card). `buildContext` seeds the ctx key with the pattern,
+      // so `resolveCustomerCode` screens it out.
+      const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'referral_pass' }> | undefined;
+      const code = resolveCustomerCode(ctx.referral_code, cfg?.referralCodePattern);
       if (!code) return undefined;
       return { value: code, label: t('wallet.preview.referralCode') };
     }
@@ -140,9 +163,12 @@ export function resolveHeroMetric(
       return { value: String(size), label: t('wallet.preview.passesIncluded') };
     }
     case 'affiliate': {
-      // `affiliateCodePattern` is a generation format, not a displayable code.
-      // Only the affiliate's real code (system data) may be the hero.
-      const code = (ctx.affiliate_code ?? '').trim();
+      // WD-5 strict code sourcing: only the affiliate's real code (system
+      // data) may be the hero — `affiliateCodePattern` is a generation
+      // format, not a displayable code. `buildContext` seeds the ctx key with
+      // the pattern, so `resolveCustomerCode` screens it out.
+      const cfg = cardTypeConfig as Extract<CardTypeConfig, { cardType: 'affiliate' }> | undefined;
+      const code = resolveCustomerCode(ctx.affiliate_code, cfg?.affiliateCodePattern);
       if (!code) return undefined;
       return { value: code, label: t('wallet.preview.affiliateCode') };
     }

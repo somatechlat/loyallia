@@ -43,8 +43,11 @@ export function resolveHeaderBadgeValue(
       return `${stampsAt} / ${stampsReq}`;
     }
     case 'cashback': {
-      // The badge is the cashback RATE ("5% BACK" on the mockups) — the balance
-      // is the hero. `minimumPurchase` is a secondary row, not a badge.
+      // The badge is the cashback RATE ("5% BACK" on the mockups). The balance
+      // is not a derived value anywhere: the derived hero is the rate too
+      // (utils/hero-metric.ts) — a balance appears only when the business
+      // supplies it as its own primary field. `minimumPurchase` is a secondary
+      // row, not a badge.
       const cfg = configOf(config, 'cashback');
       const pct = cfg?.cashbackPercentage;
       return pct == null ? '' : `${pct}%`;

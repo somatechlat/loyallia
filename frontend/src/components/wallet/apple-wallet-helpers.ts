@@ -101,6 +101,16 @@ function snakeToCamelLeaf(leaf: string): string {
 }
 
 /**
+ * Own-key context lookup (prototype-safe). Mirrors the backend resolver's
+ * `_own_get` (`preview_slots.py`): only the context's OWN keys count, so a
+ * token like `{constructor}` or `{__proto__}` resolves to no data — never
+ * engine internals rendered on a card.
+ */
+function ownCtxHit(ctx: Record<string, string | undefined>, key: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(ctx, key) ? ctx[key] : undefined;
+}
+
+/**
  * Resolve pass-schema `{{namespace.leaf}}` tokens AND legacy single-brace
  * `{name}` placeholders against the flat preview context.
  *
@@ -117,16 +127,16 @@ export function resolveLegacyTemplate(
   // 1) Pass-schema tokens: {{namespace.leaf}}
   let out = value.replace(/\{\{\s*([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\s*\}\}/g, (_m, ns: string, leaf: string) => {
     const mapKey = `${ns}.${leaf}`;
-    const flatKey = SCHEMA_TOKEN_TO_CTX_KEY[mapKey]
-      ?? SCHEMA_TOKEN_TO_CTX_KEY[`${ns}.${snakeToCamelLeaf(leaf)}`]
+    const flatKey = ownCtxHit(SCHEMA_TOKEN_TO_CTX_KEY, mapKey)
+      ?? ownCtxHit(SCHEMA_TOKEN_TO_CTX_KEY, `${ns}.${snakeToCamelLeaf(leaf)}`)
       ?? `${ns}_${leaf}`;
-    const hit = ctx[flatKey] ?? ctx[`${ns}_${leaf}`] ?? ctx[snakeToCamelLeaf(flatKey)];
+    const hit = ownCtxHit(ctx, flatKey) ?? ownCtxHit(ctx, `${ns}_${leaf}`) ?? ownCtxHit(ctx, snakeToCamelLeaf(flatKey));
     return hit != null && hit !== '' ? String(hit) : '';
   });
 
   // 2) Legacy single-brace {key}
   out = out.replace(/\{(\w+)\}/g, (_m, key: string) => {
-    const hit = ctx[key];
+    const hit = ownCtxHit(ctx, key);
     return hit != null && hit !== '' ? String(hit) : '';
   });
 
@@ -171,10 +181,14 @@ export function buildContext(
   businessName?: string
 ): Record<string, string | undefined> {
   // Default fallback values — synced with backend _resolve_v2_dynamic_value tokens.
-  // DATA-BINDING RULE (WD-5): every rendered value comes from the designer input
-  // (form.*, cardTypeConfig) or real system data (businessName, customerName).
+  // DATA-BINDING RULE (WD-5): identity and content values come from the
+  // designer input (form.*, cardTypeConfig) or real system data (businessName,
+  // customerName), with neutral i18n literal fallbacks when neither exists
+  // ("Cliente", "Empresa", "Términos y condiciones" — zero-state, not data).
   // Invented placeholder identity ("Loyallia Rewards", "0000 0000 0000", fake
-  // branches) is forbidden; demo metrics follow the approved mockup standard.
+  // branches) is forbidden. Metric zero-state defaults below ("0.00", "10",
+  // the sample tier list) are the approved mockup standard, not system data —
+  // the derived hero never promotes them (utils/hero-metric.ts omits instead).
   const brand = (form.name || '').trim();
   const business = (businessName || '').trim() || t('wallet.preview.company');
   const defaults: Record<string, string | undefined> = {
@@ -322,6 +336,9 @@ export function buildContext(
     case 'affiliate': {
       return {
         ...defaults,
+        // Pattern seeded so field templates can preview the format; it is a
+        // generation format, never a code — hero/chip sourcing screens it out
+        // (resolveCustomerCode, utils/hero-metric.ts).
         affiliate_code: cfg.affiliateCodePattern || defaults.affiliate_code,
         benefits: cfg.benefitsDescription || defaults.benefits,
         referral_banner: cfg.referralBannerText || '',
@@ -338,6 +355,9 @@ export function buildContext(
       const maxRef = cfg.maxReferralsPerCustomer ?? 5;
       return {
         ...defaults,
+        // Pattern seeded so field templates can preview the format; it is a
+        // generation format, never a code — hero/chip sourcing screens it out
+        // (resolveCustomerCode, utils/hero-metric.ts).
         referral_code: cfg.referralCodePattern || defaults.referral_code,
         referrals_made: `0 / ${maxRef}`,
         referrer_reward: cfg.referrerReward || defaults.referrer_reward,

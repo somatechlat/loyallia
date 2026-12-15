@@ -10,9 +10,9 @@ import {
   type CardTypeTheme,
 } from './CardTypeMiniPreview';
 import { StampProgressGrid, type StampShape } from '@/components/ui/StampIcons';
-import { mapFieldsToPrimaryHero, mapFieldsToHeaderBadgeCandidates } from '@/components/wallet/utils/field-mappers';
+import { mapFieldsToPrimaryHeroCandidates, mapFieldsToHeaderBadgeCandidates } from '@/components/wallet/utils/field-mappers';
 import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
-import { resolvePillSlot, isBlankField, resolveFieldDisplay } from '@/components/wallet/utils/design-slots';
+import { resolvePillSlot, isBlankField, resolveFieldDisplay, firstNonBlankField } from '@/components/wallet/utils/design-slots';
 import { buildContext } from '@/components/wallet/apple-wallet-helpers';
 import type { UnifiedField } from '@/components/wallet/types/unified-field';
 import type { CardTypeConfig, BarcodeConfig } from '@/components/wallet/types/unified-state';
@@ -398,15 +398,16 @@ function buildDesignAnatomy(
     t,
   );
 
-  // Hero (WD §7.1): the design's own first primary field (blank ⇒ omitted),
-  // then a cardTypeConfig metric labelled to mean exactly the number shown,
-  // then omit. Both platforms share this anatomy, so they cannot disagree.
+  // Hero (WD §7.1): the design's own first non-blank primary field (blank ⇒
+  // omitted), then a cardTypeConfig metric labelled to mean exactly the number
+  // shown, then omit. Both platforms share this anatomy, so they cannot
+  // disagree.
   const hero = resolveHeroMetric(
     type,
     config,
     ctx,
     t,
-    mapFieldsToPrimaryHero(fields, platform),
+    firstNonBlankField(mapFieldsToPrimaryHeroCandidates(fields, platform), ctx),
   );
 
   // Header pill (WD §7.1): the design's first non-blank header field, then

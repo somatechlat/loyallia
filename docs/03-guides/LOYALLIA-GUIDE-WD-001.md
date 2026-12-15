@@ -59,6 +59,7 @@ parent_document: "N/A"
 | Version | Date | Author | Description of Changes |
 |---------|------|--------|------------------------|
 | 1.0 | 2026-12-09 | Engineering Lead | Initial release. Complete feature specification of the Wallet Designer (Diseñador Wallet studio, wallet previews, templates, stamp glyph system, image effects pipeline and CSS mirror, data-binding rule, platform rules, quality bar, conformance map), audited against the code of record on 2026-12-09. |
+| 1.1 | 2026-12-15 | Engineering Lead | Docs-vs-code reconciliation. §5.1: non-empty-field-list precondition for derived hero/pill baking, Google class-level row template checks the raw value (structural), strict code sourcing names its enforcement points. §5.2: barcode alt-text fallback corrected (no zero string). §5.4: actual `buildContext` fallback literals documented, dead `getGoogleSampleValue` reference removed, 2026-12-15 hardening recorded (unknown tokens blank on export, pattern never hero/chip). §7.1: referral/affiliate real-code hero listed, pill chain names `mapFieldsToHeaderBadgeCandidates` → `resolvePillSlot`, combined-limit/barcode truth. §4.6 + reference doc: first-**non-blank** primary field. §8.4/§11: `test_image_effects.py` = 80 tests, missing suites added to §11.1. |
 
 ### Distribution List
 
@@ -273,7 +274,7 @@ source-of-truth code location, and the tests that prove it.
 | `gift_certificate` | `denominations[]`, `expiryDays`, `boxGraphic`, `ribbonColor`, `occasion`, `denominationBadge` |
 | `vip_membership` | `membershipName`, `monthlyFee`, `annualFee`, `validityPeriod` (`monthly` \| `annual` \| `lifetime`), `perks[]`, `crownIcon`, `memberBadgeStyle` (`gold` \| `silver` \| `platinum` \| `bronze`), `benefitsListIcons[]` |
 | `corporate_discount` | `corporateDiscountPercentage`, `companyName`, `employeeIdRequired`, `companyLogoUrl`, `buildingIcon`, `departmentBadge`, `badgeStyle` (`corporate` \| `standard` \| `minimal`), `idBadgeColor`, `securitySeal` |
-| `referral_pass` | `referrerReward`, `refereeReward`, `maxReferralsPerCustomer`, `referralsMade` (preview progress state, default 0), `referralCodePattern` (generation format — never displayed), `referralIcon`, `shareButtonColor`, `rewardBadgeIcon`, `friendAvatarPlaceholder` |
+| `referral_pass` | `referrerReward`, `refereeReward`, `maxReferralsPerCustomer`, `referralsMade` (preview progress state, default 0), `referralCodePattern` (generation format — never a hero/chip value; previewable inside a field token), `referralIcon`, `shareButtonColor`, `rewardBadgeIcon`, `friendAvatarPlaceholder` |
 | `multipass` | `bundleSize`, `bundlePrice`, `passTypeLabel`, `usesRemaining` (preview progress state, defaults to `bundleSize`; clamped ≤ `bundleSize`), `ticketGraphic`, `punchIcon`, `bundleBadgeStyle` (`numeric` \| `visual` \| `minimal`), `indicatorStyle` |
 
 ### WD-4.4 Templates (gallery, preview, apply, save-as-template)
@@ -343,7 +344,7 @@ Field-group limits (enforced; `types/pass-schema.ts` `LIMITS`):
 | Group | Max | Extra rule |
 |-------|-----|------------|
 | `header` | 3 | |
-| `primary` | 1 | Only the first primary field renders |
+| `primary` | 1 | Only the first **non-blank** primary field renders (the hero, §7.1); a blank-resolved field is omitted before the slot assigns |
 | `secondary` | 4 | Combined secondary + auxiliary ≤ **4** for storeCard/coupon-mapped card types (see §7) |
 | `auxiliary` | 4 | Same combined rule |
 | `back` | 8 | Design limit; PassKit itself allows more |
@@ -575,18 +576,31 @@ rule, byte for byte:
   omits, the exported pass omits*: the Apple builders
   (`pass_engine/apple_v2_builders.py`) and the Google builders
   (`pass_engine/builders/base.py`) drop blank-resolved fields, back rows and
-  text modules exactly as `utils/design-slots.ts` drops them in the previews.
-  Omission is self-healing: pass updates rebuild `pass.json` from the studio
-  fields, so a field whose value arrives later reappears.
+  text modules the way `utils/design-slots.ts` drops them in the previews —
+  the check always runs on the **resolved** value. One structural exception:
+  Google row templates live on the shared class and are keyed by
+  `fieldPath`, so `_derive_google_rows_from_fields` can only check the
+  **configured raw** value; per-customer blankness is enforced where the values
+  resolve (the text module the row references is omitted). Omission is
+  self-healing: pass updates rebuild `pass.json` from the studio fields, so a
+  field whose value arrives later reappears.
 - **Derived hero/pill baking** — when the design's own hero/pill slots are all
-  blank, the export bakes the same labelled `cardTypeConfig` metric the
-  preview shows (hero into `primaryFields`, status badge into `headerFields`),
-  resolved by the byte-mirror Python port `pass_engine/preview_slots.py`
+  blank **and the studio has a non-empty field list** (a zero-field studio
+  keeps the legacy layouts — the builders emit nothing for an empty list), the
+  export bakes the same labelled `cardTypeConfig` metric the preview shows
+  (hero into `primaryFields`, status badge into `headerFields`), resolved by
+  the byte-mirror Python port `pass_engine/preview_slots.py`
   (`resolve_hero_metric`, `resolve_pill_slot`).
-- **Strict code sourcing** — the referral/affiliate heroes only ever carry the
-  customer's **real** code (system data). The template context's `qr_code` /
-  `"N/A"` fallbacks and the `referralCodePattern` / `affiliateCodePattern`
-  generation formats are never displayable codes and never become hero values.
+- **Strict code sourcing** — the referral/affiliate heroes and decoration
+  chips only ever carry the customer's **real** code (system data). The
+  template context's `qr_code` / `"N/A"` fallbacks and the
+  `referralCodePattern` / `affiliateCodePattern` generation formats are never
+  displayable codes and never become hero/chip values: the export builds hero
+  context from system data only (`hero_ctx`) and filters the `"N/A"`
+  sentinel (`preview_slots._real_code`); the preview screens the pattern seed
+  out (`resolveCustomerCode`, `utils/hero-metric.ts`). A pattern can still
+  appear inside a designer-inserted field token (`{{referral.code}}`) as a
+  format preview — that is field text, not hero sourcing.
 - **Number printing parity** — the derived strings print exactly like the JS
   template literals: `String(5.0)` is `"5"`, fractions print `"3 / 10"`, hero
   coupon money is `toFixed(2)` while pill coupon money is the raw number.
@@ -633,7 +647,7 @@ preview resolver is `resolveLegacyTemplate` + `buildContext`
 | Validity / expiry copy | card-info `expiry` | (c) derived from the configured validity; open-ended → "Ilimitado"/"Unlimited" |
 | Current date, last-updated | `{{pass.current_date}}`, `last_updated` | (b) system data — clock / pass record |
 | Barcode message | barcode plate | (a) `barcode.message` |
-| Barcode alt text | under the barcode | (a) `barcode.altText`, falling back to (a) `barcode.message`, then the neutral zero string — never invented copy |
+| Barcode alt text | under the barcode | (a) `barcode.altText`, falling back to (a) `barcode.message`; when both are empty the caption renders nothing — never invented copy |
 | Field labels and values | all field slots | (a) the `UnifiedField` records (label, value, formatting) |
 | Back rows / links / terms | back surfaces | (a) `backContent.*` |
 | Card-info rows (terms, points balance, total visits, reward levels, locations, serial …) | back surfaces | (b) system data resolved by `pass_engine/builders/card_info.py` / `apple_v2_builders.py`; toggles themselves are (a) |
@@ -666,25 +680,39 @@ preview resolver is `resolveLegacyTemplate` + `buildContext`
 Unknown tokens are rejected at edit time by `validateDynamicTemplates`
 (`utils/field-validation.ts`) and never render raw on a card.
 
-### 5.4 Conformance status (audited 2026-12-09, closed 2026-12-09)
+### 5.4 Conformance status (audited 2026-12-09, closed 2026-12-09; re-audited 2026-12-15)
 
 Steps (1), (2.i), (2.ii) and (2.iii) of §5.3 are fully implemented. The
 step (2.iii) fallback map in `buildContext` (`apple-wallet-helpers.ts`) was
-conformed on 2026-12-09: every identity/content literal is now bound to
-designer input or real system data — `customer_name` resolves to the named
-customer or the program name the user typed, `business_name`/`tenant_name`/
-`merchant_name`/`issuer_info`/`created_by` resolve to the logged-in tenant,
-`terms`/`coupon_terms` resolve from the user's terms field, and the neutral
-empty/zero-state applies elsewhere (`referral_code: ''`, `affiliate_code:
-''`, `barcode_data`/`qr_code`/`serial_number: ''`, `points_balance: '0'`,
-`total_visits: '0'`, `bundle_price: '0.00'`, `enrolled_date` = today,
-`referral_share: ''`). Demo metrics visible on a face (hero values, stamp
-progress) are derived from `cardTypeConfig` — the designer's own numbers.
-The barcode alt-text zero string in `GoogleWalletPreview.tsx` was removed the
-same day: the caption renders only user-entered barcode text. The Google
-sample-value map (`getGoogleSampleValue`) routes every entry through the same
-context. This section is now **closed**; the rule remains binding for any
-change to the resolvers.
+conformed on 2026-12-09 and tightened on 2026-12-15:
+
+- Identity/content values resolve from designer input or real system data:
+  `customer_name` resolves to the named customer, then the program name the
+  user typed, else the neutral literal `wallet.preview.customer`
+  ("Cliente"); `business_name`/`tenant_name`/`merchant_name`/`issuer_info`/
+  `created_by` resolve to the logged-in tenant, else the neutral literal
+  `wallet.preview.company` ("Empresa"); `terms` resolves from the user's
+  terms field, else `wallet.preview.terms` ("Términos y condiciones");
+  `coupon_terms` resolves from `couponDescription` → `form.description` →
+  `form.terms_conditions`.
+- The neutral empty/zero-state applies elsewhere (`referral_code: ''`,
+  `affiliate_code: ''`, `barcode_data`/`qr_code`/`serial_number: ''`,
+  `points_balance: '0'`, `total_visits: '0'`, `bundle_price: '0.00'`,
+  `enrolled_date` = today, `referral_share: ''`). Demo metrics visible on a
+  face (hero values, stamp progress) are derived from `cardTypeConfig` — the
+  designer's own numbers.
+- The barcode alt-text zero string in `GoogleWalletPreview.tsx` was removed on
+  2026-12-09: the caption renders only user-entered barcode text.
+- 2026-12-15 hardening: unknown/unresolvable tokens now resolve to the empty
+  string on the export exactly as in the preview (never raw `{{…}}` text on
+  an issued pass), and the `referralCodePattern`/`affiliateCodePattern`
+  context seeds can never become a hero or decoration chip
+  (`resolveCustomerCode`, `utils/hero-metric.ts`). Both platforms resolve
+  values through the same `resolveLegacyTemplate` pipeline (JS in
+  `apple-wallet-helpers.ts`, byte-mirror in `pass_engine/preview_slots.py`).
+
+This section is now **closed**; the rule remains binding for any change to
+the resolvers.
 
 ## 6. Stamp glyph system
 
@@ -779,8 +807,11 @@ this section states the rules the designer enforces.
 - **Header status badge** — the accent pill on the face is a **status / offer
   badge**, never the card-type label: the type already reads under the program
   name. It resolves in this order, identically on both platforms
-  (`utils/field-mappers.ts` `mapFieldsToHeaderBadge` → `googleHeaderBadge` /
-  `appleFields.headerFields[0]`, falling back to `utils/header-badge.ts`):
+  (`mapFieldsToHeaderBadgeCandidates` (`utils/field-mappers.ts`) →
+  `resolvePillSlot` (`utils/design-slots.ts`) over the candidate list, with
+  the derived badge from `utils/header-badge.ts`; the raw-first-candidate
+  shapes `mapFieldsToHeaderBadge` → `googleHeaderBadge` /
+  `appleFields.headerFields[0]` are legacy fallbacks only):
   1. the design's own **first non-blank header-group field** visible on that
      platform (user input, §5 rule; WD-5 blank rule — blank fields are omitted
      before the slot assigns) — so the two surfaces can never badge one card
@@ -819,13 +850,17 @@ this section states the rules the designer enforces.
      (*Pases incluidos*, **not** *Usos restantes*), VIP → `membershipName`.
      Gift certificates have **no** derived hero: denominations are
      purchasable *options*, so they appear only as a *Denominaciones* row —
-     no config number can be labelled as **the** card value;
+     no config number can be labelled as **the** card value. Referral and
+     affiliate cards derive the hero from the customer's **real** code
+     (*Código de referido / Código de afiliado* — system data only, §5.1
+     strict code sourcing; no code ⇒ no hero, never a pattern);
   3. otherwise **no hero at all** — the block is omitted. A sample code, a
      `0.00` balance or a relabelled number is invented data and forbidden.
   The resolver is single-sourced in `utils/hero-metric.ts`
   (`resolveHeroMetric`) and mirrored rule-for-rule by the export port
   `pass_engine/preview_slots.py` (§5.1 export parity): the exported pass bakes
-  the same derived hero/pill when the design's own slots are blank. The
+  the same derived hero/pill when the design's own slots are blank and the
+  studio has a non-empty field list (§5.1). The
   wizard's wallet preview
   (`components/programs/WalletPreviewContent.tsx`) binds the same way — user
   fields first, labelled `cardTypeConfig` metrics second, empty slots omitted
@@ -840,10 +875,12 @@ this section states the rules the designer enforces.
   `discount`, `gift_certificate`, `multipass`
   (`utils/field-validation.ts` `COMBINED_LIMIT_4_CARD_TYPES`,
   `getCombinedSecAuxMax`; mirrored by the preview cap in
-  `AppleWalletPreview.tsx`). Other card types cap the combination at 8, and any
-  card type is tightened when a rectangular barcode (PDF417, CODE128, CODE39,
-  CODABAR, EAN13, ITF) leaves less layout room. The preview never shows more
-  slots than the limit allows.
+  `AppleWalletPreview.tsx`). Other card types cap the combination at 8 —
+  their per-group maxima (4 + 4) already reach 8. A rectangular barcode
+  (PDF417, CODE128, CODE39, CODABAR, EAN13, ITF) activates the combined
+  check (`isCombinedLimitConstrained`) so the two groups validate together,
+  but it tightens **no numeric cap**. The preview never shows more slots than
+  the limit allows.
 - **Back = `backFields[]`** — Apple is the only platform with a real flipped
   card: free-form label/value rows, link fields (`isLink`), and a terms block.
   Design limit ≤ 8 rows (enforced by `LIMITS.backFields`); Apple
@@ -873,7 +910,9 @@ this section states the rules the designer enforces.
   links), `imageModulesData` (detail images), `messages[]` (updates feed,
   rendered as message chips on the face preview).
 - **Rows** — each field group visible on Google renders at most 3 items per
-  row (`googleRowMaxItems` in `utils/field-validation.ts`).
+  row (the `oneItem`/`twoItems`/`threeItems` row-type mapping in
+  `utils/field-mappers.ts`; `googleRowMaxItems` in `utils/field-validation.ts`
+  is the validation message for the cap).
 - **Class identity** — single flat `hexBackgroundColor` (Google has no
   gradients on the pass itself; the studio preview paints the palette gradient
   only while the design is untouched), `heroImage` 1032×660, square `logo`
@@ -959,7 +998,7 @@ honouring each image's non-destructive crop (`utils/crop-style.ts`).
 ### 8.4 Conformance status (audited 2026-12-09)
 
 All constants above are pinned at parity by tests on both sides
-(`backend/tests/test_image_effects.py`, 70 unit tests;
+(`backend/tests/test_image_effects.py`, 80 tests;
 `frontend/src/components/wallet/__tests__/image-effects.test.ts`). The copy
 drift previously open here is closed: the upload guidance strings in
 `lib/i18n/locales/*.json` (`wallet.studio.images.stripDimensions`,
@@ -1037,9 +1076,9 @@ grades live designs against it.
 | `default-design-palette.test.ts` | Palette seeding, untouched→gradient / customised→flat rule |
 | `apple-preview-design.test.tsx`, `apple-preview-limits.test.tsx`, `GoogleWalletPreview.test.tsx`, `google-wallet-preview-style.test.ts` | Apple face + field slots + combined-4 limit + barcode honesty; Google surface/modules styling |
 | `image-effects.test.ts` | CSS-mirror constants and formulas (parity pins) |
-| `stamp-progress-glyphs.test.tsx`, `stamp-icon-system.test.ts`, `stamp-grid-decoration.test.tsx`, `icon-renderer.test.tsx`, `IconPicker.test.tsx` | Stamp glyph system (§6) |
+| `stamp-progress-glyphs.test.tsx`, `stamp-icon-system.test.ts`, `stamp-grid-decoration.test.tsx`, `icon-renderer.test.tsx`, `IconPicker.test.tsx`, `template-icon-ids.test.ts` | Stamp glyph system (§6), template icon ids resolve to real motifs |
 | `CardTypeTab.test.tsx`, `card-type-tabs.test.tsx`, `CouponPushModule.test.tsx`, `credit-expiry-serialization.test.ts`, `coupon-push-serialization.test.ts` | cardTypeConfig panels and their persistence |
-| `FieldStudio.test.tsx`, `FieldCard.test.tsx`, `FieldLimitIndicator.test.tsx`, `field-validation.test.ts`, `field-mappers.test.ts` | Platform-scoped field editing and limits (§7) |
+| `FieldStudio.test.tsx`, `FieldCard.test.tsx`, `FieldLimitIndicator.test.tsx`, `field-validation.test.ts`, `field-mappers.test.ts`, `field-formatting.test.ts` | Platform-scoped field editing and limits (§7), non-destructive value formatting (§5.3) |
 | `BackDesignTab.test.tsx` | Back content + card-info catalog (WD-4.7) |
 | `BarcodeTab.test.tsx`, `crop-barcode.test.ts`, `constants.test.ts` | Barcode formats and metadata (WD-4.8) |
 | `ColorsTab.test.tsx` | Colour channels incl. `stampAreaBackground` (WD-4.9) |
@@ -1047,7 +1086,7 @@ grades live designs against it.
 | `AdvancedTab.test.tsx` | Platform-exclusive options (WD-4.11) |
 | `useDesignScore.test.ts` | 16 design-score checks (WD-4.12) |
 | `program-design.test.ts`, `serialization.test.ts`, `studio-save.test.tsx`, `types/__tests__/pass-schema.test.ts` | Save/persistence, token dictionary, migration (WD-4.14) |
-| `design-slots.test.ts`, `types/__tests__/preview-labels.test.ts` | WD-5 blank rule, first-non-blank hero/pill order, golden preview labels (export parity) |
+| `design-slots.test.ts`, `header-badge.test.ts`, `studio-design-parity.test.ts`, `types/__tests__/preview-labels.test.ts` | WD-5 blank rule, first-non-blank hero/pill order, derived badge values, studio↔shared-builder preview parity, golden preview labels (export parity) |
 | `AIChatModal.test.tsx`, `useAI.test.ts`, `PlanGate.test.tsx` | AI designer + gating (WD-4.15) |
 | `keyboard-shortcuts.test.ts`, `studio-undo.test.tsx`, `useWalletStudio.test.ts`, `tools.test.ts`, `studio-nav.test.tsx`, `studio-chrome.test.tsx` | Studio shell, undo/redo, shortcuts (WD-4.1, WD-4.2, WD-4.16) |
 | `template-presets.test.ts`, `template-gallery-design.test.tsx`, `template-cards.test.tsx`, `TemplateGallery.test.tsx`, `DynamicTemplatePicker.test.tsx` | Templates (WD-4.4) |
@@ -1058,7 +1097,7 @@ grades live designs against it.
 
 | Suite | Proves |
 |-------|--------|
-| `backend/tests/test_image_effects.py` (70 tests) | Pillow pipeline constants, formulas, role normalization (§8) |
+| `backend/tests/test_image_effects.py` (80 tests) | Pillow pipeline constants, formulas, role normalization (§8) |
 | `backend/tests/test_pass_field_parity.py` | Apple/Google field parity, hidden fields, back-row de-duplication |
 | `backend/tests/test_pass_schema.py` | Backend schema mirror vs golden fixture |
 | `backend/tests/test_preview_slots_parity.py` | WD-5 export parity: hero/pill port vs golden labels, JS number printing, blank omission, strict code sourcing |
@@ -1107,6 +1146,7 @@ cd frontend && PLAYWRIGHT_BASE_URL=http://localhost:33906 npx playwright test te
 | Draft | 2026-12-09 | Engineering Lead | Initial draft of the wallet designer feature specification |
 | Approved | 2026-12-09 | Engineering Lead | Document approved for use |
 | Revised | 2026-12-14 | Engineering Lead | WD-5 export parity: §5.1 export rules (blank omission, derived hero/pill baking, strict code sourcing, JS number printing, golden labels), §7.1 first-non-blank hero/pill order |
+| Revised | 2026-12-15 | Engineering Lead | Docs-vs-code audit reconciliation (doc v1.1) + code hardening: unknown tokens resolve to empty on the export (never raw on a pass), `resolveCustomerCode` keeps generation patterns out of heroes/chips, blank legacy back rows omitted in the Apple back preview |
 
 ### Next Review Date
 

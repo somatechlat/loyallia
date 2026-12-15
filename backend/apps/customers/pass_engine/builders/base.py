@@ -9,6 +9,7 @@ from typing import Any
 
 from django.conf import settings
 
+from apps.customers.pass_engine import preview_slots
 from apps.customers.pass_engine.schema import resolve_template
 from apps.tenants.models import PlatformSetting
 from common.messages import get_message
@@ -121,10 +122,12 @@ def _resolve_url(url: str, base_url: str) -> str:
 
 
 def _public_placeholder_for_url(original_url: str) -> str:
-    """Return a public placeholder image URL for development/testing.
+    """Return the platform placeholder image URL for unreachable asset URLs.
 
-    Google Wallet servers cannot reach local network IPs, so we use
-    public placeholder images during development.
+    Google Wallet servers cannot fetch local/private network IPs, so whenever
+    an asset URL resolves to one (any environment) it is replaced by the
+    `WALLET_PLACEHOLDER_IMAGE` PlatformSetting — which may be "" (no image),
+    not a guaranteed working URL.
     """
     return PlatformSetting.get("WALLET_PLACEHOLDER_IMAGE", default="")
 
@@ -194,20 +197,22 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
     """Resolve WalletStudio V2 dynamic templates to real values.
 
     Target vocabulary is pass-schema `{{namespace.leaf}}` via
-    `apps.customers.pass_engine.schema.resolve_token` (see `resolve_template`).
+    `apps.customers.pass_engine.schema.resolve_token` (see `resolve_template`),
+    then the preview-parity flat lookups (`preview_slots.resolve_legacy_template`).
     Legacy single-brace `{key}` placeholders still resolve for pre-P1 data.
 
-    Unknown/unresolvable tokens pass through unmangled (identical to the Apple
-    V2 resolver). ``customer``/``customer_pass`` may be None (the card-info
-    links module resolves without them): customer tokens then resolve to
-    empty strings. Supported legacy keys:
+    WD-5 (identical to the Apple V2 resolver): an unknown/unresolvable token
+    resolves to the EMPTY STRING — never raw on an issued pass. ``customer``/
+    ``customer_pass`` may be None (the card-info links module resolves without
+    them): customer tokens then resolve to empty strings. Supported legacy keys:
         {customer_name}, {first_name}, {last_name}, {email}
-        {program_name}, {business_name}, {tenant_name}
+        {program_name}, {card_name}, {business_name}, {tenant_name}, {merchant_name}
         {stamp_count}, {cashback_balance}, {gift_balance}
         {referral_count}, {coupon_redemption_count}, {corporate_discount}
         {discount_tier}, {current_tier}, {membership_tier}
         {qr_code}, {account_id}, {balance}, {points}
         {bundle_remaining}, {bundle_size}, {enrolled_date}
+        {coupon_end_date}, {usage_limit}, {company_name}
     Card-info runtime keys (INF-02/INF-03, mirrored from the Apple V2 context):
         {terms}, {expiry}, {expiration_date}, {next_reward}
         {points_to_next_reward}, {points_balance}, {loyalty_points}
@@ -341,10 +346,14 @@ def _resolve_v2_dynamic_value(template: str, card, customer_pass, customer, tena
                 card_info_values = _build_card_info_values(card, customer_pass, customer, tenant)
             return card_info_values[key]
 
-        # Unknown token: leave as-is so the pass still shows the literal token
-        return match.group(0)
+        # WD-5: an unknown {key} is no data — never the raw token on a pass
+        # (the preview resolves it to empty and omits the slot).
+        return ""
 
-    return re.sub(r"(?<!\{)\{([a-zA-Z0-9_]+)\}(?!\})", _replacer, template)
+    template = re.sub(r"(?<!\{)\{([a-zA-Z0-9_]+)\}(?!\})", _replacer, template)
+    # Preview parity for anything left: flat map/ns_leaf/camel lookups, and
+    # unknown {{namespace.leaf}} tokens resolve to '' (never raw on a card).
+    return preview_slots.resolve_legacy_template(template, preview_slots.flat_context(schema_context))
 
 
 def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
@@ -384,9 +393,13 @@ def _build_v2_text_modules_data(card, customer_pass, customer, tenant) -> list:
         # as the preview omits the row. Never a label over an empty body.
         if str(body if body is not None else "").strip() == "":
             continue
-        # Skip modules whose body is still an unresolved template token.
+        # WD-5: an unresolved token remnant (a `{{...}}`-shaped string left
+        # after resolution, e.g. a literal `{{}}`) is never shipped raw on an
+        # issued pass — drop the module entirely. The preview renders such a
+        # remnant as designer-visible junk; the issued pass must not carry it.
         if body and "{{" in body and "}}" in body:
             logger.warning("Unresolved Wallet Studio token left in field %s: %s", field_id, body)
+            continue
         # Deduplicate by id so default + designer modules never double-render.
         if any(m.get("id") == field_id for m in modules):
             continue
@@ -576,10 +589,12 @@ def _derive_google_rows_from_fields(fields: list) -> list:
             continue
         if not field.get("showOnGoogle", True):
             continue
-        # WD-5 blank rule (export parity): a field with no value has nothing to
-        # show in the row either — the preview drops the item the same way.
-        # Template values resolve at module level (see
-        # `_build_v2_text_modules_data`), where the same rule omits the body.
+        # WD-5 blank rule: a field with no configured value has nothing to show
+        # in the row either — the preview drops the item the same way. Template
+        # values are checked on the RESOLVED value at module level (see
+        # `_build_v2_text_modules_data`, which omits a body that resolves
+        # blank); the row itself is the structural fieldPath reference and only
+        # knows the raw value here.
         if str(field.get("value", "") or "").strip() == "":
             continue
         group = field.get("fieldGroup") or ""

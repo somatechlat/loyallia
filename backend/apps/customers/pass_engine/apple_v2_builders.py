@@ -179,9 +179,13 @@ _LEGACY_SINGLE_BRACE_RE = re.compile(r"(?<!\{)\{([a-zA-Z0-9_]+)\}(?!\})")
 def _resolve_v2_dynamic_value(value: str, context: dict) -> str:
     """Resolve pass-schema {{namespace.leaf}} tokens and legacy {key} placeholders.
 
-    Namespaced tokens resolve via schema.resolve_token (the target vocabulary).
-    Unknown/unresolvable tokens pass through unmangled — never as `}` or empty.
-    Legacy single-brace {key} still works for pre-P1 data.
+    Namespaced tokens resolve via schema.resolve_token (the target vocabulary),
+    then the preview-parity flat lookups (``preview_slots.resolve_legacy_template``,
+    JS ``resolveLegacyTemplate`` mirror). WD-5: an unknown/unresolvable token
+    resolves to the EMPTY STRING — never raw on an issued pass and never as a
+    stray ``}`` — exactly what the preview shows (a blank slot the blank rule
+    then omits). Legacy single-brace {key} still works for pre-P1 data; unknown
+    single-brace keys resolve to empty for the same reason.
     """
     if not isinstance(value, str):
         return value
@@ -195,9 +199,13 @@ def _resolve_v2_dynamic_value(value: str, context: dict) -> str:
             if isinstance(resolved, str):
                 return resolved
             return str(resolved)
-        return match.group(0)
+        # WD-5: an unknown {key} is no data — never the raw text on a pass.
+        return ""
 
-    return _LEGACY_SINGLE_BRACE_RE.sub(legacy_replacer, value)
+    value = _LEGACY_SINGLE_BRACE_RE.sub(legacy_replacer, value)
+    # Preview parity for anything left: flat map/ns_leaf/camel lookups, and
+    # unknown {{namespace.leaf}} tokens resolve to '' (never raw on a card).
+    return preview_slots.resolve_legacy_template(value, preview_slots.flat_context(context))
 
 
 # Default Apple changeMessages for well-known mutable field ids. Used only
@@ -349,8 +357,8 @@ def _build_v2_apple_fields(card, customer_pass) -> dict | None:
         label = back_field.get("label", "")
         value = _resolve_v2_dynamic_value(back_field.get("value", ""), context)
         # WD-5 blank rule (export parity): a back row whose resolved value is
-        # blank is omitted — link rows included (the preview filters the same
-        # way before it splits links from plain rows).
+        # blank is omitted — link rows included (AppleWalletBackCard applies
+        # the same rule to plain and link rows from both back stores).
         if str(value if value is not None else "").strip() == "":
             continue
         if (label, value) in seen_back_keys:

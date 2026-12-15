@@ -12,7 +12,7 @@ import {
   resolveFieldDisplay,
   firstNonBlankField,
 } from '@/components/wallet/utils/design-slots';
-import { resolveHeroMetric } from '@/components/wallet/utils/hero-metric';
+import { resolveHeroMetric, resolveCustomerCode } from '@/components/wallet/utils/hero-metric';
 import type { CardTypeConfig } from '@/components/wallet/types/card-type-config';
 
 const t = (key: string) => key; // label KEYS are pinned; i18n owns the strings
@@ -122,5 +122,34 @@ describe('resolveHeroMetric — WD §7.1 hero order', () => {
     expect(
       resolveHeroMetric('affiliate', undefined, { ...ctx, affiliate_code: 'AFI-77' }, t)
     ).toEqual({ label: 'wallet.preview.affiliateCode', value: 'AFI-77' });
+  });
+
+  it('a generation pattern seeded into ctx never becomes the hero (WD-5 strict code sourcing)', () => {
+    const refCfg = { cardType: 'referral_pass', referralCodePattern: 'REF-{name}-{number}' } as unknown as CardTypeConfig;
+    // buildContext seeds ctx.referral_code with the pattern; it is a format,
+    // not a code — the hero must omit rather than print braces.
+    expect(
+      resolveHeroMetric('referral_pass', refCfg, { ...ctx, referral_code: 'REF-{name}-{number}' }, t)
+    ).toBeUndefined();
+    const affCfg = { cardType: 'affiliate', affiliateCodePattern: 'AFI-{number}' } as unknown as CardTypeConfig;
+    expect(
+      resolveHeroMetric('affiliate', affCfg, { ...ctx, affiliate_code: 'AFI-{number}' }, t)
+    ).toBeUndefined();
+    // The customer's real code still wins when the pattern is configured.
+    expect(
+      resolveHeroMetric('referral_pass', refCfg, { ...ctx, referral_code: 'REF-ANA-042' }, t)
+    ).toEqual({ label: 'wallet.preview.referralCode', value: 'REF-ANA-042' });
+  });
+});
+
+describe('resolveCustomerCode — WD-5 strict code sourcing', () => {
+  it('keeps the real code and screens out blank values and the generation pattern', () => {
+    expect(resolveCustomerCode('REF-ANA-042', 'REF-{name}-{number}')).toBe('REF-ANA-042');
+    expect(resolveCustomerCode('REF-{name}-{number}', 'REF-{name}-{number}')).toBeUndefined();
+    expect(resolveCustomerCode('', 'REF-{name}-{number}')).toBeUndefined();
+    expect(resolveCustomerCode(undefined, undefined)).toBeUndefined();
+    // Trimmed like the export's `_real_code` (preview_slots.py) — the hero
+    // value is byte-identical on both sides.
+    expect(resolveCustomerCode('  AFI-77  ', 'AFI-{number}')).toBe('AFI-77');
   });
 });

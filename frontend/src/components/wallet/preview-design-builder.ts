@@ -94,10 +94,14 @@ export function buildWalletDesignFromState(state: WalletPassStudioState) {
   // Hero parity: the Google face's big value must be the SAME field the Apple
   // hero shows (the design's first non-blank primary field, WD-5 blank rule),
   // never a divergent derived metric (see mapFieldsToPrimaryHeroCandidates).
+  // `primaryHero` is only the raw first candidate (legacy fallback prop); the
+  // previews resolve the actual hero from the candidate list + firstNonBlankField.
   const primaryHeroCandidates = mapFieldsToPrimaryHeroCandidates(state.fields, 'google');
   const primaryHero = primaryHeroCandidates[0];
-  // Pill parity: the same first header-group field feeds the badge on both
-  // platforms (see mapFieldsToHeaderBadge).
+  // Pill parity: the badge resolves from the same first non-blank header-group
+  // field on both platforms (resolvePillSlot over the candidate list below),
+  // falling back to the derived cardTypeConfig badge. `headerBadge` keeps the
+  // pinned legacy shape (raw first candidate) for older consumers.
   const headerBadge = mapFieldsToHeaderBadge(state.fields, 'google');
   const appleFields = mapFieldsToApple(state.fields);
   // The additive mapper: custom fields keep their dynamic text-module rows.
@@ -175,7 +179,8 @@ export function buildWalletDesignFromState(state: WalletPassStudioState) {
     googlePrimaryFieldCandidates: primaryHeroCandidates,
     googleHeaderBadge: headerBadge,
     // The pill's candidate list (first non-blank wins — WD-5), so the Google
-    // face badges the card with the same field the Apple face does.
+    // and Apple faces badge the card with the same field whenever the field's
+    // platform visibility flags agree (each list is filtered per platform).
     googleHeaderBadgeCandidates: mapFieldsToHeaderBadgeCandidates(state.fields, 'google'),
     // Palette channel consumed by the Apple face (resolveAppleFace) and the
     // Google surface text/label colours — see resolvePreviewColorChannels.

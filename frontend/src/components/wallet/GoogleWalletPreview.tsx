@@ -92,9 +92,10 @@ interface PreviewWalletDesign {
   };
   googleRows?: PreviewGoogleFieldRow[];
   /**
-   * The design's primary field — the face's hero metric. Passed explicitly so
-   * the Google hero shows the same value the Apple hero shows (WD-5: the
-   * user's own field outranks a derived metric).
+   * The design's primary field in its raw form — a legacy fallback only. The
+   * hero is decided by `googlePrimaryFieldCandidates` + `firstNonBlankField`,
+   * falling back to this single field when no candidate list is passed, then
+   * to the derived `cardTypeConfig` metric (WD-5).
    */
   googlePrimaryField?: PreviewGoogleFieldItem;
   /**
@@ -151,12 +152,11 @@ interface ProgressMetric {
 }
 
 /**
- * @description Normalise a configured slot count. Missing, zero, negative or
- * non-finite counts fall back to `fallback` so the progress grid never
- * collapses to an empty (invisible) row.
+ * @description A configured positive integer, or null — never a fabricated
+ * default (WD-5): missing, zero, negative or non-finite counts return null
+ * and the meter is omitted rather than showing invented numbers.
  * @param {number | undefined} value - Configured slot count
- * @param {number} fallback - Count to use when the value is unusable
- * @returns {number} A positive integer slot count
+ * @returns {number | null} A positive integer slot count, or null
  */
 /** A configured positive integer, or null — never a fabricated default (WD-5). */
 function positiveInt(value: number | undefined): number | null {
@@ -251,8 +251,10 @@ function ProgressSlots({ filled, total, label, palette, shape = 'circle', stampC
 }) {
   // Google's live Wallet API renders loyalty points as a numeric value and has
   // no per-slot shape control — the shape/colour configuration is honoured
-  // here in the studio preview (and mirrored by the Apple pass builder), while
-  // the Google class keeps the numeric `loyaltyPoints` label.
+  // here in the studio preview (both faces), while the issued passes carry the
+  // platform-native slot rendering (the Google class keeps the numeric
+  // `loyaltyPoints` label; the backend pass builder has no per-slot shape or
+  // colour support).
   // `total` is a configured goal (resolveProgressMetric omits the meter when
   // there is none) — the grid never fabricates slots (WD-5).
   const slots = progressSlots(filled, total);
@@ -477,8 +479,9 @@ export function GoogleWalletCard({
 
   const googleRows = walletDesign?.googleRows;
   // The hero and the pill already print the design's primary and header fields
-  // (resolveHeroMetric, mapFieldsToHeaderBadge). Printing them again in the
-  // detail rows shows the same value twice on the face — Apple renders each
+  // (resolveHeroMetric over the first non-blank primary candidate,
+  // resolvePillSlot over googleHeaderBadgeCandidates). Printing them again in
+  // the detail rows shows the same value twice on the face — Apple renders each
   // field group in its own zone and never repeats. The pass payload keeps
   // every field in `rows` (Google's textModulesData is its only home there);
   // this is a preview-face concern only.

@@ -15,7 +15,7 @@ images are treated so every asset looks intentionally designed.
 | Group | Role | Design rule | Enforced ceiling (`pass_engine/schema.py` `LIMITS`) |
 |---|---|---|---|
 | `headerFields` | top strip (member name / status) | 1–2 fields max | 3 |
-| `primaryFields` | the hero value (balance, 3/10) | exactly 1, biggest type | 1 ("only the first primary field renders") |
+| `primaryFields` | the hero value (balance, 3/10) | exactly 1, biggest type | 1 (first **non-blank** primary field renders — the hero) |
 | `secondaryFields` | supporting values | 1–2 | 4 (combined ≤ 4 with auxiliary on storeCard/coupon-mapped types) |
 | `auxiliaryFields` | right-column stats | 1–2 | 4 (same combined cap) |
 | `backFields` | **the reverse face** | see below | 8 |

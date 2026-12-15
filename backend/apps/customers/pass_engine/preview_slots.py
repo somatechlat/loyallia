@@ -46,6 +46,7 @@ __all__ = [
     "message_label",
     "js_number",
     "js_fixed2",
+    "flat_context",
     "resolve_legacy_template",
     "format_field_value",
     "resolve_field_display",
@@ -199,6 +200,21 @@ def _ctx_hit(ctx: dict, flat_key: str, ns: str, leaf: str):
     return ""
 
 
+def flat_context(ctx: dict) -> dict:
+    """Flat lookup view of a template context for the JS-resolver parity path.
+
+    The frontend context is flat; backend contexts carry nested namespaces too.
+    Flattening the namespaces to ``ns_leaf`` keys (real flat keys win) lets
+    ``resolve_legacy_template`` see the same keys the JS resolver sees.
+    """
+    flat = {key: val for key, val in ctx.items() if not isinstance(val, dict)}
+    for namespace, group in ctx.items():
+        if isinstance(group, dict):
+            for leaf, val in group.items():
+                flat.setdefault(f"{namespace}_{leaf}", val)
+    return flat
+
+
 def resolve_legacy_template(value: str | None, ctx: dict) -> str:
     """Resolve ``{{namespace.leaf}}`` tokens and legacy ``{key}`` placeholders.
 
@@ -271,8 +287,12 @@ def _es_currency(number: float, currency: str) -> str:
     return f"{_es_number(number)} {currency}"
 
 
-def format_field_value(value: str, data_type: str | None, *, locale: str = "es-ES", currency: str = "USD") -> str:
-    """Non-destructive display formatting (JS ``formatFieldValue`` parity)."""
+def format_field_value(value: str, data_type: str | None, *, currency: str = "USD") -> str:
+    """Non-destructive display formatting (JS ``formatFieldValue`` parity).
+
+    Rendered with the deterministic ``es-ES`` locale (see the locale note in
+    the module docstring).
+    """
     if not value:
         return value
     kind = data_type or "text"
@@ -437,13 +457,15 @@ def resolve_header_badge_label(card_type: str, t: Translate) -> str:
 def _real_code(value) -> str:
     """A real customer code, or '' — strict real-code-or-empty for hero sourcing.
 
-    The template context's ``affiliate_code``/``referral_code`` fall back to
-    the pass QR string or the ``"N/A"`` sentinel (``_build_v2_template_context``
-    in apple_v2_builders.py). Those fallbacks, and the
-    ``affiliateCodePattern``/``referralCodePattern`` generation formats, are
-    never displayable codes and must never become hero values. Callers pass
-    hero context built from system data only; this sentinel guard is the
-    second line of defence.
+    In the template context (``_build_v2_template_context``,
+    apple_v2_builders.py) ``referral_code`` falls back to the pass QR string
+    and ``affiliate_code`` to the QR string or the ``"N/A"`` sentinel. Those
+    QR/sentinel fallbacks and the ``affiliateCodePattern``/``referralCodePattern``
+    generation formats are never displayable codes and must never become hero
+    values. Callers pass hero context built from system data only; this
+    sentinel guard (blank or "N/A" ⇒ no code) is the second line of defence.
+    The preview mirror enforces the same rule on the pattern fallbacks
+    (``resolveCustomerCode`` in hero-metric.ts).
     """
     code = str(value or "").strip()
     return "" if code.casefold() == "n/a" else code

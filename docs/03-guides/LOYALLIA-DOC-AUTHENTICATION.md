@@ -43,6 +43,7 @@ parent_document: "N/A"
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): team welcome email is best-effort via `common/transactional_email.py` (dedicated SMTP or `EMAIL_BACKEND` fallback) and never raises; `add_team_member` response includes `email_sent`. |
 | 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: refresh flow documented as single-use (`POST /auth/refresh/` returns a new `access_token` only, no refresh rotation); Docker-only test commands. |
+| 1.3 | 2026-12-15 | Engineering Lead | Docs-vs-code alignment: temporary-credential lifecycle and the forced password-change gate documented (`TEMP_PASSWORD_MAX_AGE` 72h, `403 code: TEMP_PASSWORD_EXPIRED` at login, `403 code: MUST_CHANGE_PASSWORD` gate over every endpoint except `/users/me/`, `/change-password/`, `/logout/`, `TokenOut.must_change_password`, completion clears the flag and revokes refresh tokens); `PASSWORD_RESET_TIMEOUT = 86_400` named in the security table. |
 
 ### Distribution List
 
@@ -146,8 +147,15 @@ It enforces per-tenant Role-Based Access Control (RBAC) with four roles: `SUPER_
 2. Backend loads `User` via `select_related("tenant")` (single query).
 3. If account is locked (5 failed attempts), return `423 Locked`.
 4. Password verified with Argon2 hasher.
-5. On success: failed-login counter reset, access + refresh tokens issued, refresh token hash persisted to DB.
-6. Audit log recorded (`AuditAction.LOGIN`).
+5. Temporary-credential expiry check: a user still flagged
+   `must_change_password` whose `temp_password_created_at` is older than
+   `TEMP_PASSWORD_MAX_AGE` (72h) is refused with `403` and
+   `code: TEMP_PASSWORD_EXPIRED` — the aged credential is never replaced by a
+   normal session.
+6. On success: failed-login counter reset, access + refresh tokens issued,
+   refresh token hash persisted to DB. The `TokenOut` response carries
+   `must_change_password` so the client knows a forced change is pending.
+7. Audit log recorded (`AuditAction.LOGIN`).
 
 **Refresh Flow:**
 1. Frontend sends `POST /api/v1/auth/refresh/` with refresh token.
@@ -160,6 +168,36 @@ It enforces per-tenant Role-Based Access Control (RBAC) with four roles: `SUPER_
 2. Sends credential to `POST /api/v1/auth/google/login/`.
 3. Backend verifies token with Google's `tokeninfo` endpoint and checks `aud` matches `GOOGLE_OAUTH_CLIENT_ID`.
 4. Existing user → login; new user → atomic tenant + OWNER creation.
+
+### Temporary credentials and the forced password-change gate
+
+Team provisioning issues a temporary password
+(`services.mark_temp_password_issued`): the user row is flagged
+`must_change_password = True` with `temp_password_created_at = now()`, which
+starts the 72-hour window (`User.TEMP_PASSWORD_MAX_AGE`). Until the credential
+is replaced the following contract holds (backend `common/permissions.py`,
+`apps/authentication/api.py`, `apps/authentication/services.py`):
+
+- **Expiry** — logging in after the 72h window returns `403` with
+  `code: TEMP_PASSWORD_EXPIRED` and the message `AUTH_TEMP_PASSWORD_EXPIRED`
+  (Spanish text, in both `message` and `detail`): it states what happened and
+  the recovery action — create a new password via «¿Olvidaste tu contraseña?».
+  The aged credential can never open a session.
+- **The gate** — while `must_change_password` is pending, `JWTAuth` refuses
+  **every** endpoint except the password-change plumbing —
+  `/users/me/`, `/change-password/`, `/logout/`
+  (`FORCED_CHANGE_ALLOWED_PATH_SUFFIXES`) — with `403`,
+  `code: MUST_CHANGE_PASSWORD` and the message `AUTH_MUST_CHANGE_PASSWORD`.
+  The frontend routes to the forced-change screen keyed on `code` (a single
+  screen, never an error-toast storm).
+- **Completion** — `POST /auth/users/change-password/` (and
+  `/auth/users/reset-password/`) sets the real password, clears
+  `must_change_password` and `temp_password_created_at`, and revokes all
+  refresh tokens. After that the gate is gone.
+- **Message rule** — every auth message states exactly what happened and what
+  to do next (`common/messages/auth.py`); `message` and `detail` carry the
+  same user-facing Spanish text so consumers reading either key surface it,
+  and `code` is the machine-readable contract.
 
 ---
 
@@ -342,7 +380,9 @@ class AuthLoginAPITest(TestCase):
 | Registration | Duplicate email returns success (privacy), slug race-condition retry |
 | Login | Wrong password increments counter, 5th failure locks account (423) |
 | Refresh | Old token revoked, new `access_token` issued (no refresh rotation); reused refresh token returns 401 |
-| Password Reset | Token expires after 24h, reset revokes all refresh tokens |
+| Password Reset | Token expires after 24h (`PASSWORD_RESET_TIMEOUT = 86_400`), reset revokes all refresh tokens and clears the forced-change flag |
+| Temporary credential | Expiry 72h (`TEMP_PASSWORD_MAX_AGE`); expired at login → `403` `code: TEMP_PASSWORD_EXPIRED` |
+| Forced change gate | While `must_change_password` is pending, every endpoint except `/users/me/`, `/change-password/`, `/logout/` answers `403` `code: MUST_CHANGE_PASSWORD` |
 | Google OAuth | Audience mismatch rejected, unverified email rejected |
 | RBAC | OWNER endpoints return 403 for MANAGER/STAFF |
 | Phone Verify | Twilio SID roundtrip, 5-attempt lockout |

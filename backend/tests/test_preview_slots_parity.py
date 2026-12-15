@@ -229,9 +229,15 @@ def test_derived_hero_per_card_type():
 
 
 def test_hero_never_pattern_or_qr_fallback_codes():
-    """The strict real-code-or-empty rule (WD-5): qr_code / "N/A" fallbacks and
-    the referralCodePattern / affiliateCodePattern generation formats must never
-    become hero values."""
+    """The strict real-code-or-empty rule (WD-5).
+
+    The sentinel guard rejects the qr_code/``"N/A"`` context fallbacks and
+    blanks — they must never become hero values. The
+    referralCodePattern/affiliateCodePattern generation formats are kept out
+    of hero sourcing one level up: the export builds hero context from system
+    data only (apple_v2_builders ``hero_ctx``) and the preview screens the
+    pattern seed with ``resolveCustomerCode`` (hero-metric.ts).
+    """
     from apps.customers.pass_engine.preview_slots import resolve_hero_metric
 
     for sentinel in ("N/A", "n/a", "", "  ", None):
