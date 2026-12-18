@@ -89,3 +89,7 @@
 - 2026-12-15 | agent: opencode | scope: backend/apps/tenants/{tasks.py,super_admin_api/tenants.py}, backend/apps/customers/pass_engine/{preview_slots.py,apple_v2_builders.py,builders/base.py,image_effects.py,apple_image_utils.py,apple_pass.py,apple_pass_web_service.py}, backend/apps/api/router.py + new geo endpoint, backend/tests/** (tenant-delete, geo, hero-live, web-service, image pins), frontend/src/components/{superadmin/tenants/**,maps/LocationPicker.tsx,wallet/**}, frontend/src/hooks/useDesignScore.ts, frontend/src/app/(dashboard)/programs/new/page.tsx, frontend/src/lib/{constants.ts,i18n/locales/*.json}, frontend unit tests | status: DONE (f33bd9e8)
 - Scope: 8 QA-reported bugs (Informe 15/12): tenant delete 500, geocoding CSP block, temp-password email delivery visibility + resend, field-editor template previews, Google stamp-grid colors, draft persistence + design-score recalibration, Apple strip scrim parity, Apple live stamp count + lastUpdated web-service fix. No migrations, no Vault/env/secrets/certs/signing changes.
 - Coordination: all listed files unclaimed by others at filing time.
+
+## task-geo-frontend-wiring (ACTIVE, 2026-12-18)
+- 2026-12-18 | agent: opencode | scope: frontend/src/components/maps/LocationPicker.tsx, frontend/src/lib/constants.ts, frontend/tests/unit/location-picker.test.tsx | status: ACTIVE
+- Scope: connect the location search/reverse geocoding to the existing /api/v1/geo proxy (CSP-safe), removing the browser-direct Nominatim calls. No backend changes.

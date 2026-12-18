@@ -8,39 +8,35 @@ export function getWhatsAppShareUrl(text: string): string {
 }
 
 /**
- * Nominatim geocoding base URLs (self-hostable, open source).
- * Defaults to the public Nominatim instance so address search always works;
- * override NEXT_PUBLIC_NOMINATIM_URL / _REVERSE_URL to point at a private
- * Nominatim deployment instead.
+ * Geocoding goes through the platform's same-origin proxy
+ * (/api/v1/geo/search + /api/v1/geo/reverse), never directly to Nominatim
+ * from the browser: the production CSP `connect-src` blocks external
+ * geocoding hosts and the search box would die with a connection error. The
+ * upstream Nominatim instance is configured server-side.
  */
-export const NOMINATIM_URL =
-  process.env.NEXT_PUBLIC_NOMINATIM_URL || 'https://nominatim.openstreetmap.org/search';
-export const NOMINATIM_REVERSE_URL =
-  process.env.NEXT_PUBLIC_NOMINATIM_REVERSE_URL || 'https://nominatim.openstreetmap.org/reverse';
+export const GEO_SEARCH_PATH = '/api/v1/geo/search/';
+export const GEO_REVERSE_PATH = '/api/v1/geo/reverse/';
 
 /** Leaflet marker/layers icon prefix — served from our own frontend (/public/leaflet). */
 export const LEAFLET_ICON_URL = process.env.NEXT_PUBLIC_LEAFLET_ICON_URL || '/leaflet';
 
 /**
- * @description Build the Nominatim forward-geocoding (search) URL.
- * @param {string} base - Configured Nominatim base URL
+ * @description Build the geo-proxy forward-geocoding (search) URL.
  * @param {string} query - Address query
- * @param {number} [limit=5] - Max results
- * @returns {string} Absolute search URL
+ * @returns {string} Same-origin relative search URL
  */
-export function buildNominatimSearchUrl(base: string, query: string, limit = 5): string {
-  return `${base}?format=json&q=${encodeURIComponent(query)}&countrycodes=ec&limit=${limit}`;
+export function buildGeoSearchUrl(query: string): string {
+  return `${GEO_SEARCH_PATH}?q=${encodeURIComponent(query)}`;
 }
 
 /**
- * @description Build the Nominatim reverse-geocoding URL.
- * @param {string} base - Configured Nominatim reverse URL
+ * @description Build the geo-proxy reverse-geocoding URL.
  * @param {number} lat - Latitude
  * @param {number} lng - Longitude
- * @returns {string} Absolute reverse URL
+ * @returns {string} Same-origin relative reverse URL
  */
-export function buildNominatimReverseUrl(base: string, lat: number, lng: number): string {
-  return `${base}?format=json&lat=${lat}&lon=${lng}&zoom=18`;
+export function buildGeoReverseUrl(lat: number, lng: number): string {
+  return `${GEO_REVERSE_PATH}?lat=${lat}&lon=${lng}`;
 }
 
 /** App-wide numeric constants to replace magic numbers */

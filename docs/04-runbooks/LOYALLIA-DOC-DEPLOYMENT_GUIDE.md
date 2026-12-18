@@ -300,7 +300,7 @@ docker compose ps
 | 503 on `/api/v1/auth/login/` after restart | Vault not ready / app token missing | `LOYALLIA-DOC-VAULT.md` § Unseal; restart `api` after Vault is healthy |
 | Web 502 through nginx | Web container down or not on 33906 | `docker compose ps web`; `docker compose logs web` |
 | Google OAuth "Client ID not found" | Vault key `google_oauth_client_id` still holds the bootstrap default value | Update the Vault key to the real OAuth client ID, restart `api` (see `LOYALLIA-DOC-VAULT.md`) |
-| Map components show configuration error | `NEXT_PUBLIC_NOMINATIM_URL` / `NEXT_PUBLIC_NOMINATIM_REVERSE_URL` / `NEXT_PUBLIC_LEAFLET_ICON_URL` missing at web build time | Rebuild `web` with the map build args set (they are inlined at build) |
+| Map search shows "No se pudo buscar la dirección" | Geo proxy unreachable or upstream Nominatim down (502 `GEOCODING_UNAVAILABLE`). The browser must never call a geocoding host directly — CSP `connect-src` blocks it | `curl 'https://<host>/api/v1/geo/search/?q=Quito'` (expect 200 + `results`); `docker logs loyallia-api | grep -i geo`. Map icons env: `NEXT_PUBLIC_LEAFLET_ICON_URL` (inlined at web build) |
 | Port bind conflicts | Another service on 33900–33914 | Check `docs/08-references/LOYALLIA-DOC-PORT_AUTHORITY.md` and `ss -ltnp` |
 
 ## 11. Monitoring & Backups

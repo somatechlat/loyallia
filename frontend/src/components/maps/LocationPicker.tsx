@@ -1,12 +1,13 @@
 /**
- * Editable location picker (Leaflet / OpenStreetMap + Nominatim geocoding).
+ * Editable location picker (Leaflet / OpenStreetMap tiles + platform geocoding).
  *
  * Used in location/program forms: the user either searches an address
  * (forward geocoding, debounced 400 ms) or clicks the map (reverse geocoding)
  * to set lat/lng. Always keeps a visible pin (picked coordinates or the
  * Ecuador default center) and reports coordinate/address changes through
- * `onChange`. Geocoding is open-source Nominatim (public instance by default,
- * self-hostable via NEXT_PUBLIC_NOMINATIM_URL / _REVERSE_URL).
+ * `onChange`. Geocoding goes through the platform's same-origin proxy
+ * (/api/v1/geo/search + /api/v1/geo/reverse) — never directly to a geocoding
+ * host from the browser, which the production CSP `connect-src` blocks.
  */
 
 'use client';
@@ -15,11 +16,9 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useState, useRef } from 'react';
 import {
-  NOMINATIM_URL,
-  NOMINATIM_REVERSE_URL,
   LEAFLET_ICON_URL,
-  buildNominatimSearchUrl,
-  buildNominatimReverseUrl,
+  buildGeoSearchUrl,
+  buildGeoReverseUrl,
 } from '@/lib/constants';
 import { useI18n } from '@/lib/i18n';
 
@@ -77,15 +76,15 @@ function FlyTo({ lat, lng }: { lat: number; lng: number }) {
   return null;
 }
 
-/** Nominatim search results type */
+/** Geo-proxy result item (slim shape — the only keys the proxy returns). */
 interface SearchResult {
   display_name: string;
-  lat: string;
-  lon: string;
+  lat: number;
+  lon: number;
 }
 
 /**
- * @description Map-based location picker with Nominatim search and reverse geocoding.
+ * @description Map-based location picker with geo-proxy search and reverse geocoding.
  * @param {Props} props - Component props
  * @returns JSX.Element
  */
@@ -109,7 +108,7 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
     L.Marker.prototype.options.icon = DefaultIcon;
   }, []);
 
-  // Debounced Nominatim search
+  // Debounced geo-proxy search
   const doSearch = (query: string) => {
     setSearch(query);
     setSearchError(null);
@@ -118,10 +117,11 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const url = buildNominatimSearchUrl(NOMINATIM_URL, query);
-        const res = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+        const url = buildGeoSearchUrl(query);
+        const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data: SearchResult[] = await res.json();
+        const payload = await res.json();
+        const data: SearchResult[] = payload?.results;
         if (!Array.isArray(data)) throw new Error('respuesta inválida');
         setResults(data);
         setShowResults(data.length > 0);
@@ -136,8 +136,8 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
   };
 
   const pickResult = (r: SearchResult) => {
-    const rLat = parseFloat(r.lat);
-    const rLng = parseFloat(r.lon);
+    const rLat = Number(r.lat);
+    const rLng = Number(r.lon);
     if (!Number.isFinite(rLat) || !Number.isFinite(rLng)) return;
     // Selecting a result always sets lat/lng AND the address.
     onChange(rLat, rLng, r.display_name ?? "");
@@ -147,13 +147,14 @@ function LocationPickerInner({ lat, lng, onChange }: Props) {
   };
 
   const handleMapClick = async (cLat: number, cLng: number) => {
-    // Reverse geocode to get address
+    // Reverse geocode through the platform proxy to get the address
     try {
-      const url = buildNominatimReverseUrl(NOMINATIM_REVERSE_URL, cLat, cLng);
-      const res = await fetch(url, { headers: { 'Accept-Language': 'es' } });
+      const url = buildGeoReverseUrl(cLat, cLng);
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      onChange(cLat, cLng, data.display_name || '');
+      const payload = await res.json();
+      const name = payload?.results?.[0]?.display_name || '';
+      onChange(cLat, cLng, name);
     } catch {
       onChange(cLat, cLng);
       setSearchError(t('maps.reverseError'));
