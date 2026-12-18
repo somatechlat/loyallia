@@ -90,6 +90,6 @@
 - Scope: 8 QA-reported bugs (Informe 15/12): tenant delete 500, geocoding CSP block, temp-password email delivery visibility + resend, field-editor template previews, Google stamp-grid colors, draft persistence + design-score recalibration, Apple strip scrim parity, Apple live stamp count + lastUpdated web-service fix. No migrations, no Vault/env/secrets/certs/signing changes.
 - Coordination: all listed files unclaimed by others at filing time.
 
-## task-geo-frontend-wiring (ACTIVE, 2026-12-18)
-- 2026-12-18 | agent: opencode | scope: frontend/src/components/maps/LocationPicker.tsx, frontend/src/lib/constants.ts, frontend/tests/unit/location-picker.test.tsx | status: ACTIVE
+## task-geo-frontend-wiring (DONE, 2026-12-18, 8575d0cb)
+- 2026-12-18 | agent: opencode | scope: frontend/src/components/maps/LocationPicker.tsx, frontend/src/lib/constants.ts, frontend/tests/unit/location-picker.test.tsx | status: DONE (8575d0cb)
 - Scope: connect the location search/reverse geocoding to the existing /api/v1/geo proxy (CSP-safe), removing the browser-direct Nominatim calls. No backend changes.
