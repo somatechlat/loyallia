@@ -93,3 +93,8 @@
 ## task-geo-frontend-wiring (DONE, 2026-12-18, 8575d0cb)
 - 2026-12-18 | agent: opencode | scope: frontend/src/components/maps/LocationPicker.tsx, frontend/src/lib/constants.ts, frontend/tests/unit/location-picker.test.tsx | status: DONE (8575d0cb)
 - Scope: connect the location search/reverse geocoding to the existing /api/v1/geo proxy (CSP-safe), removing the browser-direct Nominatim calls. No backend changes.
+
+## task-create-business-email-fix (DONE, 2026-12-22, 91b52eb8)
+- 2026-12-22 | agent: opencode | scope: backend/apps/tenants/super_admin_api/{schemas.py,tenants.py}, backend/tests/test_create_tenant_wizard_optional_email.py, frontend/src/components/superadmin/tenants/TenantWizard.tsx, frontend/src/lib/i18n/locales/{es,en}.json, frontend/tests/e2e/suite/27-tenant-creation-wizard.spec.ts | status: DONE (91b52eb8)
+- Scope: fix the super-admin create-business failures (422 on blank corporate email, 400->500 masking) and enforce the corporate email as required in the wizard, with regression + synced E2E coverage. No migrations, no Vault/env/secrets changes.
+- Coordination: all listed files unclaimed by others at filing time.
