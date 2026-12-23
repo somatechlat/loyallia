@@ -245,6 +245,10 @@ export default function TenantWizard({ open, onClose, plans, onSuccess }: Tenant
     if (entityType === 'juridica' && !company.ruc.trim()) return t('superadmin.tenants.wizard.validation.rucRequired');
     if (entityType === 'natural' && !company.cedula.trim()) return t('superadmin.tenants.wizard.validation.idCardRequired');
     if (!owner.owner_email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner.owner_email)) return t('superadmin.tenants.wizard.validation.emailInvalid');
+    // Corporate email is REQUIRED: it must be present and a real address so
+    // the create-business payload can never be rejected by the API.
+    if (!company.email.trim()) return t('superadmin.tenants.wizard.validation.corporateEmailRequired');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(company.email.trim())) return t('superadmin.tenants.wizard.validation.corporateEmailInvalid');
     if (!owner.owner_first_name.trim()) return t('superadmin.tenants.wizard.validation.firstNameRequired');
     if (!owner.owner_last_name.trim()) return t('superadmin.tenants.wizard.validation.lastNameRequired');
     const validLocs = wLocs.filter(l => l.name.trim());
@@ -422,8 +426,8 @@ export default function TenantWizard({ open, onClose, plans, onSuccess }: Tenant
                   <input className={inputCls} placeholder={t('superadmin.tenants.wizard.phonePlaceholder')} value={company.phone} onChange={e => setCompany({...company, phone: e.target.value})} />
                 </div>
                 <div>
-                  <L>{t('superadmin.tenants.wizard.corporateEmail')}</L>
-                  <input type="email" className={inputCls} placeholder={t('superadmin.tenants.wizard.corporateEmailPlaceholder')} value={company.email} onChange={e => setCompany({...company, email: e.target.value})} />
+                  <L req>{t('superadmin.tenants.wizard.corporateEmail')}</L>
+                  <input id="wiz-corporate-email" required type="email" className={inputCls} placeholder={t('superadmin.tenants.wizard.corporateEmailPlaceholder')} value={company.email} onChange={e => setCompany({...company, email: e.target.value})} />
                 </div>
               </div>
             </div>

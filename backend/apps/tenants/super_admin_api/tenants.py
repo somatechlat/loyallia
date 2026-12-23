@@ -177,7 +177,7 @@ def create_tenant(request, payload: CreateTenantWizardIn):
                 city=payload.city,
                 address=payload.address,
                 phone=payload.phone,
-                email=payload.email,
+                email=payload.email or "",
                 website=payload.website,
                 country="EC",
                 # Legacy single-field copy of SubscriptionPlan.slug (varchar 20);
@@ -263,6 +263,11 @@ def create_tenant(request, payload: CreateTenantWizardIn):
             temp_password=temp_password if _expose_temp_password() else "",
             email_sent=email_sent,
         )
+    except HttpError:
+        # Validation/capacity refusals raised above are already user-facing
+        # HTTP errors (400/404): pass them through untouched instead of
+        # masking them as an opaque 500.
+        raise
     except Exception as e:
         logger.error("Tenant creation failed: %s", e)
         raise HttpError(500, get_message("ADMIN_TENANT_CREATION_FAILED", detail=str(e)))

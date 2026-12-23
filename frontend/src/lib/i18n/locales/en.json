@@ -1596,6 +1596,8 @@
           "rucRequired": "RUC is required for legal entities",
           "idCardRequired": "ID card is required for natural persons",
           "emailInvalid": "Owner email is not valid",
+          "corporateEmailRequired": "Business corporate email is required",
+          "corporateEmailInvalid": "Corporate email is not valid",
           "firstNameRequired": "Owner first name is required",
           "lastNameRequired": "Owner last name is required",
           "minOneBranch": "You must register at least one location with a name",

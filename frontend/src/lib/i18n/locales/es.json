@@ -1600,6 +1600,8 @@
           "rucRequired": "El RUC es obligatorio para personas jurídicas",
           "idCardRequired": "La cédula es obligatoria para personas naturales",
           "emailInvalid": "El email del propietario no es válido",
+          "corporateEmailRequired": "El email corporativo del negocio es obligatorio",
+          "corporateEmailInvalid": "El email corporativo no es válido",
           "firstNameRequired": "El nombre del propietario es obligatorio",
           "lastNameRequired": "El apellido del propietario es obligatorio",
           "minOneBranch": "Debe registrar al menos una sucursal con nombre",

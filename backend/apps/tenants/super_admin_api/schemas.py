@@ -150,7 +150,9 @@ class CreateTenantWizardIn(BaseModel):
     city: str = ""
     address: str = ""
     phone: str = ""
-    email: EmailStr = ""
+    # Corporate email is OPTIONAL in the wizard (the UI never requires it):
+    # absent/blank must pass validation, a provided value must be a real email.
+    email: EmailStr | None = None
     website: str = ""
     # Step 2 Owner
     owner_email: EmailStr
@@ -162,6 +164,12 @@ class CreateTenantWizardIn(BaseModel):
     # Step 4 Plan
     plan_slug: str = "starter"
     billing_cycle: str = "monthly"
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def blank_email_is_absent(cls, v):
+        """Treat "" (what the wizard sends for an untouched optional field) as absent."""
+        return None if v == "" else v
 
 
 class TenantAdminUpdateIn(BaseModel):
