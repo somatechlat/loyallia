@@ -144,6 +144,30 @@ const ChevronUpIcon = (
   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
 );
 
+/**
+ * Extracts the server's user-facing message from an API error so the toast
+ * shows the real reason (e.g. "Email ya registrado en la plataforma")
+ * instead of axios's generic "Request failed with status code 400".
+ */
+const apiErrorDetail = (err: unknown): string => {
+  const data = (err as { response?: { data?: unknown } })?.response?.data;
+  if (typeof data === 'string') return data;
+  if (typeof data === 'object' && data !== null) {
+    const body = data as { detail?: unknown; error?: unknown; message?: unknown };
+    if (typeof body.detail === 'string' && body.detail) return body.detail;
+    // Pydantic 422s carry an array of {msg} items under detail.
+    if (Array.isArray(body.detail)) {
+      const msgs = body.detail
+        .map((item) => (typeof item === 'object' && item !== null ? String((item as { msg?: unknown }).msg ?? '') : ''))
+        .filter(Boolean);
+      if (msgs.length > 0) return msgs.join('; ');
+    }
+    if (typeof body.error === 'string' && body.error) return body.error;
+    if (typeof body.message === 'string' && body.message) return body.message;
+  }
+  return err instanceof Error ? err.message : '';
+};
+
 export default function TenantWizard({ open, onClose, plans, onSuccess }: TenantWizardProps) {
   const { t } = useI18n();
   const [step, setStep] = useState(1);
@@ -155,6 +179,9 @@ export default function TenantWizard({ open, onClose, plans, onSuccess }: Tenant
   const [planSlug, setPlanSlug] = useState(EMPTY_PLAN.planSlug);
   const [billingCycle, setBillingCycle] = useState(EMPTY_PLAN.billingCycle);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  // Prevents duplicate submissions: while a create is in flight the submit
+  // button is disabled, so re-clicks cannot trigger the duplicate-email 400.
+  const [submitting, setSubmitting] = useState(false);
 
   // R5: unsaved-changes guard — "clean" is the pristine wizard content.
   const pristineRef = useRef<string>('');
@@ -261,11 +288,13 @@ export default function TenantWizard({ open, onClose, plans, onSuccess }: Tenant
   };
 
   const handleSubmit = async () => {
+    if (submitting) return;
     const error = validateForm();
     if (error) {
       toast.error(error);
       return;
     }
+    setSubmitting(true);
     const tid = toast.loading(t('superadmin.tenants.wizard.toast.registering'));
     try {
       const payload = { ...company, ...owner, entity_type: entityType, locations: wLocs.filter(l => l.name.trim()), plan_slug: planSlug, billing_cycle: billingCycle };
@@ -275,7 +304,12 @@ export default function TenantWizard({ open, onClose, plans, onSuccess }: Tenant
       toast.success(t('superadmin.tenants.wizard.toast.registered'), { id: tid });
       onSuccess({ ...data, owner_email: owner.owner_email });
       onClose();
-    } catch (e: unknown) { toast.error(e instanceof Error ? e.message : t('superadmin.tenants.wizard.toast.registerError')); }
+    } catch (e: unknown) {
+      const detail = apiErrorDetail(e);
+      toast.error(detail || t('superadmin.tenants.wizard.toast.registerError'), { id: tid });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const selPlan = plans.find((p) => p.slug === planSlug);
@@ -583,8 +617,8 @@ export default function TenantWizard({ open, onClose, plans, onSuccess }: Tenant
               {t('superadmin.tenants.wizard.next')}
             </button>
           ) : (
-            <button id="wiz-submit" onClick={handleSubmit} className="btn-primary py-2 text-sm">
-              {t('superadmin.tenants.wizard.registerBusinessAction')}
+            <button id="wiz-submit" onClick={handleSubmit} disabled={submitting} className="btn-primary py-2 text-sm disabled:opacity-60">
+              {submitting ? t('common.processing') : t('superadmin.tenants.wizard.registerBusinessAction')}
             </button>
           )}
         </div>

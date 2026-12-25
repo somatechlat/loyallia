@@ -314,6 +314,9 @@ export const superAdminApi = {
   broadcast: (data: { subject: string; message: string }) => api.post('/api/v1/admin/broadcast/', data),
   updateIntegrationSecret: (integrationKey: string, key: string, value: string) =>
     api.put(`/api/v1/admin/platform/integrations/${integrationKey}/secret/`, { key, value }),
+  /** Update a non-secret platform setting (e.g. mailjet_sender_email/name). */
+  updatePlatformSetting: (key: string, value: string) =>
+    api.put(`/api/v1/admin/platform/settings/${key}/`, { value }),
   seedDemoData: () =>
     api.post('/api/v1/admin/platform/seed-demo-data/'),
   factoryResetRequest: () =>

@@ -34,6 +34,12 @@ export type VaultField = {
   options?: string[];
   /** Helpful description */
   description?: string;
+  /**
+   * Where the value is persisted. 'vault' (default) → HashiCorp Vault via the
+   * integration secret endpoint. 'platform' → non-secret PlatformSetting via
+   * the platform settings endpoint (the Vault endpoint rejects these keys).
+   */
+  storage?: 'vault' | 'platform';
 };
 
 /**

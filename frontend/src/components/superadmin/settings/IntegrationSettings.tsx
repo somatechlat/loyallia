@@ -49,7 +49,14 @@ export default function IntegrationSettings({
     }
     setSavingVault(true);
     try {
-      await superAdminApi.updateIntegrationSecret(integrationKey, secretKey, value);
+      const field = vaultFieldsFor(integrationKey).find((f) => f.key === secretKey);
+      if (field?.storage === 'platform') {
+        // Non-secret setting (e.g. mailjet_sender_email): the Vault endpoint
+        // rejects it with 400 — it lives in PlatformSettings instead.
+        await superAdminApi.updatePlatformSetting(secretKey, value);
+      } else {
+        await superAdminApi.updateIntegrationSecret(integrationKey, secretKey, value);
+      }
       toast.success(t('superadmin.settings.toast.valueUpdated', { key: secretKey }));
       setVaultForm((prev) => ({ ...prev, [secretKey]: '' }));
       onRefresh();
@@ -63,7 +70,7 @@ export default function IntegrationSettings({
   const saveVaultIntegration = async (integrationKey: string) => {
     const fields = vaultFieldsFor(integrationKey);
     const updates = fields
-      .map((field) => ({ key: field.key, value: vaultForm[field.key] || '' }))
+      .map((field) => ({ field, value: vaultForm[field.key] || '' }))
       .filter(({ value }) => value.trim().length > 0);
 
     if (updates.length === 0) {
@@ -74,8 +81,12 @@ export default function IntegrationSettings({
     setSavingVault(true);
     const toastId = toast.loading(t('superadmin.settings.toast.savingCredentials'));
     try {
-      for (const update of updates) {
-        await superAdminApi.updateIntegrationSecret(integrationKey, update.key, update.value);
+      for (const { field, value } of updates) {
+        if (field.storage === 'platform') {
+          await superAdminApi.updatePlatformSetting(field.key, value);
+        } else {
+          await superAdminApi.updateIntegrationSecret(integrationKey, field.key, value);
+        }
       }
       toast.success(t('superadmin.settings.toast.valuesUpdated', { count: updates.length }), { id: toastId });
       setVaultForm({});

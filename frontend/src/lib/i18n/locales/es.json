@@ -1897,6 +1897,7 @@
         "newValueFor": "Nuevo valor para {label}",
         "select": "Seleccionar...",
         "saveToVault": "Guardar en Vault",
+        "saveSetting": "Guardar ajuste",
         "inVault": "En Vault",
         "saveAllValues": "Guardar todos los valores escritos"
       },

@@ -273,9 +273,13 @@ export default function IntegrationsManager({
                         disabled={savingVault || !((vaultForm[field.key] || '').length > 0)}
                         className="text-xs bg-brand-500 hover:bg-brand-600 disabled:bg-surface-300 text-white disabled:text-surface-500 px-3 py-1.5 rounded-lg font-medium transition-all"
                       >
-                        {savingVault ? t('common.processing') : t('superadmin.settings.integrations.saveToVault')}
+                        {savingVault
+                          ? t('common.processing')
+                          : field.storage === 'platform'
+                            ? t('superadmin.settings.integrations.saveSetting')
+                            : t('superadmin.settings.integrations.saveToVault')}
                       </button>
-                      {getDiagnosticValue(int.diagnostics as Record<string, unknown>, field.key) === 'Configurado' && (
+                      {field.storage !== 'platform' && getDiagnosticValue(int.diagnostics as Record<string, unknown>, field.key) === 'Configurado' && (
                         <span className="text-[10px] text-green-600 font-medium">{t('superadmin.settings.integrations.inVault')}</span>
                       )}
                     </div>

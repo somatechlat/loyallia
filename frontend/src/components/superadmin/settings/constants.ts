@@ -33,8 +33,8 @@ const INTEGRATION_FIELDS: Record<string, VaultField[]> = {
   mailjet: [
     { key: 'mailjet_api_key', label: 'Mailjet API Key', type: 'text' },
     { key: 'mailjet_secret_key', label: 'Mailjet Secret Key', type: 'password' },
-    { key: 'mailjet_sender_email', label: 'Sender Email', type: 'text' },
-    { key: 'mailjet_sender_name', label: 'Sender Name', type: 'text' },
+    { key: 'mailjet_sender_email', label: 'Sender Email', type: 'text', storage: 'platform', description: 'Ajuste de plataforma (no secreto): se envía como remitente en los correos' },
+    { key: 'mailjet_sender_name', label: 'Sender Name', type: 'text', storage: 'platform', description: 'Ajuste de plataforma (no secreto): nombre visible del remitente' },
   ],
   whatsapp_bridge: [
     { key: 'whatsapp_bridge_url', label: 'Bridge URL', type: 'text' },
@@ -98,8 +98,10 @@ export const errorMessage = (err: unknown, fallback: string) => {
     if (typeof data === 'object' && data !== null) {
       const detail = (data as { detail?: unknown }).detail;
       const message = (data as { message?: unknown }).message;
+      const error = (data as { error?: unknown }).error;
       if (typeof detail === 'string') return detail;
       if (typeof message === 'string') return message;
+      if (typeof error === 'string' && error && error !== 'VALIDATION_ERROR') return error;
     }
   }
   return err instanceof Error ? err.message : fallback;
