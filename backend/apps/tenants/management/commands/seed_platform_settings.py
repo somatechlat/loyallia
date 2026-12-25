@@ -7,21 +7,46 @@ Run with:
     docker compose exec api python manage.py seed_platform_settings --update-existing
 
 Idempotent — safe to run multiple times; existing keys are skipped unless
---update-existing is passed.
+--update-existing is passed. The run is atomic: either every missing key is
+created or nothing is written.
 
-Every key below is consumed by at least one PlatformSetting.get*() call in the
-codebase. Dead settings were removed in the SuperAdmin dashboard redesign.
+SEC: seeds NON-SECRET settings only. Secrets (API keys, passwords, tokens)
+live in Vault — any key matching SENSITIVE_PLATFORM_SETTING_TOKENS is refused
+with CommandError, both on create and on --update-existing.
+
+All values are resolved from Django settings (loyallia.settings.* load
+environment/Vault configuration once at startup); this command never reads
+os.environ directly. Seeded values mirror what the runtime already resolves,
+so running it cannot silently change effective behaviour.
+
+Keys below are consumed by the backend (PlatformSetting.get* /
+get_platform_config) or surfaced in the SuperAdmin settings UI
+(PlatformSettingsSection); the docstring previously overstated this.
 """
 
 import json
-import os
+import logging
 from pathlib import Path
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from apps.tenants.models import PlatformSetting
+from apps.tenants.super_admin_api.platform import SENSITIVE_PLATFORM_SETTING_TOKENS
+
+logger = logging.getLogger(__name__)
 
 FIXTURE_PATH = Path(__file__).parent.parent.parent / "fixtures" / "platform_settings.json"
+
+
+def _require_non_secret(key: str) -> None:
+    """Refuse secret-looking keys: secrets belong in Vault, never PlatformSetting."""
+    if any(token in key.upper() for token in SENSITIVE_PLATFORM_SETTING_TOKENS):
+        raise CommandError(
+            f"Refusing to seed or update '{key}': secrets must live in Vault, "
+            "never in PlatformSetting."
+        )
 
 # ── System mode ──────────────────────────────────────────────────────────────
 _SYSTEM_MODE_SETTINGS = [
@@ -33,6 +58,9 @@ _SYSTEM_MODE_SETTINGS = [
     },
     {
         "key": "TRIAL_DAYS",
+        # The seeded value is resolved from settings.TRIAL_DAYS in
+        # _settings_overrides() so seeding can never change the effective
+        # trial length; "14" below is documentation of the product default.
         "value": "14",
         "description": "Number of trial days for new tenants",
         "category": "system_mode",
@@ -290,49 +318,66 @@ ALL_DEFAULTS = (
     + _WORKER_SETTINGS
 )
 
-# Mode-specific overrides
-_MODE_OVERRIDES = {
-    "development": {
-        "development_mode": "true",
-        "PLATFORM_MODE": "development",
-        "public_base_url": os.getenv("PUBLIC_BASE_URL", "http://localhost"),
-        "api_base_url": os.getenv("API_BASE_URL", "http://localhost:33905/api/v1/"),
-        "dashboard_url": os.getenv("DASHBOARD_URL", "http://localhost:33906"),
-        "webhook_base_url": os.getenv("WEBHOOK_BASE_URL", "http://localhost:33905/api/v1/webhooks/"),
-        "wallet_web_service_url": os.getenv("WALLET_WEB_SERVICE_URL", "http://localhost:33905/api/v1/pass/"),
-        "scanner_url": os.getenv("SCANNER_URL", "http://localhost:33906/scanner"),
-        "minio_public_endpoint": os.getenv("MINIO_PUBLIC_ENDPOINT", "http://localhost:33903"),
-        "google_oauth_redirect_uri": os.getenv(
-            "GOOGLE_OAUTH_REDIRECT_URI",
-            "http://localhost:33905/api/v1/auth/google/callback/",
+def _settings_overrides() -> dict[str, str]:
+    """Mode-independent values resolved from Django settings (never os.environ).
+
+    Seeding the value the runtime already resolves keeps behaviour identical
+    before and after a run (e.g. trial length stays as currently configured).
+    """
+    return {
+        "TRIAL_DAYS": str(settings.TRIAL_DAYS),
+        "email_host": settings.EMAIL_HOST,
+        "email_port": str(settings.EMAIL_PORT),
+        "email_use_tls": str(settings.EMAIL_USE_TLS).lower(),
+        "whatsapp_bridge_url": settings.WHATSAPP_BRIDGE_URL,
+    }
+
+
+def _mode_overrides(mode: str) -> dict[str, str]:
+    """Mode-specific mode/URL values resolved from Django settings.
+
+    Empty settings values are seeded as "" — get_platform_config() treats an
+    empty PlatformSetting as unset and falls back to Django settings at
+    runtime, so an empty row can never shadow a configured value.
+    """
+    development = mode == "development"
+    public = (settings.PUBLIC_BASE_URL or (settings.APP_URL if development else "")).rstrip("/")
+    api_base = getattr(settings, "API_BASE_URL", "") or (f"{public}/api/v1/" if public else "")
+    webhook_base = getattr(settings, "WEBHOOK_BASE_URL", "") or (
+        f"{public}/api/v1/webhooks/" if public else ""
+    )
+    wallet_base = getattr(settings, "WALLET_WEB_SERVICE_URL", "") or (
+        f"{public}/api/v1/pass/" if public else ""
+    )
+    # Seed the public MinIO endpoint only when explicitly configured; otherwise
+    # mirror the public base URL (historical behaviour) instead of leaking the
+    # internal MINIO_ENDPOINT value into the settings UI.
+    minio_public = (
+        settings.MINIO_PUBLIC_ENDPOINT
+        if settings.MINIO_PUBLIC_ENDPOINT != settings.MINIO_ENDPOINT
+        else public
+    )
+    oauth_redirect = getattr(settings, "GOOGLE_OAUTH_REDIRECT_URI", "")
+    if not development and public and "localhost" in oauth_redirect:
+        oauth_redirect = f"{public}/api/v1/auth/google/callback/"
+    return {
+        "development_mode": "true" if development else "false",
+        "PLATFORM_MODE": mode,
+        "public_base_url": public,
+        "api_base_url": api_base,
+        "dashboard_url": getattr(settings, "DASHBOARD_URL", "")
+        or (settings.FRONTEND_URL if development else public),
+        "webhook_base_url": webhook_base,
+        "wallet_web_service_url": wallet_base,
+        "scanner_url": getattr(settings, "SCANNER_URL", "")
+        or (
+            f"{settings.FRONTEND_URL}/scanner"
+            if development
+            else (f"{public}/scanner" if public else "")
         ),
-        "email_host": os.getenv("EMAIL_HOST", "in-v3.mailjet.com"),
-        "email_port": os.getenv("EMAIL_PORT", "587"),
-        "email_use_tls": os.getenv("EMAIL_USE_TLS", "true"),
-        "whatsapp_bridge_url": os.getenv("WHATSAPP_BRIDGE_URL", "http://whatsapp-bridge:3001"),
-    },
-    "production": {
-        "development_mode": "false",
-        "PLATFORM_MODE": "production",
-        "public_base_url": os.environ["PUBLIC_BASE_URL"],
-        "api_base_url": os.environ.get("API_BASE_URL", f"{os.environ['PUBLIC_BASE_URL']}/api/v1/"),
-        "dashboard_url": os.environ.get("DASHBOARD_URL", os.environ["PUBLIC_BASE_URL"]),
-        "webhook_base_url": os.environ.get("WEBHOOK_BASE_URL", f"{os.environ['PUBLIC_BASE_URL']}/api/v1/webhooks/"),
-        "wallet_web_service_url": os.environ.get(
-            "WALLET_WEB_SERVICE_URL", f"{os.environ['PUBLIC_BASE_URL']}/api/v1/pass/"
-        ),
-        "scanner_url": os.environ.get("SCANNER_URL", f"{os.environ['PUBLIC_BASE_URL']}/scanner"),
-        "minio_public_endpoint": os.environ.get("MINIO_PUBLIC_ENDPOINT", os.environ["PUBLIC_BASE_URL"]),
-        "google_oauth_redirect_uri": os.environ.get(
-            "GOOGLE_OAUTH_REDIRECT_URI",
-            f"{os.environ['PUBLIC_BASE_URL']}/api/v1/auth/google/callback/",
-        ),
-        "email_host": os.getenv("EMAIL_HOST", "in-v3.mailjet.com"),
-        "email_port": os.getenv("EMAIL_PORT", "587"),
-        "email_use_tls": os.getenv("EMAIL_USE_TLS", "true"),
-        "whatsapp_bridge_url": os.getenv("WHATSAPP_BRIDGE_URL", "http://whatsapp-bridge:3001"),
-    },
-}
+        "minio_public_endpoint": minio_public,
+        "google_oauth_redirect_uri": oauth_redirect,
+    }
 
 
 def _load_legacy_fixture():
@@ -375,46 +420,69 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         mode = options["mode"]
         update_existing = options["update_existing"]
-        overrides = _MODE_OVERRIDES.get(mode, {})
+        overrides = {**_settings_overrides(), **_mode_overrides(mode)}
 
         created_count = 0
         updated_count = 0
         skipped_count = 0
 
-        all_items = _load_legacy_fixture() + list(ALL_DEFAULTS)
+        # Legacy fixture first, then the maintained defaults: on duplicate
+        # keys the canonical default wins so each key is seeded once with its
+        # current metadata (the fixture previously shadowed TRIAL_DAYS).
+        merged: dict[str, dict] = {}
+        for item in _load_legacy_fixture() + list(ALL_DEFAULTS):
+            merged[item["key"]] = item
+        all_items = list(merged.values())
 
-        for item in all_items:
-            key = item["key"]
-            value = overrides.get(key, item["value"])
+        # Atomic: a refused secret-looking key rolls back every earlier write,
+        # so a failed run can never leave a half-seeded settings table.
+        with transaction.atomic():
+            for item in all_items:
+                key = item["key"]
+                _require_non_secret(key)
+                value = overrides.get(key, item["value"])
 
-            setting, created = PlatformSetting.objects.get_or_create(
-                key=key,
-                defaults={
-                    "value": value,
-                    "description": item.get("description", ""),
-                    "category": item.get("category", "general"),
-                    "requires_restart": item.get("requires_restart", False),
-                },
-            )
-            if created:
-                self.stdout.write(self.style.SUCCESS(f"Created {key} = {value}"))
-                created_count += 1
-            else:
-                self.stdout.write(self.style.NOTICE(f"Skipped {key} (already exists)"))
-                skipped_count += 1
+                setting, created = PlatformSetting.objects.get_or_create(
+                    key=key,
+                    defaults={
+                        "value": value,
+                        "description": item.get("description", ""),
+                        "category": item.get("category", "general"),
+                        "requires_restart": item.get("requires_restart", False),
+                    },
+                )
+                if created:
+                    self.stdout.write(self.style.SUCCESS(f"Created {key} = {value}"))
+                    created_count += 1
+                else:
+                    self.stdout.write(self.style.NOTICE(f"Skipped {key} (already exists)"))
+                    skipped_count += 1
 
-        if update_existing:
-            for key, value in overrides.items():
-                try:
-                    setting = PlatformSetting.objects.get(key=key)
+            if update_existing:
+                for key, value in overrides.items():
+                    _require_non_secret(key)
+                    try:
+                        setting = PlatformSetting.objects.get(key=key)
+                    except PlatformSetting.DoesNotExist:
+                        self.stdout.write(
+                            self.style.WARNING(f"Override key {key} not found; skipping")
+                        )
+                        continue
                     if setting.value != value:
                         old = setting.value
                         setting.value = value
                         setting.save(update_fields=["value", "updated_at"])
-                        self.stdout.write(self.style.WARNING(f"Updated: {key} = {value} (was {old})"))
+                        # High-risk flow: every overwrite lands in the audit log.
+                        logger.info(
+                            "seed_platform_settings updated platform setting '%s' (%r -> %r)",
+                            key,
+                            old,
+                            value,
+                        )
+                        self.stdout.write(
+                            self.style.WARNING(f"Updated: {key} = {value} (was {old})")
+                        )
                         updated_count += 1
-                except PlatformSetting.DoesNotExist:
-                    self.stdout.write(self.style.WARNING(f"Override key {key} not found; skipping"))
 
         self.stdout.write(
             self.style.SUCCESS(
