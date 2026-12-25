@@ -20,8 +20,6 @@ from tests.factories import (
     make_customer,
     make_customer_pass,
     make_full_stack,
-    make_plan,
-    make_subscription,
     make_tenant,
     make_user,
 )

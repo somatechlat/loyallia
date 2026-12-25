@@ -8,13 +8,10 @@ Assigns segments: Champions, Loyal, At Risk, Sleeping, etc.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from django.db.models import Count, Max, Sum
 from django.utils import timezone
 
 from apps.customers.models import Customer
-
 
 SEGMENTS = {
     "champions": {

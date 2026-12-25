@@ -32,7 +32,6 @@ from datetime import timedelta
 from django.db.models import Avg, Count, Sum
 from django.utils import timezone
 from ninja import Router
-from pydantic import BaseModel
 
 from apps.analytics.models import CustomerAnalytics, DailyAnalytics, ProgramAnalytics
 from apps.cards.models import Card

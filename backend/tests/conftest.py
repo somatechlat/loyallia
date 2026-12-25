@@ -5,20 +5,12 @@ Django TestCase setUp methods are used for Django-native tests.
 """
 
 import pytest
-from django.test import RequestFactory
 
-from apps.cards.models import CardType
 from tests.factories import (
-    make_card,
     make_customer,
     make_customer_pass,
-    make_full_stack,
-    make_manager,
-    make_owner,
     make_plan,
-    make_staff,
     make_subscription,
-    make_superadmin,
     make_tenant,
 )
 

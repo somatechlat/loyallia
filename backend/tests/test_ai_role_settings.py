@@ -34,9 +34,8 @@ class RoleAISettingModelTest(TestCase):
     def test_unique_tenant_role(self):
         tenant = make_tenant()
         RoleAISetting.objects.create(tenant=tenant, role="OWNER")
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                RoleAISetting.objects.create(tenant=tenant, role="OWNER")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            RoleAISetting.objects.create(tenant=tenant, role="OWNER")
 
     def test_same_role_allowed_across_tenants(self):
         t1, t2 = make_tenant(), make_tenant()

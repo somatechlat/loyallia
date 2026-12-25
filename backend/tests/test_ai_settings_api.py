@@ -12,7 +12,7 @@ import json
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 
-from apps.authentication.models import User, UserRole
+from apps.authentication.models import User
 from apps.authentication.tokens import create_access_token
 from apps.billing.models import Subscription, SubscriptionPlan
 from apps.tenants.models import RoleAISetting, Tenant

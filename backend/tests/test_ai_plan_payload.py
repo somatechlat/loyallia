@@ -7,7 +7,6 @@ the plan ceiling, ``ai_mode`` is the requesting user's effective mode
 ("off" | "restricted" | "full").
 """
 
-import json
 
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings

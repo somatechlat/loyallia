@@ -8,7 +8,7 @@ No credential values are logged or returned.
 import logging
 
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives, get_connection
+from django.core.mail import EmailMultiAlternatives
 
 from common.email_config import get_default_from_email
 

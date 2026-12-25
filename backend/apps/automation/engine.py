@@ -505,7 +505,6 @@ def _execute_send_wallet(automation, customer, context) -> bool:
                 update_wallet_object_async.delay(str(pass_obj.id))  # type: ignore[reportCallIssue]
                 push_sent = True
 
-                from django.conf import settings
 
                 from common.platform_config import get_dashboard_url
 
