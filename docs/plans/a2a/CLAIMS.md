@@ -98,3 +98,7 @@
 - 2026-12-22 | agent: opencode | scope: backend/apps/tenants/super_admin_api/{schemas.py,tenants.py}, backend/tests/test_create_tenant_wizard_optional_email.py, frontend/src/components/superadmin/tenants/TenantWizard.tsx, frontend/src/lib/i18n/locales/{es,en}.json, frontend/tests/e2e/suite/27-tenant-creation-wizard.spec.ts | status: DONE (91b52eb8)
 - Scope: fix the super-admin create-business failures (422 on blank corporate email, 400->500 masking) and enforce the corporate email as required in the wizard, with regression + synced E2E coverage. No migrations, no Vault/env/secrets changes.
 - Coordination: all listed files unclaimed by others at filing time.
+
+## task-mailjet-recovery-and-panel-fix (DONE, 2026-12-25, 4f9ff444)
+- 2026-12-25 | agent: opencode | scope: frontend/src/components/superadmin/settings/{constants.ts,types.ts,IntegrationSettings.tsx,IntegrationsManager.tsx}, frontend/src/components/superadmin/tenants/TenantWizard.tsx, frontend/src/lib/api.ts, frontend/src/lib/i18n/locales/{es,en}.json, backend/apps/tenants/management/commands/seed_platform_settings.py, backend ruff cleanup (13 files) | status: DONE (cb407ac1, 7add444f, 4f9ff444)
+- Scope: fix the client-reported 400s (integrations Sender Email/Name routed to the Vault endpoint; wizard re-click duplicate-email 400 with generic axios error), commit the platform-settings seed secret-guard, ruff to 0 errors. No migrations, no DB changes.
