@@ -407,6 +407,13 @@ CORS_ALLOWED_ORIGINS = config(
 CORS_ALLOW_CREDENTIALS = True
 CORS_PREFLIGHT_MAX_AGE = 86400  # 24 hours reduce preflight overhead
 
+# Trusted origins for CSRF (Django >=4 requires scheme). Set per environment:
+# production trusts https://rewards.loyallia.com via its .env; development
+# leaves it empty (same-origin requests are validated against the Host header).
+_csrf_trusted = [o for o in config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv()) if o]
+if _csrf_trusted:
+    CSRF_TRUSTED_ORIGINS = _csrf_trusted
+
 # SECURITY HEADERS (enforced in production settings)
 
 SECURE_BROWSER_XSS_FILTER = True
