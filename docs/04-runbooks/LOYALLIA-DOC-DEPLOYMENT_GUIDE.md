@@ -308,3 +308,47 @@ docker compose ps
 - Monitoring URLs and alert triage: `LOYALLIA-DOC-MONITORING_ALERTING.md`
   (Grafana 33910, Prometheus 33909, Flower 33907, Alertmanager 9093).
 - Backups before every release: `LOYALLIA-DOC-BACKUP_OPERATIONS_RUNBOOK.md`.
+
+## 12. Environment Model — production settings vs development settings (2026-12-26)
+
+One codebase, two runtime profiles. The profile is selected **only** by
+per-environment `.env` values (gitignored); the code never differs.
+
+| Knob (`.env`) | Production | Development (local) |
+|---|---|---|
+| `DJANGO_SETTINGS_MODULE` | `loyallia.settings.production` | `loyallia.settings.development` |
+| `VAULT_SECRET_PATH` | `secret/data/loyallia/production` | `secret/data/loyallia/development` |
+| `VAULT_APP_SECRET_PATH` (vault-init) | `loyallia/production` | `loyallia/development` (default) |
+| `POSTGRES_DB` | `loyallia` (guard `PRODUCTION_DB_NAME`) | `loyallia_dev` |
+| `DATABASE_URL` / `DATABASE_DIRECT_URL` / `PGBOUNCER_URL` | `…/loyallia` | `…/loyallia_dev` |
+| `CSRF_TRUSTED_ORIGINS` | `https://rewards.loyallia.com` | (empty) |
+| `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | explicit production hosts/origins | development defaults |
+
+Both Vault paths hold the **same 60 business keys** (Mailjet, Apple, Google,
+payments, …); only infrastructure/URL-owned values (offsite MinIO backup
+target, `ai_designer_base_url`, DB/Redis/JWT/MinIO credentials) legitimately
+differ. `common/environment_guard.py` enforces the split at boot and refuses
+to start if production runs on the development Vault path or database.
+
+**HTTPS enforcement architecture:** the host nginx vhost terminates TLS and
+answers plain HTTP with `301 → https://rewards.loyallia.com` (plus its own
+HSTS header); Django sends HSTS too. `SECURE_SSL_REDIRECT` is intentionally
+`False` in `production.py`: internal consumers (Prometheus scrape, container
+healthchecks, WhatsApp bridge webhooks, Next.js SSR rewrites) call
+`http://api:8000` over the Docker network by design. Do not "fix" W008 from
+`check --deploy` by turning it on — it breaks internal traffic (observed
+2026-12-26). Edge redirect + HSTS + `Secure` cookies = the protection.
+
+**Activation record (2026-12-26):** DB renamed `loyallia_dev → loyallia`
+(pre-release dump `/var/backups/loyallia/manual/pre-prodsettings-20261226.dump.gz`,
+rollback = rename back), Vault keys copied development → production path
+(60/60 hash-verified), `.env` switched, api + celery restarted.
+Verification: `check --deploy` clean except documented W008, health/login/
+assets 200, HTTP→HTTPS 301 + HSTS live, campaign email accepted by Mailjet
+SMTP (AUTH 235, 250 queued), Playwright production auth suite 18/18.
+
+**Testing policy:** unit/integration tests run **locally in development**
+(`docker exec -e DJANGO_SETTINGS_MODULE=loyallia.settings.test loyallia-api
+pytest`); Playwright E2E runs **against production**
+(`E2E_ALLOW_HOSTS=rewards.loyallia.com` + `playwright.production.config.ts`);
+everything else is human-like manual testing.

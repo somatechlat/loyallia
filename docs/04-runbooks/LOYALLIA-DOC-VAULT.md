@@ -266,3 +266,28 @@ Then run one real user flow (login + one wallet operation). Log the rotation
 | `vault-init` loops | `docker compose logs vault` and `vault-init`; ensure `certs/` material exists and `BOOTSTRAP_SECRETS_FILE` is mounted |
 | Policy denied errors | Token used lacks the `loyallia-app` policy — re-create per `LOYALLIA-DOC-DEPLOYMENT_GUIDE.md` §8 |
 | Certificate expiry (dev TLS) | Re-run `deploy/vault/generate-dev-certs.sh ./certs` and restart the Vault container |
+
+## 7. Environment Paths (2026-12-26)
+
+| Environment | KV path | Selected by |
+|---|---|---|
+| Production | `secret/data/loyallia/production` | `VAULT_SECRET_PATH` in `/opt/loyallia/.env` |
+| Development (local) | `secret/data/loyallia/development` | default in `docker-compose.yml` |
+
+- Both paths hold the same 60 business keys; values are copied
+  production → development for keys that fit development (Mailjet, Apple,
+  Google, payments, AI). Infrastructure/URL-owned values (offsite MinIO
+  backup target, `ai_designer_base_url`, `postgres_password`, `redis_url`,
+  `jwt_*`, `minio_*`, `system_mode`, `PUBLIC_BASE_URL`) stay per-environment.
+- The `loyallia-app` policy grants `secret/data/loyallia/*` (read/create/
+  update), so the app token covers **both** paths — no policy change needed
+  when a new environment path is introduced.
+- To promote a changed secret: write it to `secret/data/loyallia/production`
+  first (production is the source of truth), then mirror the same value into
+  `secret/data/loyallia/development`. Never write development values into
+  the production path.
+- `check_vault_config` validates required keys inside the active path:
+  `docker compose exec api python manage.py check_vault_config`.
+  Known accepted gap: `twilio_account_sid` / `twilio_auth_token` are empty
+  by design (no SMS testing provisioned); the SMS client reads Vault at
+  call time (5-min cache), so adding them later needs no restart.
