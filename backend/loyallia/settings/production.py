@@ -22,7 +22,15 @@ enforce_settings_environment(mode="production", databases=DATABASES)  # noqa: F4
 
 # Nginx sets X-Forwarded-Proto: https Django uses this to detect SSL
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-SECURE_SSL_REDIRECT = True
+# HTTPS is enforced at the edge: the host nginx vhost answers plain HTTP
+# with a 301 to https://rewards.loyallia.com and HSTS is sent by both nginx
+# and Django (SECURE_HSTS_SECONDS below), so external plain-HTTP never serves
+# content. Django-level SECURE_SSL_REDIRECT stays OFF on purpose: internal
+# consumers call http://api:8000 over the Docker network by design (Prometheus
+# scrape, container healthchecks, WhatsApp bridge webhooks, Next.js SSR
+# rewrites) — redirecting them broke metrics and webhooks when it was enabled
+# (observed 2026-12-26).
+SECURE_SSL_REDIRECT = False
 SECURE_HSTS_SECONDS = 31536000  # 1 year
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
