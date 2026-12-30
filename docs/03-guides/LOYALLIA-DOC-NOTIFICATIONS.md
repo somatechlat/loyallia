@@ -1,9 +1,9 @@
 ---
 title: "Notifications Subsystem Guide"
 document_id: "LOYALLIA-DOC-NOTIFICATIONS.MD"
-version: "1.2"
+version: "1.3"
 status: "approved"
-last_updated: "2026-12-08"
+last_updated: "2026-12-29"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-NOTIFICATIONS.MD |
 | **Title** | Notifications Subsystem Guide |
-| **Version** | 1.2 |
-| **Date** | 2026-12-08 |
+| **Version** | 1.3 |
+| **Date** | 2026-12-29 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -43,6 +43,7 @@ parent_document: "N/A"
 | 1.0 | 2026-09-16 | Engineering Lead | Added ISO-compliant document controls |
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): documented `common/transactional_email.py` transport (dedicated `TRANSACTIONAL_EMAIL_*` SMTP or fallback to Django's configured `EMAIL_BACKEND`) and `TransactionalEmailError`. |
 | 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: reward-notification wiring corrected (`send_reward_notification` / `send_reward_ready_notification` ARE dispatched by redemption strategies via `_dispatch_unlock_events`); Docker-only test commands. |
+| 1.3 | 2026-12-29 | Engineering Lead | Documented the Mailjet Event API delivery-feedback webhook (`POST /api/v1/webhooks/mailjet/`): HTTP Basic auth against Vault `mailjet_webhook_secret`, `eventcallbackurl` registration, config/integration rows, and troubleshooting for stalled delivery status. |
 
 ### Distribution List
 
@@ -286,6 +287,7 @@ All notification endpoints are mounted under `/api/v1/notifications/`.
 | `redemption` | `NotificationService.send_reward_notification()` / `send_reward_ready_notification()` are dispatched by redemption strategies via `_dispatch_unlock_events()` (`apps/redemption/strategies/base.py`, post-commit) | Reward-unlock and tier-upgrade notifications ARE wired end-to-end |
 | `automation` | Celery tasks scheduled by automation rules | `send_birthday_notifications`, `send_inactive_reminders` |
 | `audit` | Campaign creation logged via `log_action()` | `resource_type="campaign"` |
+| Mailjet (external) | Event API `POST /api/v1/webhooks/mailjet/` → `apps.notifications.api.webhooks.process_mailjet_event` | Maps `sent`/`delivered`/`open`/`click`/`bounce`/… onto `CampaignDeliveryLog` (status + timestamps) and refreshes `CampaignRun` counters; HTTP Basic auth against Vault `mailjet_webhook_secret`, payload = single object (Version 1) or grouped array (Version 2) |
 
 ---
 
@@ -301,6 +303,7 @@ All notification endpoints are mounted under `/api/v1/notifications/`.
 | `EMAIL_USE_TLS` | `True` | TLS enforcement |
 | `EMAIL_HOST_USER` | Vault (`mailjet_api_key`) | |
 | `EMAIL_HOST_PASSWORD` | Vault (`mailjet_secret_key`) | |
+| Vault `mailjet_webhook_secret` | — | HTTP Basic password for the inbound delivery-feedback callback `POST /api/v1/webhooks/mailjet/` (username `mailjet`). Required whenever `mailjet_api_key` is set (startup validation) and must match the password embedded in the Mailjet `eventcallbackurl` registrations. |
 | `TRANSACTIONAL_EMAIL_HOST` / `TRANSACTIONAL_EMAIL_HOST_USER` | `""` | Optional dedicated transactional SMTP. When **both** are set, `common/transactional_email.py` sends system emails (team welcome, portal password) through them. When either is absent it falls back to Django's configured `EMAIL_BACKEND` — delivery never depends on a dedicated transactional SMTP being configured. |
 | `DEFAULT_FROM_EMAIL` | `noreply@loyallia.com` | Fallback sender |
 | `WHATSAPP_BRIDGE_URL` | `http://whatsapp-bridge:3001` | Baileys service URL |
@@ -380,6 +383,12 @@ class NotificationServiceTest(TestCase):
 - Check `EMAIL_BACKEND` is `PlatformSettingEmailBackend` (reads host/port from DB `PlatformSetting`).
 - Check plan limit: `emails_month` may be `0` for the tenant's plan.
 - Review Celery worker logs for `send_email_campaign` task failures.
+
+### Issue: delivery status never advances (no opens/bounces recorded)
+- Confirm the callbacks exist: `GET /v3/REST/eventcallbackurl` (API key pair) must list `sent`, `open`, `click`, `bounce`, `spam`, `blocked`, `unsub` with `Status: alive`.
+- Check api logs for `Mailjet webhook:` lines — none means Mailjet never reached the endpoint (wrong URL/credentials, or callbacks auto-suspended after repeated failures).
+- HTTP 401s → Vault `mailjet_webhook_secret` does not match the password embedded in the registered callback URL; re-patch both sides to the same value and re-register.
+- `processed: 0` with events arriving → no `CampaignDeliveryLog.external_message_id` matches (transactional emails have no delivery log by design; only campaign sends are tracked).
 
 ### Issue: WhatsApp campaigns stuck in queued
 - Ensure WhatsApp bridge container is running and reachable at `WHATSAPP_BRIDGE_URL`.

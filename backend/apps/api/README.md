@@ -13,7 +13,7 @@ Also defined here:
 - `GET /api/v1/health/` — liveness probe.
 - `GET /api/v1/health/ready/` — readiness (PostgreSQL + Redis), 503 when degraded.
 - `GET /api/v1/health/celery/` — Celery worker ping.
-- `POST /api/v1/webhooks/mailjet/` — Mailjet delivery events; HMAC-SHA256 signature verified against Vault `mailjet_secret_key`, then processed by `apps.notifications.api.webhooks`.
+- `POST /api/v1/webhooks/mailjet/` — Mailjet delivery events. The handler (`mailjet_webhook`) lives in `apps.notifications.api.webhooks` and is mounted at API root; it authenticates with HTTP Basic (`mailjet:<secret>` vs Vault `mailjet_webhook_secret` — Mailjet's native Event API scheme, which sends no signature header), accepts a single event object or a grouped array, and returns 200 for every authenticated, well-formed payload so Mailjet never retries events that match no delivery log.
 - Legacy aliases `/api/v1/cards/…` mapping to the `apps.cards` handlers for old clients.
 - Global error handlers mapping Ninja `ValidationError`, `HttpError`, `Http404`, and Django `ValidationError` to the JSON error shape (`422` / `404` / mapped status).
 

@@ -5,7 +5,6 @@ Mounted at /api/v1/ in loyallia/urls.py
 """
 
 import logging
-from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -34,6 +33,7 @@ from apps.customers.portal_api import router as portal_router
 from apps.customers.segment_api import router as segment_router
 from apps.customers.wallet_api import router as wallet_router
 from apps.notifications.api import router as notifications_router
+from apps.notifications.api.webhooks import mailjet_webhook
 from apps.notifications.whatsapp.api import router as whatsapp_router
 from apps.redemption.api import router as redemption_router
 from apps.tenants.api import router as tenants_router
@@ -183,43 +183,12 @@ api.add_router("/admin/backups/", backup_router, tags=["Backup & Restore"])
 
 
 # Mailjet webhook receiver mounted at root so URL is /api/v1/webhooks/mailjet/
-@api.post("/webhooks/mailjet/", auth=None, tags=["Webhooks"])
-def mailjet_webhook(request, payload: list[dict[str, Any]]) -> dict:
-    """Receive Mailjet event webhooks for email delivery tracking.
-
-    SEC: Signature verification via HMAC-SHA256. Mailjet secret must be
-    configured in Vault under 'mailjet_secret_key'. Nginx IP whitelisting
-    is recommended as a secondary defense.
-    """
-    import hmac
-    from hashlib import sha256
-
-    from common.messages import get_message
-    from common.vault import get_secret
-
-    signature = request.headers.get("X-Mailjet-Signature", "")
-    if not signature:
-        logger.warning("Mailjet webhook rejected: missing signature header")
-        raise HttpError(401, get_message("WEBHOOK_UNAUTHORIZED"))
-
-    secret = get_secret("mailjet_secret_key", default="")
-    if not secret:
-        logger.error("Mailjet webhook rejected: mailjet_secret_key not configured in Vault")
-        raise HttpError(503, get_message("WEBHOOK_NOT_CONFIGURED"))
-    body = request.body or b""
-    expected = hmac.new(secret.encode("utf-8"), body, sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        logger.warning("Mailjet webhook rejected: invalid signature")
-        raise HttpError(401, get_message("WEBHOOK_UNAUTHORIZED"))
-
-    from apps.notifications.api.webhooks import process_mailjet_event
-
-    processed = 0
-    for event in payload:
-        if process_mailjet_event(event):
-            processed += 1
-
-    return {"success": True, "processed": processed}
+# Handler lives in apps/notifications/api/webhooks.py: it verifies HTTP Basic
+# credentials (Mailjet's native callback auth — no signature header is sent)
+# against Vault key mailjet_webhook_secret. Root mount also keeps the endpoint
+# on the /api/v1/ rate budget (400/min) instead of /api/v1/notifications/
+# (30/min), which would throttle provider event bursts.
+api.post("/webhooks/mailjet/", auth=None, tags=["Webhooks"])(mailjet_webhook)
 
 
 # Backward-compatible aliases for legacy clients and tests.

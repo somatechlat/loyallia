@@ -1,13 +1,41 @@
-"""Mailjet webhook event processing for email campaign delivery tracking."""
+"""Mailjet webhook event processing for email campaign delivery tracking.
 
+Inbound endpoint: POST /api/v1/webhooks/mailjet/ (mounted at API root by
+``apps/api/router.py`` so the shared ``/api/v1/`` rate budget applies instead
+of the much smaller ``/api/v1/notifications/`` one).
+
+Mailjet's Event API authenticates callbacks with HTTP Basic credentials
+embedded in the registered callback URL (their documented scheme: "a secure
+(HTTPS) URL in combination with a basic authentication"). Mailjet does NOT
+send an HMAC signature header — the official SDK states the Event API
+"natively authenticates webhook callback URLs over HTTPS + HTTP Basic Auth".
+
+Payload shapes (both accepted):
+  * Version 1 — a single JSON event object
+  * Version 2 — a JSON array of event objects (grouped, max once per second)
+"""
+
+import base64
+import hmac
+import json
 import logging
 from typing import Any
 
+from django.http import HttpRequest
 from django.utils import timezone
+from ninja.errors import HttpError
 
 from apps.notifications.models import CampaignDeliveryLog, CampaignRun, DeliveryStatus
+from common.messages import get_message
+from common.vault import get_secret
 
 logger = logging.getLogger(__name__)
+
+# Fixed username half of the Basic credentials in the callback URL
+# (https://mailjet:<mailjet_webhook_secret>@rewards.loyallia.com/...).
+# The password is a dedicated Vault secret — never the API key pair, which
+# would grant full API access to anyone who sees the registered URL.
+_MAILJET_WEBHOOK_USER = "mailjet"
 
 # Lifecycle ranking so late/out-of-order webhook events never downgrade a log.
 _STATUS_RANK = {
@@ -161,3 +189,58 @@ def process_mailjet_event(event: dict[str, Any]) -> bool:
     except Exception as e:
         logger.error("Error processing mailjet webhook for event %s: %s", event_type, e)
         return False
+
+
+def _has_valid_basic_auth(request: HttpRequest, secret: str) -> bool:
+    """Check ``Authorization: Basic <base64(mailjet:secret)>`` in constant time."""
+    header = request.META.get("HTTP_AUTHORIZATION", "")
+    if header[:6].lower() != "basic ":
+        return False
+    try:
+        # binascii.Error (bad padding) and UnicodeDecodeError both subclass
+        # ValueError, so one except clause covers every malformed credential.
+        decoded = base64.b64decode(header[6:].strip()).decode("utf-8")
+    except ValueError:
+        return False
+    expected = f"{_MAILJET_WEBHOOK_USER}:{secret}"
+    return hmac.compare_digest(decoded.encode("utf-8"), expected.encode("utf-8"))
+
+
+def mailjet_webhook(request: HttpRequest) -> dict[str, Any]:
+    """Receive Mailjet Event API callbacks and update campaign delivery logs.
+
+    Registered on the API root (``/api/v1/webhooks/mailjet/``) by
+    ``apps/api/router.py``. Returns 200 for every authenticated, well-formed
+    payload — including events with no matching delivery log — so Mailjet
+    never enters its 30s/24h retry loop for data we deliberately ignore.
+    """
+    secret = get_secret("mailjet_webhook_secret", default="")
+    if not secret:
+        logger.error("Mailjet webhook rejected: mailjet_webhook_secret not configured in Vault")
+        raise HttpError(503, get_message("WEBHOOK_NOT_CONFIGURED"))
+
+    if not _has_valid_basic_auth(request, secret):
+        logger.warning(
+            "Mailjet webhook rejected: missing or invalid basic auth (ip=%s)",
+            request.META.get("REMOTE_ADDR", "unknown"),
+        )
+        raise HttpError(401, get_message("WEBHOOK_UNAUTHORIZED"))
+
+    try:
+        payload = json.loads(request.body or b"")
+    except ValueError:
+        logger.warning("Mailjet webhook rejected: malformed JSON payload")
+        raise HttpError(400, get_message("WEBHOOK_INVALID_PAYLOAD")) from None
+
+    events = payload if isinstance(payload, list) else [payload]
+    processed = 0
+    for event in events:
+        if isinstance(event, dict) and process_mailjet_event(event):
+            processed += 1
+
+    logger.info(
+        "Mailjet webhook: %d event(s) received, %d matched a delivery log",
+        len(events),
+        processed,
+    )
+    return {"success": True, "processed": processed}

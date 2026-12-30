@@ -90,6 +90,10 @@ PAYMENT_REQUIRED_VAULT_KEYS = [
 EMAIL_REQUIRED_VAULT_KEYS = [
     "mailjet_api_key",
     "mailjet_secret_key",
+    # Dedicated Basic-auth password for the /api/v1/webhooks/mailjet/
+    # callback (never the API key pair — the registered URL is visible in
+    # the Mailjet dashboard). Missing key = delivery feedback silently dead.
+    "mailjet_webhook_secret",
 ]
 
 

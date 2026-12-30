@@ -28,7 +28,7 @@ Under `/api/v1/notifications/`: `GET /` and `GET /inbox/` (lists), `POST /notifi
 
 Under `/api/v1/whatsapp/`: sessions (`GET|POST /sessions/`, `GET /sessions/{id}/`, `POST /sessions/{id}/disconnect/`, `DELETE /sessions/{id}/`, `GET /sessions/{id}/qr/`) and bridge webhooks (`POST /webhook/delivery/`, `POST /webhook/session/`).
 
-Mailjet delivery webhooks are accepted at `POST /api/v1/webhooks/mailjet/` (defined in `apps/api/router.py`) and processed by `api/webhooks.py`.
+Mailjet delivery webhooks are accepted at `POST /api/v1/webhooks/mailjet/` — handler `api/webhooks.py::mailjet_webhook`, mounted at API root by `apps/api/router.py`. Auth is HTTP Basic: username `mailjet`, password Vault `mailjet_webhook_secret` (the password half of the URL registered with Mailjet; never the API key pair). `process_mailjet_event` then maps `sent` / `delivered` / `open` / `click` / `bounce` / `blocked` / `spam` / `unsub` onto `CampaignDeliveryLog` and refreshes the parent `CampaignRun` counters. Registration of the Mailjet `eventcallbackurl` entries is an ops step — see `docs/03-guides/LOYALLIA-DOC-NOTIFICATIONS.md` §6/§8.
 
 ## Celery tasks
 

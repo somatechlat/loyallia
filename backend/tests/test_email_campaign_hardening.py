@@ -1,7 +1,6 @@
 """Email campaign hardening tests: quota, escaping, correlation, webhooks."""
 
-import hashlib
-import hmac
+import base64
 import json
 from unittest import mock
 
@@ -363,22 +362,34 @@ class MailjetEventProcessingTest(TestCase):
 
 
 class MailjetWebhookEndpointTest(TestCase):
+    """POST /api/v1/webhooks/mailjet/ authenticated via HTTP Basic.
+
+    Mailjet's Event API embeds credentials in the registered callback URL and
+    sends them as ``Authorization: Basic`` — it never sends an HMAC signature
+    header (per Mailjet's own SDK: the Event API "natively authenticates
+    webhook callback URLs over HTTPS + HTTP Basic Auth").
+    """
+
     def setUp(self):
         clear_test_overrides()
-        self.secret = "test-mailjet-secret"
-        set_test_override("mailjet_secret_key", self.secret)
+        self.secret = "test-mailjet-webhook-secret"
+        set_test_override("mailjet_webhook_secret", self.secret)
 
     def tearDown(self):
         clear_test_overrides()
 
-    def _sign(self, body: bytes) -> str:
-        return hmac.new(self.secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    def _auth(self, username: str = "mailjet", password: str | None = None) -> str:
+        resolved = self.secret if password is None else password
+        token = base64.b64encode(f"{username}:{resolved}".encode()).decode("ascii")
+        return f"Basic {token}"
 
-    def _post(self, payload, signature=None):
+    def _post(self, payload, authorization: str | None = None, extra_headers: dict | None = None):
         body = json.dumps(payload).encode("utf-8")
         headers = {"content_type": "application/json"}
-        if signature is not None:
-            headers["HTTP_X_MAILJET_SIGNATURE"] = signature
+        if authorization is not None:
+            headers["HTTP_AUTHORIZATION"] = authorization
+        if extra_headers:
+            headers.update(extra_headers)
         return self.client.post("/api/v1/webhooks/mailjet/", data=body, **headers)
 
     def _make_log(self, external_message_id: str):
@@ -400,61 +411,94 @@ class MailjetWebhookEndpointTest(TestCase):
             sent_at=timezone.now(),
         )
 
-    def test_valid_signature_processes_events(self):
-        log = self._make_log("hook-id@x.com")
-        payload = [{"event": "open", "CustomID": "hook-id@x.com"}]
-        body = json.dumps(payload).encode("utf-8")
-
-        resp = self.client.post(
-            "/api/v1/webhooks/mailjet/",
-            data=body,
-            content_type="application/json",
-            HTTP_X_MAILJET_SIGNATURE=self._sign(body),
-        )
-        self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertTrue(data["success"])
-        self.assertEqual(data["processed"], 1)
-        log.refresh_from_db()
-        self.assertEqual(log.status, DeliveryStatus.READ)
-
-    def test_missing_signature_rejected(self):
-        resp = self._post([{"event": "open"}], signature=None)
-        self.assertEqual(resp.status_code, 401)
-
-    def test_invalid_signature_rejected(self):
-        resp = self._post([{"event": "open", "CustomID": "x@y.com"}], signature="bad-signature")
-        self.assertEqual(resp.status_code, 401)
-
-    def test_missing_secret_returns_503(self):
-        clear_test_overrides()
-        set_test_override("mailjet_secret_key", "")
-        body = json.dumps([{"event": "open"}]).encode("utf-8")
-        resp = self.client.post(
-            "/api/v1/webhooks/mailjet/",
-            data=body,
-            content_type="application/json",
-            HTTP_X_MAILJET_SIGNATURE=self._sign(body),
-        )
-        self.assertEqual(resp.status_code, 503)
-
-    def test_batch_of_events_processed(self):
+    def test_valid_basic_auth_processes_grouped_batch(self):
+        """Version 2 payload: JSON array of events, processed in one call."""
         log_a = self._make_log("batch-a@x.com")
         log_b = self._make_log("batch-b@x.com")
         payload = [
             {"event": "delivered", "CustomID": "batch-a@x.com"},
             {"event": "bounce", "CustomID": "batch-b@x.com", "error": "hard"},
         ]
-        body = json.dumps(payload).encode("utf-8")
-        resp = self.client.post(
-            "/api/v1/webhooks/mailjet/",
-            data=body,
-            content_type="application/json",
-            HTTP_X_MAILJET_SIGNATURE=self._sign(body),
-        )
+
+        resp = self._post(payload, authorization=self._auth())
+
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()["processed"], 2)
+        data = resp.json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["processed"], 2)
         log_a.refresh_from_db()
         log_b.refresh_from_db()
         self.assertEqual(log_a.status, DeliveryStatus.DELIVERED)
         self.assertEqual(log_b.status, DeliveryStatus.BOUNCED)
+
+    def test_single_object_payload_accepted(self):
+        """Version 1 payload: a single JSON event object (not an array)."""
+        log = self._make_log("single-id@x.com")
+
+        resp = self._post({"event": "open", "CustomID": "single-id@x.com"}, authorization=self._auth())
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["processed"], 1)
+        log.refresh_from_db()
+        self.assertEqual(log.status, DeliveryStatus.READ)
+
+    def test_missing_authorization_rejected(self):
+        resp = self._post([{"event": "open"}])
+        self.assertEqual(resp.status_code, 401)
+
+    def test_wrong_password_rejected(self):
+        resp = self._post([{"event": "open"}], authorization=self._auth(password="wrong"))
+        self.assertEqual(resp.status_code, 401)
+
+    def test_wrong_username_rejected(self):
+        resp = self._post([{"event": "open"}], authorization=self._auth(username="admin"))
+        self.assertEqual(resp.status_code, 401)
+
+    def test_malformed_basic_token_rejected(self):
+        resp = self._post([{"event": "open"}], authorization="Basic !!!not-base64!!!")
+        self.assertEqual(resp.status_code, 401)
+
+    def test_signature_header_alone_is_not_accepted(self):
+        """Regression: the old HMAC scheme must not be mistaken for auth."""
+        resp = self._post(
+            [{"event": "open", "CustomID": "x@y.com"}],
+            extra_headers={"HTTP_X_MAILJET_SIGNATURE": "deadbeef"},
+        )
+        self.assertEqual(resp.status_code, 401)
+
+    def test_missing_secret_returns_503(self):
+        clear_test_overrides()
+        set_test_override("mailjet_webhook_secret", "")
+
+        resp = self._post([{"event": "open"}], authorization=self._auth())
+
+        self.assertEqual(resp.status_code, 503)
+
+    def test_malformed_json_returns_400(self):
+        resp = self.client.post(
+            "/api/v1/webhooks/mailjet/",
+            data=b"{not json",
+            content_type="application/json",
+            HTTP_AUTHORIZATION=self._auth(),
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_unmatched_events_still_return_200(self):
+        """No matching log must not trigger Mailjet's 30s/24h retry loop."""
+        resp = self._post(
+            [{"event": "open", "CustomID": "nope@x.com"}],
+            authorization=self._auth(),
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["processed"], 0)
+
+    def test_non_dict_items_in_array_are_ignored(self):
+        log = self._make_log("mixed-id@x.com")
+        payload = ["junk", {"event": "open", "CustomID": "mixed-id@x.com"}, 42]
+
+        resp = self._post(payload, authorization=self._auth())
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["processed"], 1)
+        log.refresh_from_db()
+        self.assertEqual(log.status, DeliveryStatus.READ)

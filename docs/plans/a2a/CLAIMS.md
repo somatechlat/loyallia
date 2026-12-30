@@ -102,3 +102,9 @@
 ## task-mailjet-recovery-and-panel-fix (DONE, 2026-12-25, 4f9ff444)
 - 2026-12-25 | agent: opencode | scope: frontend/src/components/superadmin/settings/{constants.ts,types.ts,IntegrationSettings.tsx,IntegrationsManager.tsx}, frontend/src/components/superadmin/tenants/TenantWizard.tsx, frontend/src/lib/api.ts, frontend/src/lib/i18n/locales/{es,en}.json, backend/apps/tenants/management/commands/seed_platform_settings.py, backend ruff cleanup (13 files) | status: DONE (cb407ac1, 7add444f, 4f9ff444)
 - Scope: fix the client-reported 400s (integrations Sender Email/Name routed to the Vault endpoint; wizard re-click duplicate-email 400 with generic axios error), commit the platform-settings seed secret-guard, ruff to 0 errors. No migrations, no DB changes.
+
+## task-mailjet-webhook-wiring (ACTIVE, 2026-12-29)
+- 2026-12-29 | agent: opencode | scope: backend/apps/notifications/api/webhooks.py, backend/apps/api/router.py, backend/common/{messages/common.py,env_validation.py}, backend/tests/test_email_campaign_hardening.py, Vault key mailjet_webhook_secret (prod+dev), Mailjet eventcallbackurl config (7 event types), docs (API-REFERENCE, notifications guide, both READMEs, Vault runbook) | status: ACTIVE
+- Scope: replace the dead HMAC-scheme handler (Mailjet sends no signature header; native auth = HTTP Basic in the registered callback URL) with a real endpoint: Basic auth vs Vault `mailjet_webhook_secret`, single-object (Version 1) + grouped-array (Version 2) payloads, 200-after-auth so Mailjet never retries unmatched events. Then register the 7 Mailjet eventcallbackurls and verify end-to-end with a live probe. Fixes campaign delivery/open/bounce tracking.
+- Note: no rate_limit.py change needed — the endpoint sits on the `/api/v1/` catch-all (400/min); tests live in test_email_campaign_hardening.py (no separate file).
+- Coordination: files unclaimed by others at filing time; no migrations, no frontend, no changes to send paths.

@@ -122,10 +122,23 @@ names and status, never values.
 ### 3.2 Read a key (terminal only — output stays on your screen)
 
 ```bash
-export VAULT_TOKEN=$(cat /run/loyallia-vault/app-token)   # or read it via docker exec
-docker exec loyallia-vault vault kv get -mount=secret -field=<key_name> \
-  secret/data/loyallia/development
+docker exec \
+  -e VAULT_TOKEN="$(docker exec loyallia-api cat /run/loyallia-vault/app-token)" \
+  -e VAULT_ADDR=https://127.0.0.1:8200 \
+  -e VAULT_CACERT=/vault/certs/vault.crt \
+  loyallia-vault vault kv get -mount=secret -field=<key_name> loyallia/development
 ```
+
+Two gotchas (both verified 2026-12-29):
+
+- With `-mount=secret`, the path argument is the path **within** the mount:
+  pass `loyallia/development` (production: `loyallia/production`), never
+  `secret/data/loyallia/…` — that resolves to `secret/data/secret/data/…`
+  and fails with 404 / `permission denied`.
+- The `VAULT_ADDR` / `VAULT_CACERT` overrides are mandatory: the vault
+  container defaults to `VAULT_ADDR=https://0.0.0.0:8200`, but its TLS
+  certificate is valid for `127.0.0.1`, so the CLI rejects the default
+  address with an x509 hostname error.
 
 ### 3.3 Update a key
 
@@ -133,8 +146,11 @@ Preferred: the audited SUPER_ADMIN platform API (`put_secret` allowlist) — eve
 write is audit-logged. Emergency direct write:
 
 ```bash
-docker exec -e VAULT_TOKEN="$VAULT_TOKEN" loyallia-vault \
-  vault kv patch -mount=secret secret/data/loyallia/development <key_name>=<new_value>
+docker exec \
+  -e VAULT_TOKEN="$(docker exec loyallia-api cat /run/loyallia-vault/app-token)" \
+  -e VAULT_ADDR=https://127.0.0.1:8200 \
+  -e VAULT_CACERT=/vault/certs/vault.crt \
+  loyallia-vault vault kv patch -mount=secret loyallia/development <key_name>=<new_value>
 
 # Make the app pick it up (5-min cache otherwise)
 docker compose restart api celery-default celery-push celery-pass celery-beat
@@ -184,13 +200,19 @@ Precautions:
   `minio_access_key` / `minio_secret_key`. After rotating those two, update the
   composite keys in Vault to match (values never go into this document):
   ```bash
-  docker exec -e VAULT_TOKEN="$VAULT_TOKEN" loyallia-vault \
-    vault kv patch -mount=secret secret/data/loyallia/development \
+  docker exec \
+    -e VAULT_TOKEN="$(docker exec loyallia-api cat /run/loyallia-vault/app-token)" \
+    -e VAULT_ADDR=https://127.0.0.1:8200 \
+    -e VAULT_CACERT=/vault/certs/vault.crt \
+    loyallia-vault vault kv patch -mount=secret loyallia/development \
     redis_url=<redis-url-with-new-password> \
     celery_broker_url=<broker-url-with-new-password> \
     celery_result_backend=<result-url-with-new-password>
-  docker exec -e VAULT_TOKEN="$VAULT_TOKEN" loyallia-vault \
-    vault kv patch -mount=secret secret/data/loyallia/development \
+  docker exec \
+    -e VAULT_TOKEN="$(docker exec loyallia-api cat /run/loyallia-vault/app-token)" \
+    -e VAULT_ADDR=https://127.0.0.1:8200 \
+    -e VAULT_CACERT=/vault/certs/vault.crt \
+    loyallia-vault vault kv patch -mount=secret loyallia/development \
     minio_access_key=<new-access-key> minio_secret_key=<new-secret-key>
   ```
   then restart `redis minio api celery-default celery-push celery-pass celery-beat flower`.

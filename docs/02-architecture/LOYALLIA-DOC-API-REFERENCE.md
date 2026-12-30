@@ -3196,15 +3196,18 @@ Use Template
 
 ### `POST /api/v1/webhooks/mailjet/`
 
-Mailjet Webhook
+Mailjet Event API delivery callback (`sent`, `open`, `click`, `bounce`, `spam`, `blocked`, `unsub`).
 
-- **Auth**: public
-- **Operation ID**: `apps_api_router_mailjet_webhook`
-- **Body** (`application/json`): `"array"`
+- **Auth**: no JWT — HTTP Basic credentials embedded in the URL registered with Mailjet (username `mailjet`, password Vault `mailjet_webhook_secret`). Mailjet's native callback scheme; it sends no signature header.
+- **Operation ID**: `apps_notifications_api_webhooks_mailjet_webhook`
+- **Body** (`application/json`): one event object (Mailjet Version 1) or an array of events (Version 2, grouped ≤ 1/s)
 
-| Status | Description | Schema |
+| Status | Description | Response |
 |---|---|---|
-| 200 | OK | — |
+| 200 | Accepted; matching `CampaignDeliveryLog` rows updated | `{"success": true, "processed": int}` |
+| 400 | Malformed JSON payload | `{"success": false, "error": str}` |
+| 401 | Missing or invalid Basic credentials | `{"success": false, "error": str}` |
+| 503 | `mailjet_webhook_secret` missing from Vault | `{"success": false, "error": str}` |
 
 ## WhatsApp
 
