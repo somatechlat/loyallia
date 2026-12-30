@@ -76,6 +76,39 @@ def _smtp_configured() -> bool:
     return bool(cfg["host"] and cfg["user"] and cfg["password"])
 
 
+def get_transactional_from_email() -> str:
+    """Return the dedicated system-sender address (PlatformSetting), or ``""``.
+
+    The transactional identity (e.g. ``info@loyallia.com``) is a NON-SECRET
+    PlatformSetting (``transactional_email_from``) so SysAdmin can change it
+    without a restart. It only applies to the dedicated SMTP transport —
+    campaign mail keeps using the Mailjet sender.
+    """
+    try:
+        from apps.tenants.models import PlatformSetting
+
+        value = PlatformSetting.get("transactional_email_from", "")
+        if value and "@" in value:
+            return value
+    except Exception as e:
+        logger.debug("PlatformSetting transactional_email_from unavailable (%s).", e)
+    return ""
+
+
+def _resolve_from_email(transport: str, from_email: str | None) -> str | None:
+    """Force the system identity when the dedicated SMTP transport is used.
+
+    Callers pass the platform default sender (noreply@...); sending that
+    through the dedicated Gmail SMTP would break SPF/DMARC alignment for the
+    system sender, so the dedicated transport always sends as
+    ``transactional_email_from`` when it is configured. Every other
+    transport keeps the caller's sender untouched.
+    """
+    if transport == "dedicated-smtp":
+        return get_transactional_from_email() or from_email
+    return from_email
+
+
 def _is_drop_capture_backend(backend: str) -> bool:
     """True for backends that silently discard the message.
 
@@ -153,6 +186,8 @@ def send_transactional_email(
     else:
         connection = get_connection(fail_silently=False)
         transport = f"email-backend:{configured_backend or 'default'}"
+
+    from_email = _resolve_from_email(transport, from_email)
 
     msg = EmailMultiAlternatives(
         subject=subject,

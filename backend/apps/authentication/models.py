@@ -209,19 +209,20 @@ class User(AbstractBaseUser, PermissionsMixin):
         # Notify user on first lockout (not repeated lockouts)
         if self.is_locked and not was_locked:
             try:
-                from django.core.mail import send_mail
+                from html import escape
 
                 from common.messages import get_message
+                from common.transactional_email import send_transactional_email
 
-                send_mail(
+                body = get_message(
+                    "AUTH_EMAIL_LOCKOUT_BODY",
+                    name=self.first_name or self.email,
+                )
+                send_transactional_email(
                     subject=get_message("AUTH_EMAIL_LOCKOUT_SUBJECT"),
-                    message=get_message(
-                        "AUTH_EMAIL_LOCKOUT_BODY",
-                        name=self.first_name or self.email,
-                    ),
-                    from_email=None,
-                    recipient_list=[self.email],
-                    fail_silently=True,
+                    to=[self.email],
+                    body_text=body,
+                    body_html=f"<p>{escape(body)}</p>",
                 )
             except Exception as e:
                 logger.warning(

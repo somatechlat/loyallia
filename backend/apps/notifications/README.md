@@ -17,7 +17,7 @@ There is no persistent `Campaign` definition model — a campaign is created and
 ## Channels
 
 - `push/` — `apns_client.py` + `dispatcher.py`: APNs only (Apple Wallet pass updates); FCM is not used.
-- `email_engine/client.py` — Mailjet via Django SMTP (credentials in Vault `mailjet_*` / `transactional_email_*`).
+- Email: campaigns → Django SMTP → Mailjet relay (`tasks/email.py`); ALL system/transactional mail → `common/transactional_email.py` (dedicated SMTP leg when Vault `transactional_email_*` is configured, Mailjet fallback otherwise).
 - `sms/` — `client.py` (Twilio SMS) + `tasks.py`.
 - `whatsapp/` — `client.py` (httpx REST client for the `services/whatsapp-bridge` Node/Baileys sidecar), `api.py` (Django Ninja router), `tasks.py`.
 - `twilio_verify/client.py` — phone verification (used by `apps.authentication`).

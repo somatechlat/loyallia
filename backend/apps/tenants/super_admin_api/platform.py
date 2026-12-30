@@ -255,6 +255,15 @@ def platform_integrations(request):
     mailjet_sender_email = PlatformSetting.get("mailjet_sender_email", "")
     mailjet_configured = bool(mailjet_api_key and mailjet_secret_key and mailjet_sender_email)
 
+    # Dedicated system-SMTP leg (OTP, resets, invites) — separate from the
+    # Mailjet campaign pipe. Secrets in Vault, sender in PlatformSetting.
+    transactional_host = get_secret("transactional_email_host", default="")
+    transactional_port = get_secret("transactional_email_port", default="")
+    transactional_user = get_secret("transactional_email_user", default="")
+    transactional_password = get_secret("transactional_email_password", default="")
+    transactional_from = PlatformSetting.get("transactional_email_from", "")
+    transactional_configured = bool(transactional_host and transactional_user and transactional_password)
+
     return [
         PlatformIntegrationOut(
             key="google_wallet",
@@ -314,6 +323,32 @@ def platform_integrations(request):
                 "mailjet_api_key": "<redacted>" if mailjet_api_key else "",
                 "mailjet_sender_email": mailjet_sender_email,
                 "mailjet_sender_name": PlatformSetting.get("mailjet_sender_name", ""),
+            },
+        ),
+        PlatformIntegrationOut(
+            key="transactional_smtp",
+            name="System Email SMTP",
+            enabled=transactional_configured,
+            configured=transactional_configured,
+            status="configured" if transactional_configured else "missing_credentials",
+            detail=(
+                "Dedicated SMTP for system emails (OTP, password resets, invites) "
+                "— separate from Mailjet campaigns"
+            ),
+            diagnostics={
+                "host_present": bool(transactional_host),
+                "user_present": bool(transactional_user),
+                "password_present": bool(transactional_password),
+                "from_address": transactional_from,
+                "active_transport": (
+                    "dedicated-smtp" if transactional_configured else "mailjet-fallback"
+                ),
+            },
+            preview_values={
+                "transactional_email_host": transactional_host,
+                "transactional_email_port": transactional_port,
+                "transactional_email_user": transactional_user,
+                "transactional_email_from": transactional_from,
             },
         ),
         *additional_integrations(),

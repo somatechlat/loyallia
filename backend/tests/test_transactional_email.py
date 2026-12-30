@@ -152,3 +152,54 @@ def test_send_failure_raises_and_never_leaks_credentials(fake_smtp, smtp_configu
     assert SMTP_CFG["password"] not in message
     assert SMTP_CFG["user"] not in message
     assert isinstance(excinfo.value.__cause__, smtplib.SMTPAuthenticationError)
+
+
+# ── System-sender resolution (dedicated SMTP leg) ─────────────────────────────
+
+
+def test_dedicated_transport_forces_system_sender(monkeypatch):
+    monkeypatch.setattr(txn, "get_transactional_from_email", lambda: "info@loyallia.com")
+    assert txn._resolve_from_email("dedicated-smtp", "noreply@loyallia.com") == "info@loyallia.com"
+
+
+def test_dedicated_transport_falls_back_to_caller_sender(monkeypatch):
+    monkeypatch.setattr(txn, "get_transactional_from_email", lambda: "")
+    assert txn._resolve_from_email("dedicated-smtp", "noreply@loyallia.com") == "noreply@loyallia.com"
+
+
+def test_other_transports_keep_caller_sender(monkeypatch):
+    monkeypatch.setattr(txn, "get_transactional_from_email", lambda: "info@loyallia.com")
+    for transport in ("email-backend:locmem", "smtp-drop-override:smtp.example.com"):
+        assert txn._resolve_from_email(transport, "noreply@loyallia.com") == "noreply@loyallia.com"
+
+
+def test_system_sender_reads_platform_setting(monkeypatch):
+    from apps.tenants.models import PlatformSetting
+
+    monkeypatch.setattr(
+        PlatformSetting,
+        "get",
+        lambda key, default="": "info@loyallia.com" if key == "transactional_email_from" else default,
+    )
+    assert txn.get_transactional_from_email() == "info@loyallia.com"
+
+
+def test_system_sender_rejects_non_address(monkeypatch):
+    from apps.tenants.models import PlatformSetting
+
+    monkeypatch.setattr(
+        PlatformSetting,
+        "get",
+        lambda key, default="": "not-an-address" if key == "transactional_email_from" else default,
+    )
+    assert txn.get_transactional_from_email() == ""
+
+
+def test_system_sender_survives_platform_setting_failure(monkeypatch):
+    from apps.tenants.models import PlatformSetting
+
+    def _boom(key, default=""):
+        raise RuntimeError("db unavailable")
+
+    monkeypatch.setattr(PlatformSetting, "get", _boom)
+    assert txn.get_transactional_from_email() == ""

@@ -339,8 +339,6 @@ def resend_pass_email(card: Card, email: str, base_url: str) -> dict:
 
     Returns {"email": customer_email} on success.
     """
-    from django.core.mail import send_mail
-
     from common.email_config import get_default_from_email
 
     customer = Customer.objects.filter(tenant=card.tenant, email=email).first()
@@ -391,13 +389,14 @@ def resend_pass_email(card: Card, email: str, base_url: str) -> dict:
 </div>
 </body></html>"""
 
-    send_mail(
+    from common.transactional_email import send_transactional_email
+
+    send_transactional_email(
         subject=subject,
-        message=message,
+        to=[customer.email],
+        body_text=message,
+        body_html=html_message,
         from_email=get_default_from_email(),
-        recipient_list=[customer.email],
-        html_message=html_message,
-        fail_silently=False,
     )
 
     return {"email": customer.email}

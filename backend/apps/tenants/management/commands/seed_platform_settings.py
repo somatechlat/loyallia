@@ -216,6 +216,12 @@ _NOTIFICATION_SETTINGS = [
         "category": "notification",
     },
     {
+        "key": "transactional_email_from",
+        "value": "info@loyallia.com",
+        "description": "Sender address for system/transactional emails (dedicated SMTP leg)",
+        "category": "notification",
+    },
+    {
         "key": "EMAIL_MESSAGE_ID_DOMAIN",
         "value": "loyallia.com",
         "description": "Domain for email Message-ID headers",

@@ -101,15 +101,19 @@ def notify_backup_failure(job_id: str, error: str) -> None:
     """Send notification when backup fails."""
     logger.error("Backup job %s FAILED: %s", job_id, error)
     try:
-        from apps.notifications.email_engine.client import send_raw_email
         from apps.tenants.models import PlatformSetting
+        from common.transactional_email import send_transactional_email
 
         alert_email = PlatformSetting.get("backup_alert_email", "")
         if alert_email:
-            send_raw_email(
-                to_email=alert_email,
+            send_transactional_email(
                 subject="[Loyallia] Backup FAILED",
-                body_html=f"<p>Backup job <code>{job_id}</code> failed:</p><pre>{scrub_error(error)}</pre>",
+                to=[alert_email],
+                body_text=f"Backup job {job_id} failed:\n{scrub_error(error)}",
+                body_html=(
+                    f"<p>Backup job <code>{job_id}</code> failed:</p>"
+                    f"<pre>{scrub_error(error)}</pre>"
+                ),
             )
     except Exception as exc:
         logger.warning("Failed to send backup failure notification: %s", exc)

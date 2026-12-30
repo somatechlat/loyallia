@@ -44,6 +44,12 @@ ALLOWED_INTEGRATION_KEYS = {
         "mailjet_api_key",
         "mailjet_secret_key",
     ],
+    "transactional_smtp": [
+        "transactional_email_host",
+        "transactional_email_port",
+        "transactional_email_user",
+        "transactional_email_password",
+    ],
     "google_oauth": [
         "google_oauth_client_id",
         "google_oauth_client_secret",
@@ -294,6 +300,51 @@ def normalize_and_validate_vault_secret(key: str, value: str) -> str:
                 400,
                 "ai_agent_api_key must be 16-200 characters of [A-Za-z0-9_.-] (no whitespace)",
             )
+        return normalized
+
+    if key == "transactional_email_host":
+        # Dedicated system-SMTP host (e.g. smtp.gmail.com). Empty clears the
+        # dedicated transport and falls back to the platform Mailjet pipe.
+        if not normalized:
+            return ""
+        if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?", normalized):
+            raise HttpError(
+                400,
+                "transactional_email_host must be a bare hostname (e.g. smtp.gmail.com), no scheme or path",
+            )
+        return normalized.lower()
+
+    if key == "transactional_email_port":
+        if not normalized:
+            return ""
+        try:
+            val = int(normalized)
+        except ValueError:
+            raise HttpError(400, "transactional_email_port must be an integer (1-65535)") from None
+        if val < 1 or val > 65535:
+            raise HttpError(400, "transactional_email_port must be between 1 and 65535")
+        return str(val)
+
+    if key == "transactional_email_user":
+        # SMTP username — for Gmail it is the full address of the Google
+        # account that owns the system sender.
+        if not normalized:
+            return ""
+        if len(normalized) > 254 or any(c.isspace() for c in normalized):
+            raise HttpError(400, "transactional_email_user must be at most 254 characters without whitespace")
+        return normalized
+
+    if key == "transactional_email_password":
+        # Google App Passwords are shown grouped ("abcd efgh ijkl mnop");
+        # strip the cosmetic spaces when the compacted value is exactly a
+        # 16-char app password. Any other password is kept verbatim.
+        if not normalized:
+            return ""
+        compact = re.sub(r"\s+", "", normalized)
+        if re.fullmatch(r"[A-Za-z0-9]{16}", compact):
+            return compact
+        if len(compact) < 8:
+            raise HttpError(400, "transactional_email_password must be at least 8 characters")
         return normalized
 
     return normalized

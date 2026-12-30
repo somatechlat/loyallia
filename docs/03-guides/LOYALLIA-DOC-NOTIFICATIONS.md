@@ -1,9 +1,9 @@
 ---
 title: "Notifications Subsystem Guide"
 document_id: "LOYALLIA-DOC-NOTIFICATIONS.MD"
-version: "1.3"
+version: "1.4"
 status: "approved"
-last_updated: "2026-12-29"
+last_updated: "2026-12-30"
 author: "Engineering Lead"
 owner: "Engineering Lead"
 approver: "Product Owner"
@@ -20,8 +20,8 @@ parent_document: "N/A"
 |-------|---------|
 | **Document ID** | LOYALLIA-DOC-NOTIFICATIONS.MD |
 | **Title** | Notifications Subsystem Guide |
-| **Version** | 1.3 |
-| **Date** | 2026-12-29 |
+| **Version** | 1.4 |
+| **Date** | 2026-12-30 |
 | **Author** | Engineering Lead |
 | **Approver** | Product Owner |
 | **Owner** | Engineering Lead |
@@ -44,6 +44,7 @@ parent_document: "N/A"
 | 1.1 | 2026-10-24 | Engineering Lead | Aligned with code (commit 63baca05): documented `common/transactional_email.py` transport (dedicated `TRANSACTIONAL_EMAIL_*` SMTP or fallback to Django's configured `EMAIL_BACKEND`) and `TransactionalEmailError`. |
 | 1.2 | 2026-12-08 | Engineering Lead | Audit alignment: reward-notification wiring corrected (`send_reward_notification` / `send_reward_ready_notification` ARE dispatched by redemption strategies via `_dispatch_unlock_events`); Docker-only test commands. |
 | 1.3 | 2026-12-29 | Engineering Lead | Documented the Mailjet Event API delivery-feedback webhook (`POST /api/v1/webhooks/mailjet/`): HTTP Basic auth against Vault `mailjet_webhook_secret`, `eventcallbackurl` registration, config/integration rows, and troubleshooting for stalled delivery status. |
+| 1.4 | 2026-12-30 | Engineering Lead | Email transport separation: ALL system/transactional mail (OTP, password resets, invites, lockout notices, enrollment, automation, backup alerts) now routes exclusively through `common/transactional_email.py` — every direct `send_mail` call site removed and the legacy `apps/notifications/email_engine/` module deleted. New `transactional_smtp` SuperAdmin integration (Vault `transactional_email_host/port/user/password`, PlatformSetting `transactional_email_from`) with dedicated-sender resolution; campaigns remain on the Mailjet relay. |
 
 ### Distribution List
 
@@ -304,7 +305,7 @@ All notification endpoints are mounted under `/api/v1/notifications/`.
 | `EMAIL_HOST_USER` | Vault (`mailjet_api_key`) | |
 | `EMAIL_HOST_PASSWORD` | Vault (`mailjet_secret_key`) | |
 | Vault `mailjet_webhook_secret` | — | HTTP Basic password for the inbound delivery-feedback callback `POST /api/v1/webhooks/mailjet/` (username `mailjet`). Required whenever `mailjet_api_key` is set (startup validation) and must match the password embedded in the Mailjet `eventcallbackurl` registrations. |
-| `TRANSACTIONAL_EMAIL_HOST` / `TRANSACTIONAL_EMAIL_HOST_USER` | `""` | Optional dedicated transactional SMTP. When **both** are set, `common/transactional_email.py` sends system emails (team welcome, portal password) through them. When either is absent it falls back to Django's configured `EMAIL_BACKEND` — delivery never depends on a dedicated transactional SMTP being configured. |
+| Vault `transactional_email_host` / `transactional_email_port` / `transactional_email_user` / `transactional_email_password` | `""` | Dedicated system-SMTP leg (e.g. Gmail). When host+user+password are all set, `common/transactional_email.py` sends ALL system/transactional mail through it as PlatformSetting `transactional_email_from` (e.g. `info@loyallia.com`); otherwise it falls back to Django's configured `EMAIL_BACKEND` (Mailjet campaign pipe) — delivery never depends on the dedicated SMTP being configured. Editable in SuperAdmin → Settings → Integrations → **System Email SMTP**. |
 | `DEFAULT_FROM_EMAIL` | `noreply@loyallia.com` | Fallback sender |
 | `WHATSAPP_BRIDGE_URL` | `http://whatsapp-bridge:3001` | Baileys service URL |
 | `WHATSAPP_BRIDGE_API_KEY` | Vault | Bridge API key |
@@ -430,7 +431,6 @@ class NotificationServiceTest(TestCase):
 | `apps/notifications/sms/tasks.py` | `send_sms_campaign` |
 | `apps/notifications/push/dispatcher.py` | `dispatch_push()` — APNs routing |
 | `apps/notifications/push/apns_client.py` | APNs HTTP/2 client |
-| `apps/notifications/email_engine/client.py` | Mailjet SMTP wrapper |
 | `common/email_backend.py` | `PlatformSettingEmailBackend` |
 | `common/email_config.py` | `get_default_from_email()` |
-| `common/transactional_email.py` | Transactional send path: dedicated `TRANSACTIONAL_EMAIL_*` SMTP or fallback to `EMAIL_BACKEND`. Raises `TransactionalEmailError` on transport failure (message carries no credentials). |
+| `common/transactional_email.py` | The single send path for ALL system/transactional mail: dedicated SMTP leg (Vault `transactional_email_*`, sender PlatformSetting `transactional_email_from`) or fallback to `EMAIL_BACKEND` (Mailjet). Raises `TransactionalEmailError` on transport failure (message carries no credentials). |

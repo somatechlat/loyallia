@@ -5,7 +5,6 @@ Handles sending push notifications, emails, and SMS.
 
 import logging
 
-from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -197,13 +196,14 @@ class NotificationService:
             )
 
             from common.email_config import get_default_from_email
+            from common.transactional_email import send_transactional_email
 
-            send_mail(
+            send_transactional_email(
                 subject=notification.title,
-                message=notification.message,
+                to=[notification.customer.email],
+                body_text=notification.message,
+                body_html=html_message,
                 from_email=get_default_from_email(),
-                recipient_list=[notification.customer.email],
-                html_message=html_message,
             )
 
             notification.mark_as_sent()

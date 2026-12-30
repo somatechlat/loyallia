@@ -36,6 +36,13 @@ const INTEGRATION_FIELDS: Record<string, VaultField[]> = {
     { key: 'mailjet_sender_email', label: 'Sender Email', type: 'text', storage: 'platform', description: 'Ajuste de plataforma (no secreto): se envía como remitente en los correos' },
     { key: 'mailjet_sender_name', label: 'Sender Name', type: 'text', storage: 'platform', description: 'Ajuste de plataforma (no secreto): nombre visible del remitente' },
   ],
+  transactional_smtp: [
+    { key: 'transactional_email_host', label: 'SMTP del Sistema (Host)', type: 'text', description: 'Ej: smtp.gmail.com — SMTP dedicado para correos del sistema (OTP, contraseñas, invitaciones). Vacío = usa Mailjet.' },
+    { key: 'transactional_email_port', label: 'Puerto SMTP', type: 'text', description: '587 (STARTTLS) para Gmail' },
+    { key: 'transactional_email_user', label: 'Usuario SMTP', type: 'text', description: 'Cuenta Google con acceso al remitente del sistema' },
+    { key: 'transactional_email_password', label: 'Contraseña de Aplicación', type: 'password', description: 'Google Account → Seguridad → Contraseñas de aplicación (16 caracteres)' },
+    { key: 'transactional_email_from', label: 'Remitente del Sistema', type: 'text', storage: 'platform', description: 'Ajuste de plataforma (no secreto): remitente de los correos del sistema. Ej: info@loyallia.com' },
+  ],
   whatsapp_bridge: [
     { key: 'whatsapp_bridge_url', label: 'Bridge URL', type: 'text' },
     { key: 'whatsapp_bridge_api_key', label: 'Bridge API Key', type: 'password' },

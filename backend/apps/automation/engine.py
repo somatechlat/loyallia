@@ -334,7 +334,6 @@ def _execute_send_email(automation, customer, context) -> bool:
     if not customer.email:
         return False
 
-    from django.core.mail import EmailMultiAlternatives
     from django.template.loader import render_to_string
 
     from apps.notifications.models import (
@@ -369,14 +368,15 @@ def _execute_send_email(automation, customer, context) -> bool:
     )
 
     try:
-        msg = EmailMultiAlternatives(
+        from common.transactional_email import send_transactional_email
+
+        send_transactional_email(
             subject=subject,
-            body=body_text,
-            from_email=from_email,
             to=[customer.email],
+            body_text=body_text,
+            body_html=html_content,
+            from_email=from_email,
         )
-        msg.attach_alternative(html_content, "text/html")
-        msg.send(fail_silently=False)
         return True
     except Exception as exc:
         import logging

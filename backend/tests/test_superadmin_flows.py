@@ -162,6 +162,73 @@ class AgentIntegrationValidationTest(TestCase):
                 normalize_and_validate_vault_secret("ai_agent_api_key", value)
 
 
+class TransactionalSmtpValidationTest(TestCase):
+    """Dedicated system-SMTP integration keys (System Email SMTP card)."""
+
+    def test_host_normalized(self):
+        self.assertEqual(
+            normalize_and_validate_vault_secret("transactional_email_host", " SMTP.Gmail.COM "),
+            "smtp.gmail.com",
+        )
+        # Empty clears the dedicated transport (falls back to Mailjet).
+        self.assertEqual(normalize_and_validate_vault_secret("transactional_email_host", ""), "")
+
+    def test_host_rejects_urls(self):
+        invalid_values = [
+            "https://smtp.gmail.com",
+            "smtp.gmail.com:587",
+            "smtp gmail com",
+            "-smtp.gmail.com",
+        ]
+        for value in invalid_values:
+            with self.subTest(value=value), self.assertRaises(HttpError):
+                normalize_and_validate_vault_secret("transactional_email_host", value)
+
+    def test_port_validates(self):
+        self.assertEqual(normalize_and_validate_vault_secret("transactional_email_port", "587"), "587")
+        self.assertEqual(normalize_and_validate_vault_secret("transactional_email_port", ""), "")
+        for value in ["0", "70000", "abc", "-1"]:
+            with self.subTest(value=value), self.assertRaises(HttpError):
+                normalize_and_validate_vault_secret("transactional_email_port", value)
+
+    def test_user_validates(self):
+        self.assertEqual(
+            normalize_and_validate_vault_secret("transactional_email_user", "info@loyallia.com"),
+            "info@loyallia.com",
+        )
+        self.assertEqual(normalize_and_validate_vault_secret("transactional_email_user", ""), "")
+        with self.assertRaises(HttpError):
+            normalize_and_validate_vault_secret("transactional_email_user", "has space")
+
+    def test_password_app_password_spaces_stripped(self):
+        # Google displays app passwords grouped: "abcd efgh ijkl mnop".
+        self.assertEqual(
+            normalize_and_validate_vault_secret("transactional_email_password", "abcd efgh ijkl mnop"),
+            "abcdefghijklmnop",
+        )
+        self.assertEqual(
+            normalize_and_validate_vault_secret("transactional_email_password", "supersecretpass"),
+            "supersecretpass",
+        )
+        # Empty clears the credential.
+        self.assertEqual(normalize_and_validate_vault_secret("transactional_email_password", ""), "")
+        with self.assertRaises(HttpError):
+            normalize_and_validate_vault_secret("transactional_email_password", "short")
+
+    def test_smtp_group_is_editable(self):
+        from apps.tenants.super_admin_api.integration_config import ALLOWED_INTEGRATION_KEYS
+
+        self.assertEqual(
+            set(ALLOWED_INTEGRATION_KEYS["transactional_smtp"]),
+            {
+                "transactional_email_host",
+                "transactional_email_port",
+                "transactional_email_user",
+                "transactional_email_password",
+            },
+        )
+
+
 class SuperAdminImpersonationTest(TestCase):
     def setUp(self):
         cache.clear()

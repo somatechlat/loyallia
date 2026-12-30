@@ -157,7 +157,6 @@ def factory_reset_request(request: HttpRequest) -> MessageOut:
     )
 
     # Secondary: Email notification (always sent, regardless of Verify)
-    from django.core.mail import send_mail
 
     try:
         strategy = result.get("strategy", "local")
@@ -175,12 +174,16 @@ def factory_reset_request(request: HttpRequest) -> MessageOut:
                 "Si no solicitó esto, ignore este mensaje."
             )
 
-        send_mail(
+        from html import escape
+
+        from common.transactional_email import send_transactional_email
+
+        send_transactional_email(
             subject="Loyallia Código de Verificación para Restaurar de Fábrica",
-            message=msg_body,
+            to=[user.email],
+            body_text=msg_body,
+            body_html=f"<p>{escape(msg_body).replace(chr(10), '<br>')}</p>",
             from_email=get_default_from_email(),
-            recipient_list=[user.email],
-            fail_silently=True,
         )
     except Exception as e:
         logger.error(
