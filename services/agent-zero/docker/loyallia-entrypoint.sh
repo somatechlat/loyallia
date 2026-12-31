@@ -32,14 +32,16 @@ mkdir -p /a0/usr/plugins /a0/usr/agents /a0/usr/knowledge /a0/usr/skills \
 fetch_vault_field() {
     [ -n "${VAULT_ADDR:-}" ] || return 1
     [ -n "${VAULT_TOKEN_FILE:-}" ] && [ -f "$VAULT_TOKEN_FILE" ] || return 1
-    VAULT_FIELD="$1" curl -fsS --cacert "${VAULT_CACERT:-/run/loyallia-vault/ca.crt}" \
+    # The field name travels as an argv argument: an inline VAR=value
+    # assignment on the first pipeline stage does not reach python.
+    curl -fsS --cacert "${VAULT_CACERT:-/run/loyallia-vault/ca.crt}" \
         -H "X-Vault-Token: $(cat "$VAULT_TOKEN_FILE")" \
         "${VAULT_ADDR}/v1/${VAULT_SECRET_PATH:-secret/data/loyallia/development}" \
-        | python -c 'import json,os,sys
+        | python -c 'import json,sys
 try:
-    print(json.load(sys.stdin)["data"]["data"].get(os.environ["VAULT_FIELD"], ""))
+    print(json.load(sys.stdin)["data"]["data"].get(sys.argv[1], ""))
 except Exception:
-    print("")'
+    print("")' "$1"
 }
 
 fetch_vault_key() {
