@@ -29,17 +29,21 @@ SETTINGS_FILE="${A0_SETTINGS_FILE:-/a0/usr/settings.json}"
 mkdir -p /a0/usr/plugins /a0/usr/agents /a0/usr/knowledge /a0/usr/skills \
     /a0/usr/workdir /a0/usr/chats /a0/usr/uploads
 
-fetch_vault_key() {
+fetch_vault_field() {
     [ -n "${VAULT_ADDR:-}" ] || return 1
-    [ -n "${VAULT_TOKEN_FILE:-}" ] && [ -f "${VAULT_TOKEN_FILE}" ] || return 1
-    curl -fsS --cacert "${VAULT_CACERT:-/run/loyallia-vault/ca.crt}" \
+    [ -n "${VAULT_TOKEN_FILE:-}" ] && [ -f "$VAULT_TOKEN_FILE" ] || return 1
+    VAULT_FIELD="$1" curl -fsS --cacert "${VAULT_CACERT:-/run/loyallia-vault/ca.crt}" \
         -H "X-Vault-Token: $(cat "$VAULT_TOKEN_FILE")" \
         "${VAULT_ADDR}/v1/${VAULT_SECRET_PATH:-secret/data/loyallia/development}" \
-        | python -c 'import json,sys
+        | python -c 'import json,os,sys
 try:
-    print(json.load(sys.stdin)["data"]["data"].get("ai_agent_api_key", ""))
+    print(json.load(sys.stdin)["data"]["data"].get(os.environ["VAULT_FIELD"], ""))
 except Exception:
     print("")'
+}
+
+fetch_vault_key() {
+    fetch_vault_field ai_agent_api_key
 }
 
 # LYL-M-INFRA-022: Vault can be unreachable or sealed during cluster/VM
@@ -71,6 +75,22 @@ if [ -z "${A0_SET_MCP_SERVER_TOKEN:-}" ]; then
     exit 1
 fi
 export A0_SET_MCP_SERVER_TOKEN
+
+# Optional read-only Loyallia Agent API credentials for the loyallia_data tool
+# (agents/loyallia-*/tools/loyallia_data.py). Absent in Vault => the tool
+# reports "not connected"; boot never fails and no default secret is used.
+if [ -z "${LOYALLIA_AGENT_API_KEY:-}" ]; then
+    LOYALLIA_AGENT_API_KEY="$(fetch_vault_field ai_agent_data_api_key || true)"
+fi
+if [ -n "${LOYALLIA_AGENT_API_KEY:-}" ]; then
+    export LOYALLIA_AGENT_API_KEY
+fi
+if [ -z "${LOYALLIA_API_BASE_URL:-}" ]; then
+    LOYALLIA_API_BASE_URL="$(fetch_vault_field ai_agent_data_base_url || true)"
+fi
+if [ -n "${LOYALLIA_API_BASE_URL:-}" ]; then
+    export LOYALLIA_API_BASE_URL
+fi
 
 A0_SETTINGS_VALUE="$A0_SET_MCP_SERVER_TOKEN" A0_SETTINGS_FILE="$SETTINGS_FILE" python - <<'EOF'
 import json, os, pathlib, sys

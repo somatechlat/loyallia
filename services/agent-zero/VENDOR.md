@@ -41,7 +41,7 @@ runtime layout `docker/run/fs/{exe,ins,etc}` is referenced by
 (loaded by `tests/test_docker_release_plan.py`), `security-review/LEDGER.md`
 (upstream security review record), `tests/`, `docs/` (minus `docs/res`).
 
-No `agents/*loyallia*` profiles exist upstream — none were fabricated here.
+First-party Loyallia profiles (`agents/loyallia-help`, `agents/loyallia-campaigns`, `agents/loyallia-analytics`, `agents/loyallia-rewards`, `agents/loyallia-ops`) are new additions, not upstream. See the first-party additions table below.
 
 ## Renamed files (root name collisions with our service docs)
 
@@ -62,11 +62,12 @@ unmodified.
 | `README.md` | NEW (first-party Loyallia service README). |
 | `VENDOR.md` | NEW (this file). |
 | `requirements.txt` | PATCHED — CPU-only policy (2026-10-16): removed `openai-whisper`, `kokoro`, `soundfile` (audio ML for the optional `_whisper_stt` / `_kokoro_tts` plugins — torch-heavy, unused by Loyallia's text-only chat). `torch` remains for `sentence-transformers` (knowledge embeddings) and MUST come from the PyTorch CPU wheel index. |
-| `docker/loyallia-entrypoint.sh` | NEW (first-party). Loyallia cluster integration: fetches the agent API key from HashiCorp Vault at boot (`VAULT_ADDR`, `VAULT_TOKEN_FILE`, `VAULT_SECRET_PATH`, `VAULT_CACERT`) or accepts `A0_SET_MCP_SERVER_TOKEN` directly, and injects it both as the `A0_SET_*` settings default and into `/a0/usr/settings.json` (`mcp_server_token`). Secrets stay in Vault + the runtime state volume — never in the image or git. |
+| `docker/loyallia-entrypoint.sh` | NEW (first-party). Loyallia cluster integration: fetches the agent API key from HashiCorp Vault at boot (`VAULT_ADDR`, `VAULT_TOKEN_FILE`, `VAULT_SECRET_PATH`, `VAULT_CACERT`) or accepts `A0_SET_MCP_SERVER_TOKEN` directly, and injects it both as the `A0_SET_*` settings default and into `/a0/usr/settings.json` (`mcp_server_token`). Also exports optional Vault keys `ai_agent_data_api_key` -> `LOYALLIA_AGENT_API_KEY` and `ai_agent_data_base_url` -> `LOYALLIA_API_BASE_URL` for the `loyallia_data` tool (absent keys never block boot). Secrets stay in Vault + the runtime state volume — never in the image or git. |
 | `plugins/_kokoro_tts/` + `plugins/_whisper_stt/` | REMOVED (2026-10-16) — see "Deliberate omissions". Note the removal must stay atomic with the dependency removal: `_kokoro_tts`'s startup hook imports `soundfile` at module load, so removing only the deps crash-loops boot (`ModuleNotFoundError: soundfile` — verified). |
 | `tests/test_kokoro_tts.py`, `tests/test_paradee_tts.py`, `tests/test_speech_plugin_split.py` | REMOVED with the audio plugins. |
 | `tests/test_browser_agent_regressions.py`, `tests/test_welcome_composer_static.py` | PATCHED — dropped the assertions that read files inside the removed `_whisper_stt` plugin (all other assertions kept). |
 | `plugins/AGENTS.md` | PATCHED — audio plugin rows removed from the plugin registry table. |
+| `agents/loyallia-help/`, `agents/loyallia-campaigns/`, `agents/loyallia-analytics/`, `agents/loyallia-rewards/`, `agents/loyallia-ops/` | NEW (first-party) — Loyallia agent profiles (`agent.yaml`, prompts, `loyallia_data` tool). Deployed by baking into the image or by `deploy/scripts/deploy_agent_profiles.sh`. |
 | `docs/guides/usage.md`, `docs/setup/installation.md` | PATCHED — annotated the audio plugin sections as "Not shipped in the Loyallia distribution" with a pointer to this file (content otherwise kept). |
 | `helpers/settings.py` | PATCHED (patch **P1**, 2026-10-16) — `create_auth_token()` now honors `A0_SET_MCP_SERVER_TOKEN` before the upstream derivation. Upstream derives `mcp_server_token` from `SHA256(runtime_id:AUTH_LOGIN:AUTH_PASSWORD)` (`.env` + persistent runtime id), so the effective X-API-KEY drifted whenever `.env` or the runtime id changed and broke the Django `ai_proxy` contract (observed 2026-10-16: a root-created `.env` on the state volume changed the derivation mid-flight → 401s). With P1 the effective token is always the Vault-owned key injected by `docker/loyallia-entrypoint.sh` (secrets in Vault ONLY — LOYALLIA-RULES-001). When the env var is absent, upstream behavior is preserved exactly. **Re-apply on every re-sync.** |
 
