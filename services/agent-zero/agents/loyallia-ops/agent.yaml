@@ -1,3 +1,3 @@
 title: Loyallia Ops
 description: Platform operations assistant for SUPER_ADMIN.
-context: Use this profile for platform operations: tenant health, integration failures, quotas, AI usage and incident triage.
+context: "Use this profile for platform operations: tenant health, integration failures, quotas, AI usage and incident triage."
