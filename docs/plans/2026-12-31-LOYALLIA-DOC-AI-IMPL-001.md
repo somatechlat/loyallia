@@ -44,7 +44,7 @@ Frontend (chat widget / task panel)
 
 - `X-API-KEY` for Agent Zero never reaches the browser. It lives in Vault (`ai_agent_api_key`), is injected at agent boot, and is used only by `ai_proxy.py`.
 - Direct browser code that calls `https://rewards.loyallia.com:3421/api/api_message` with a hardcoded key is forbidden. All chat goes through Django.
-- The Loyallia Agent API key used by `loyallia_data` is read from Vault `ai_agent_data_api_key` at agent boot and exported as `LOYALLIA_AGENT_API_KEY`. It is never committed.
+- The Loyallia Agent API key used by `loyallia_data` is read from Vault `ai_agent_data_api_key` at call time (short cache, 30 s). The entrypoint also exports it at boot as `LOYALLIA_AGENT_API_KEY` as a fallback. A Sys Admin edit applies without an agent restart. It is never committed.
 - PII is masked server-side before egress. Tenant isolation applies to every query.
 - AI never auto-sends, auto-publishes or changes tenant data without explicit user action.
 
@@ -108,7 +108,7 @@ Read-only wrapper over `/api/v1/agent/*`. Actions: `context`, `customers_summary
 
 Deployment steps (operator):
 
-1. Add Vault keys `ai_agent_data_api_key` (a tenant `lyl_` key with read scope) and optionally `ai_agent_data_base_url` (`http://api:8000`).
+1. Add Vault keys `ai_agent_data_api_key` (a tenant `lyl_` key with read scope) and optionally `ai_agent_data_base_url` (`http://api:8000`). They are editable in Sys Admin -> AI Agent and take effect without a restart (30 s cache).
 2. Run `./deploy/scripts/deploy_agent_profiles.sh` (or rebuild `loyallia-ai-agent` to bake profiles at `/a0/agents/`).
 3. Verify `GET /api/health` returns 200 and send one chat message with `agent_profile: loyallia-help`.
 
