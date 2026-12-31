@@ -83,6 +83,8 @@ ALLOWED_INTEGRATION_KEYS = {
     "ai_agent": [
         "ai_agent_base_url",
         "ai_agent_api_key",
+        "ai_agent_data_base_url",
+        "ai_agent_data_api_key",
     ],
     "backup_config": [
         "vault_thresholds",
@@ -302,6 +304,31 @@ def normalize_and_validate_vault_secret(key: str, value: str) -> str:
             )
         return normalized
 
+    if key == "ai_agent_data_base_url":
+        # Base URL the agent's loyallia_data tool uses to call the Loyallia
+        # Agent API (default inside the agent: http://api:8000). Empty lets
+        # the runtime default apply.
+        if not normalized:
+            return ""
+        if not re.fullmatch(r"https?://[A-Za-z0-9.\-]+(:\d{1,5})?/?", normalized):
+            raise HttpError(
+                400,
+                "ai_agent_data_base_url must be an http(s) URL of the form http(s)://host[:port] (no path, no whitespace)",
+            )
+        return normalized.rstrip("/")
+
+    if key == "ai_agent_data_api_key":
+        # Tenant-scoped Loyallia Agent API key (lyl_...). Empty clears the
+        # credential so the loyallia_data tool reports "not connected".
+        if not normalized:
+            return ""
+        if not re.fullmatch(r"lyl_[A-Za-z0-9_\-]{16,196}", normalized):
+            raise HttpError(
+                400,
+                "ai_agent_data_api_key must be a Loyallia Agent API key (lyl_ prefix, 20-200 characters of [A-Za-z0-9_-])",
+            )
+        return normalized
+
     if key == "transactional_email_host":
         # Dedicated system-SMTP host (e.g. smtp.gmail.com). Empty clears the
         # dedicated transport and falls back to the platform Mailjet pipe.
@@ -425,6 +452,8 @@ def additional_integrations() -> list[PlatformIntegrationOut]:
     apple_nfc_enabled = _truthy(get_secret("apple_nfc_enabled", default="false"))
     apple_nfc_key_present = _present("apple_nfc_encryption_public_key")
     ai_agent_key_present = _present("ai_agent_api_key")
+    ai_agent_data_api_key_present = _present("ai_agent_data_api_key")
+    ai_agent_data_base_url = get_secret("ai_agent_data_base_url", default="")
 
     backup_diagnostics = _get_backup_diagnostics()
 
@@ -540,9 +569,12 @@ def additional_integrations() -> list[PlatformIntegrationOut]:
             diagnostics={
                 "endpoint_present": bool(ai_agent_base_url),
                 "api_key_present": ai_agent_key_present,
+                "data_api_key_present": ai_agent_data_api_key_present,
+                "data_endpoint_present": bool(ai_agent_data_base_url),
             },
             preview_values={
                 "ai_agent_base_url": ai_agent_base_url,
+                "ai_agent_data_base_url": ai_agent_data_base_url,
             },
         ),
         PlatformIntegrationOut(

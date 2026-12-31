@@ -73,6 +73,8 @@ const INTEGRATION_FIELDS: Record<string, VaultField[]> = {
   ai_agent: [
     { key: 'ai_agent_base_url', label: 'Agent Base URL', type: 'text' },
     { key: 'ai_agent_api_key', label: 'Agent API Key', type: 'password' },
+    { key: 'ai_agent_data_base_url', label: 'Data API Base URL', type: 'text', description: 'URL interna de la API de Loyallia para la herramienta loyallia_data (ej: http://api:8000). Vacío = valor por defecto. Requiere reinicio del contenedor del agente para aplicar cambios' },
+    { key: 'ai_agent_data_api_key', label: 'Data API Key (lyl_...)', type: 'password', description: 'Clave API de agente del tenant (lyl_...). Da acceso de solo lectura a los datos del negocio. Requiere reinicio del contenedor del agente para aplicar cambios' },
   ],
   backup_config: [
     { key: 'system_mode', label: 'System Mode', type: 'select', options: ['production', 'development'], description: 'Production = daily backups. Development = every 15 days.' },
@@ -152,6 +154,7 @@ const DIAGNOSTIC_MAPPING: Record<string, string> = {
   twilio_test_auth_token: 'test_auth_token_present',
   apple_nfc_encryption_public_key: 'public_key_present',
   ai_agent_api_key: 'api_key_present',
+  ai_agent_data_api_key: 'data_api_key_present',
   odoo_crm_enabled: 'enabled',
   odoo_instance_url: 'instance_url_present',
   odoo_database: 'database_present',

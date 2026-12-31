@@ -161,6 +161,39 @@ class AgentIntegrationValidationTest(TestCase):
             with self.subTest(value=value), self.assertRaises(HttpError):
                 normalize_and_validate_vault_secret("ai_agent_api_key", value)
 
+    def test_agent_data_base_url_normalized(self):
+        self.assertEqual(
+            normalize_and_validate_vault_secret("ai_agent_data_base_url", " http://api:8000 "),
+            "http://api:8000",
+        )
+        self.assertEqual(
+            normalize_and_validate_vault_secret("ai_agent_data_base_url", "http://api:8000/"),
+            "http://api:8000",
+        )
+        # Empty lets the agent runtime default apply.
+        self.assertEqual(normalize_and_validate_vault_secret("ai_agent_data_base_url", ""), "")
+        for value in ["ftp://api", "http://", "http://api:8000/api", "api:8000"]:
+            with self.subTest(value=value), self.assertRaises(HttpError):
+                normalize_and_validate_vault_secret("ai_agent_data_base_url", value)
+
+    def test_agent_data_api_key_validates(self):
+        self.assertEqual(
+            normalize_and_validate_vault_secret("ai_agent_data_api_key", "lyl_Abc123_XYZ-4567890abcd"),
+            "lyl_Abc123_XYZ-4567890abcd",
+        )
+        # Empty clears the credential (tool reports "not connected").
+        self.assertEqual(normalize_and_validate_vault_secret("ai_agent_data_api_key", ""), "")
+        invalid_values = ["short", "not-a-lyl-prefix-key-123456", "lyl_short", "lyl_has spaces in the key", "lyl_" + "x" * 197]
+        for value in invalid_values:
+            with self.subTest(value=value), self.assertRaises(HttpError):
+                normalize_and_validate_vault_secret("ai_agent_data_api_key", value)
+
+    def test_agent_data_keys_are_editable(self):
+        from apps.tenants.super_admin_api.integration_config import ALLOWED_INTEGRATION_KEYS
+
+        self.assertIn("ai_agent_data_base_url", ALLOWED_INTEGRATION_KEYS["ai_agent"])
+        self.assertIn("ai_agent_data_api_key", ALLOWED_INTEGRATION_KEYS["ai_agent"])
+
 
 class TransactionalSmtpValidationTest(TestCase):
     """Dedicated system-SMTP integration keys (System Email SMTP card)."""
