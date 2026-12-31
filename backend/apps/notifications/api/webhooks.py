@@ -64,7 +64,7 @@ def _candidate_message_ids(event: dict[str, Any]) -> list[str]:
     """Extract every provider identifier that may map to external_message_id.
 
     Mailjet sends different identifiers depending on event type:
-    - CustomID: value of the X-MJCUSTOMID header we set at send time.
+    - CustomID: value of the X-MJ-CustomID header we set at send time.
     - Message_GUID: the Message-ID header (usually without angle brackets).
     - MessageID: Mailjet's internal numeric id (fallback only).
     """

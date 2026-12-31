@@ -246,7 +246,7 @@ class EmailCampaignCorrelationTest(TestCase):
 
         sent = mail.outbox[-1]
         self.assertEqual(sent.extra_headers.get("Message-ID"), f"<{log.external_message_id}>")
-        self.assertEqual(sent.extra_headers.get("X-MJCUSTOMID"), log.external_message_id)
+        self.assertEqual(sent.extra_headers.get("X-MJ-CustomID"), log.external_message_id)
 
 
 class MailjetEventProcessingTest(TestCase):

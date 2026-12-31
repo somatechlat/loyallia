@@ -304,11 +304,16 @@ def send_email_campaign(
 
                 # Stable correlation id shared by Message-ID and Custom ID so
                 # Mailjet webhooks can be matched to CampaignDeliveryLog rows.
-                correlation_id = f"{uuid.uuid4().hex}@{message_id_domain}"
+                # The SMTP relay header MUST be X-MJ-CustomID (with dashes):
+                # Mailjet only echoes that exact header back as CustomID in
+                # Event API payloads — an undashed X-MJCUSTOMID is dropped and
+                # every event becomes unmatchable. Cap at Mailjet's 64-char
+                # CustomID limit.
+                correlation_id = f"{uuid.uuid4().hex}@{message_id_domain}"[:64]
                 msg = EmailMultiAlternatives(subject=subject, from_email=from_email, to=[customer.email])
                 msg.attach_alternative(html_content, "text/html")
                 msg.extra_headers["Message-ID"] = f"<{correlation_id}>"
-                msg.extra_headers["X-MJCUSTOMID"] = correlation_id
+                msg.extra_headers["X-MJ-CustomID"] = correlation_id
                 msg.send(fail_silently=False)
 
                 enqueued += 1
